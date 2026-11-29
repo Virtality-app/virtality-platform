@@ -54,6 +54,13 @@ describe('analytics-contract', () => {
     expect(
       captureWebsiteEvent('waitlist_joined', { cta_location: 'final_cta' }),
     ).toBe(false)
+    expect(
+      captureWebsiteEvent('home_latest_item_clicked', {
+        section: 'posts',
+        position: 1,
+        slug: 'some-post',
+      }),
+    ).toBe(false)
   })
 })
 

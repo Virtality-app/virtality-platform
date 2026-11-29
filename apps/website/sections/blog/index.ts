@@ -11,3 +11,4 @@ export type {
 export { getFeaturedPost, getPostBySlug, getPosts } from './lib/posts'
 export { default as BlogIndex } from './components/blog-index'
 export { default as BlogPostView } from './components/blog-post'
+export { default as LatestPosts } from './components/latest-posts'

@@ -9,6 +9,7 @@ import BenefitsGrid from '@/sections/benefits-grid'
 import CallToAction from '@/sections/cta'
 import Features from '@/sections/features'
 import Hero from '@/sections/hero'
+import { LatestPosts } from '@/sections/blog'
 import MosaicSection from '@/sections/mosaic'
 import PromoVideo from '@/sections/promo-video'
 import SupportedBy from '@/sections/supported-by'
@@ -38,6 +39,7 @@ const HomePage = async () => {
         <PromoVideo />
         <Features />
         <Benefits />
+        <LatestPosts />
         <SupportedBy />
         <CallToAction />
       </div>

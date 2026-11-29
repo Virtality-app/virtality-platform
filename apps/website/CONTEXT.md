@@ -108,6 +108,8 @@ Posts and Authors are Adminboard-managed. Website helpers (`getPosts`, `getPostB
 
 Look-and-feel is the meta-rail layout (date/author rail + copy + cover): index and post under `components/`.
 
+`LatestPosts` is the home section with the three newest Posts. It renders the shared `PhotoStrip` (`components/shared/photo-strip.tsx`): three photo tiles, each the Cover with the date and title on it, and a "see all" link. Clicks send `home_latest_item_clicked`. With no Posts the section renders nothing.
+
 ### Adding a section
 
 1. Create `sections/<name>/` with `index.ts` and `content.ts` (if there is copy).

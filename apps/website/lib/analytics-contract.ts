@@ -8,6 +8,7 @@ export const websiteAnalyticsEventNames = [
   'waitlist_joined',
   'demo_booked',
   'demo_requested',
+  'home_latest_item_clicked',
 ] as const
 
 export type WebsiteAnalyticsEventName =
@@ -29,7 +30,19 @@ export type WebsiteAnalyticsEventPayloadMap = {
     event_type?: string
     booking_uid?: string
   }
+  /** A tile in a home "latest 3" strip was clicked. */
+  home_latest_item_clicked: {
+    section: 'posts' | 'news'
+    position: 1 | 2 | 3
+    slug: string
+  }
 }
+
+/** Events the browser sends. The Cal.com events come from the server. */
+export type WebsiteClientEventName = Extract<
+  WebsiteAnalyticsEventName,
+  'waitlist_joined' | 'home_latest_item_clicked'
+>
 
 export const ANALYTICS_CONSENT_STORAGE_KEY = 'analytics:consent' as const
 
@@ -48,9 +61,7 @@ export function normalizeAnalyticsEmail(email: string): string {
   return email.trim().toLowerCase()
 }
 
-export function captureWebsiteEvent<
-  TEvent extends Extract<WebsiteAnalyticsEventName, 'waitlist_joined'>,
->(
+export function captureWebsiteEvent<TEvent extends WebsiteClientEventName>(
   name: TEvent,
   properties: WebsiteAnalyticsEventPayloadMap[TEvent],
   options?: { email?: string },
