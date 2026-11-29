@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { getWebsiteUrl } from '@virtality/shared/types'
 import { BlogPostView, getPostBySlug } from '@/sections/blog'
 import JsonLd from '@/components/shared/json-ld'
@@ -18,8 +18,8 @@ export async function generateMetadata({
   const { id } = await params
   const post = await getPostBySlug(id)
 
-  // The page itself calls notFound(); an empty object keeps the defaults.
-  if (!post) return {}
+  // The page itself calls notFound() or redirects; keep the defaults.
+  if (!post || post.kind !== 'post') return {}
 
   return buildPostMetadata(post)
 }
@@ -30,6 +30,11 @@ const BlogPostPage = async ({ params }: BlogPostPageProps) => {
 
   if (!post) {
     notFound()
+  }
+
+  // A Post moved to News keeps its old link working.
+  if (post.kind === 'news') {
+    permanentRedirect(`/news/${encodeURIComponent(post.slug)}`)
   }
 
   return (

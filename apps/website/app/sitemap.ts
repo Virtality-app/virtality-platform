@@ -4,7 +4,7 @@ import { getCachedBlogPosts } from '@/lib/marketing-prefetch'
 import { buildSitemap } from '@/lib/seo'
 
 // Like the blog pages: render per request so the build never needs the API.
-// The Posts read stays cached under the `blog` tag, so `/api/revalidate`
+// Lists Posts under /blog and News under /news. The read stays cached under the `blog` tag, so `/api/revalidate`
 // refreshes the sitemap when the adminboard publishes.
 export const dynamic = 'force-dynamic'
 

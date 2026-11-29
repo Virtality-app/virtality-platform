@@ -9,6 +9,7 @@ export const websiteAnalyticsEventNames = [
   'demo_booked',
   'demo_requested',
   'home_latest_item_clicked',
+  'nav_link_clicked',
 ] as const
 
 export type WebsiteAnalyticsEventName =
@@ -36,12 +37,18 @@ export type WebsiteAnalyticsEventPayloadMap = {
     position: 1 | 2 | 3
     slug: string
   }
+  /** A top nav link to a content page was clicked, desktop or mobile. */
+  nav_link_clicked: {
+    target: NavLinkTarget
+  }
 }
+
+export type NavLinkTarget = 'blog' | 'news'
 
 /** Events the browser sends. The Cal.com events come from the server. */
 export type WebsiteClientEventName = Extract<
   WebsiteAnalyticsEventName,
-  'waitlist_joined' | 'home_latest_item_clicked'
+  'waitlist_joined' | 'home_latest_item_clicked' | 'nav_link_clicked'
 >
 
 export const ANALYTICS_CONSENT_STORAGE_KEY = 'analytics:consent' as const

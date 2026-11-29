@@ -3,25 +3,35 @@ import Link from 'next/link'
 import { shouldBypassVercelImageOptimization } from '@virtality/shared/utils'
 import type { ResolvedPost } from '../types'
 import BodyBlocks from './body-blocks'
+import EventDetails from './event-details'
 import { formatPostDate } from '../lib/format'
 
 type BlogPostViewProps = {
   post: ResolvedPost
 }
 
+/** A Post or a News item: the same layout, with event details for News. */
 const BlogPostView = ({ post }: BlogPostViewProps) => {
+  const isNews = post.kind === 'news'
+
   return (
     <article className='min-h-screen bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-slate-100'>
       <div className='container mx-auto grid gap-10 px-4 py-14 md:grid-cols-[180px_minmax(0,42rem)] md:px-8 md:py-20 lg:grid-cols-[220px_minmax(0,42rem)_1fr]'>
         <aside className='space-y-6 md:sticky md:top-24 md:self-start'>
           <Link
-            href='/blog'
+            href={isNews ? '/news' : '/blog'}
             className='hover:text-vital-blue-700 font-mono text-xs tracking-[0.18em] text-slate-500 uppercase transition-colors'
           >
-            ← Journal
+            {isNews ? '← News' : '← Journal'}
           </Link>
+          {isNews && (post.eventDate || post.location) ? (
+            <EventDetails eventDate={post.eventDate} location={post.location} />
+          ) : null}
           <div className='space-y-2 font-mono text-xs tracking-wide text-slate-500 uppercase'>
-            <p>{formatPostDate(post.publishedAt)}</p>
+            <p>
+              {isNews && post.eventDate ? 'Published ' : ''}
+              {formatPostDate(post.publishedAt)}
+            </p>
             {post.featured ? (
               <p className='text-vital-blue-700'>Featured</p>
             ) : null}

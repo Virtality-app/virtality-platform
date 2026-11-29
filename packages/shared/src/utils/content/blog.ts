@@ -3,6 +3,7 @@ import {
   BLOG_EXCERPT_MAX_LENGTH,
   BLOG_HEADING_MAX_LENGTH,
   BLOG_IMAGE_ALT_MAX_LENGTH,
+  BLOG_LOCATION_MAX_LENGTH,
   BLOG_PARAGRAPH_MAX_LENGTH,
   BLOG_SLUG_MAX_LENGTH,
   BLOG_TITLE_MAX_LENGTH,
@@ -12,6 +13,7 @@ import {
   type BlogPostAdminDetail,
   type BlogPostAdminListItem,
   type BlogPostContent,
+  type BlogPostKind,
   type BlogPostStatus,
   type BlogResolvedPost,
   type BodyBlock,
@@ -30,6 +32,7 @@ export type BlogAuthorRecord = {
 export type BlogPostRecord = {
   id: string
   status: BlogPostStatus
+  kind: BlogPostKind
   slug: string
   title: string
   excerpt: string
@@ -38,6 +41,8 @@ export type BlogPostRecord = {
   authorId: string
   publishedAt: string | null
   featured: boolean
+  eventDate: string | null
+  location: string | null
   body: BodyBlock[]
   publishedSnapshot: BlogPostContent | null
   slugLocked: boolean
@@ -48,6 +53,7 @@ export type BlogPostRecord = {
 
 export type BlogPostUpdateData = {
   status?: BlogPostStatus
+  kind?: BlogPostKind
   slug?: string
   title?: string
   excerpt?: string
@@ -56,6 +62,8 @@ export type BlogPostUpdateData = {
   authorId?: string
   publishedAt?: string | null
   featured?: boolean
+  eventDate?: string | null
+  location?: string | null
   body?: BodyBlock[]
   publishedSnapshot?: BlogPostContent | null
   slugLocked?: boolean
@@ -71,6 +79,7 @@ export type BlogStore = {
   createPost: (data: {
     id: string
     status: BlogPostStatus
+    kind: BlogPostKind
     slug: string
     title: string
     excerpt: string
@@ -79,6 +88,8 @@ export type BlogStore = {
     authorId: string
     publishedAt: string | null
     featured: boolean
+    eventDate: string | null
+    location: string | null
     body: BodyBlock[]
     publishedSnapshot: BlogPostContent | null
     slugLocked: boolean
@@ -135,10 +146,19 @@ export function mapAuthorRecord(record: BlogAuthorRecord): BlogAuthor {
   }
 }
 
+/** A published Post as read back: `kind` is always set. */
+type PublishedContent = BlogPostContent & { kind: BlogPostKind }
+
+/**
+ * The fields a publish would snapshot. `eventDate` and `location` count only
+ * for News, so values left over on a Post don't show as unpublished edits.
+ */
 export function workingContentFromRecord(
   record: BlogPostRecord,
-): BlogPostContent {
+): PublishedContent {
+  const isNews = record.kind === 'news'
   return {
+    kind: record.kind,
     slug: record.slug,
     title: record.title,
     excerpt: record.excerpt,
@@ -147,6 +167,8 @@ export function workingContentFromRecord(
     authorId: record.authorId,
     publishedAt: record.publishedAt ?? '',
     featured: record.featured,
+    ...(isNews && record.eventDate ? { eventDate: record.eventDate } : {}),
+    ...(isNews && record.location ? { location: record.location } : {}),
     body: record.body,
   }
 }
@@ -162,8 +184,9 @@ export function hasUnpublishedChanges(record: BlogPostRecord): boolean {
   )
 }
 
-function normalizeSnapshot(snapshot: BlogPostContent): BlogPostContent {
+function normalizeSnapshot(snapshot: BlogPostContent): PublishedContent {
   return {
+    kind: snapshot.kind ?? 'post',
     slug: snapshot.slug,
     title: snapshot.title,
     excerpt: snapshot.excerpt,
@@ -174,6 +197,10 @@ function normalizeSnapshot(snapshot: BlogPostContent): BlogPostContent {
     authorId: snapshot.authorId,
     publishedAt: snapshot.publishedAt,
     featured: snapshot.featured,
+    ...(snapshot.eventDate !== undefined
+      ? { eventDate: snapshot.eventDate }
+      : {}),
+    ...(snapshot.location !== undefined ? { location: snapshot.location } : {}),
     body: snapshot.body,
   }
 }
@@ -182,6 +209,7 @@ function toAdminListItem(record: BlogPostRecord): BlogPostAdminListItem {
   return {
     id: record.id,
     status: record.status,
+    kind: record.kind,
     slug: record.slug,
     title: record.title,
     authorId: record.authorId,
@@ -208,6 +236,8 @@ async function toAdminDetail(
     excerpt: record.excerpt,
     cover: record.cover,
     coverFocusY: record.coverFocusY,
+    eventDate: record.eventDate,
+    location: record.location,
     body: record.body,
     author: mapAuthorRecord(author),
   }
@@ -230,6 +260,12 @@ function assertVersion(record: BlogPostRecord, expectedVersion: number) {
       'This post was updated elsewhere. Reload to continue, or overwrite.',
     )
   }
+}
+
+/** Trims; an empty string clears the field. */
+function emptyToNull(value: string | null): string | null {
+  const trimmed = value?.trim() ?? ''
+  return trimmed === '' ? null : trimmed
 }
 
 function normalizeOptionalString(
@@ -269,6 +305,8 @@ function validateWorkingFields(
     cover: string
     coverFocusY: number | null
     publishedAt: string | null
+    eventDate: string | null
+    location: string | null
     body: BodyBlock[]
   },
   { forPublish }: { forPublish: boolean },
@@ -296,6 +334,22 @@ function validateWorkingFields(
     if (!PUBLISHED_AT_PATTERN.test(fields.publishedAt)) {
       throw new BlogValidationError('Published date must be YYYY-MM-DD.')
     }
+  }
+
+  if (
+    fields.eventDate !== null &&
+    !PUBLISHED_AT_PATTERN.test(fields.eventDate)
+  ) {
+    throw new BlogValidationError('Event date must be YYYY-MM-DD.')
+  }
+
+  if (
+    fields.location !== null &&
+    fields.location.length > BLOG_LOCATION_MAX_LENGTH
+  ) {
+    throw new BlogValidationError(
+      `Location cannot exceed ${BLOG_LOCATION_MAX_LENGTH} characters.`,
+    )
   }
 
   validateBodyBlocks(fields.body, { forPublish })
@@ -446,6 +500,7 @@ export async function createBlogDraft(
   const created = await store.createPost({
     id,
     status: 'draft',
+    kind: 'post',
     slug,
     title: 'Untitled',
     excerpt: '',
@@ -454,6 +509,8 @@ export async function createBlogDraft(
     authorId: defaultAuthor.id,
     publishedAt: null,
     featured: false,
+    eventDate: null,
+    location: null,
     body: [],
     publishedSnapshot: null,
     slugLocked: false,
@@ -531,6 +588,15 @@ export async function autosaveBlogPost(
     input.featured !== undefined ? input.featured : existing.featured
   const nextAuthorId =
     input.authorId !== undefined ? input.authorId : existing.authorId
+  const nextKind = input.kind ?? existing.kind
+  const nextEventDate =
+    input.eventDate !== undefined
+      ? emptyToNull(input.eventDate)
+      : existing.eventDate
+  const nextLocation =
+    input.location !== undefined
+      ? emptyToNull(input.location)
+      : existing.location
 
   validateWorkingFields(
     {
@@ -539,6 +605,8 @@ export async function autosaveBlogPost(
       cover: nextCover,
       coverFocusY: nextCoverFocusY,
       publishedAt: nextPublishedAt,
+      eventDate: nextEventDate,
+      location: nextLocation,
       body: nextBody,
     },
     { forPublish: false },
@@ -553,6 +621,9 @@ export async function autosaveBlogPost(
     authorId: nextAuthorId,
     publishedAt: nextPublishedAt,
     featured: nextFeatured,
+    kind: nextKind,
+    eventDate: nextEventDate,
+    location: nextLocation,
     body: nextBody,
     version: existing.version + 1,
   })
@@ -598,12 +669,16 @@ export async function publishBlogPost(
       cover: existing.cover,
       coverFocusY: existing.coverFocusY,
       publishedAt,
+      eventDate: existing.eventDate,
+      location: existing.location,
       body: existing.body,
     },
     { forPublish: true },
   )
 
-  const snapshot: BlogPostContent = {
+  const isNews = existing.kind === 'news'
+  const snapshot: PublishedContent = {
+    kind: existing.kind,
     slug: existing.slug,
     title: existing.title.trim(),
     excerpt: existing.excerpt.trim(),
@@ -614,6 +689,8 @@ export async function publishBlogPost(
     authorId: existing.authorId,
     publishedAt,
     featured: existing.featured,
+    ...(isNews && existing.eventDate ? { eventDate: existing.eventDate } : {}),
+    ...(isNews && existing.location ? { location: existing.location } : {}),
     body: existing.body,
   }
 
@@ -686,6 +763,9 @@ export async function discardBlogPostChanges(
     authorId: snapshot.authorId,
     publishedAt: snapshot.publishedAt,
     featured: snapshot.featured,
+    kind: snapshot.kind,
+    eventDate: snapshot.eventDate ?? null,
+    location: snapshot.location ?? null,
     body: snapshot.body,
     version: existing.version + 1,
   })
@@ -777,6 +857,7 @@ export async function setBlogPostFeatured(
 
 export async function listPublishedBlogPosts(
   store: BlogStore,
+  kind?: BlogPostKind,
 ): Promise<BlogResolvedPost[]> {
   const [posts, authors] = await Promise.all([
     store.listPosts(),
@@ -798,6 +879,7 @@ export async function listPublishedBlogPosts(
       }
       return { ...snapshot, author }
     })
+    .filter((post) => (kind ? post.kind === kind : true))
     .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
 }
 
@@ -843,6 +925,7 @@ export async function seedMarketingBlogCatalogIfEmpty(
     await store.createPost({
       id,
       status: 'published',
+      kind: post.kind ?? 'post',
       slug: post.slug,
       title: post.title,
       excerpt: post.excerpt,
@@ -851,6 +934,8 @@ export async function seedMarketingBlogCatalogIfEmpty(
       authorId: post.authorId,
       publishedAt: post.publishedAt,
       featured: post.featured,
+      eventDate: post.eventDate ?? null,
+      location: post.location ?? null,
       body: post.body,
       publishedSnapshot: {
         ...post,

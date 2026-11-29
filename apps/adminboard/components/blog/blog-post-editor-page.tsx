@@ -2,6 +2,7 @@
 
 import { BlogBodyEditor } from '@/components/blog/blog-body-editor'
 import { BlogBodyPreview } from '@/components/blog/blog-body-preview'
+import { BlogKindFields } from '@/components/blog/blog-kind-fields'
 import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
 import { Button } from '@/components/ui/button'
 import { BLOG_UPLOAD_PREFIX } from '@/lib/blog'
@@ -18,7 +19,11 @@ import {
   useUnpublishBlogPost,
 } from '@virtality/react-query'
 import { slugifyBlogTitle, bucketCdnUrl } from '@virtality/shared/utils'
-import type { BodyBlock } from '@virtality/shared/types'
+import type {
+  BlogPostAdminDetail,
+  BlogPostKind,
+  BodyBlock,
+} from '@virtality/shared/types'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -37,8 +42,45 @@ type EditorState = {
   coverFocusY: number
   authorId: string
   publishedAt: string
+  kind: BlogPostKind
+  eventDate: string
+  location: string
   body: BodyBlock[]
   version: number
+}
+
+function toEditorState(post: BlogPostAdminDetail): EditorState {
+  return {
+    title: post.title,
+    slug: post.slug,
+    excerpt: post.excerpt,
+    cover: post.cover,
+    coverFocusY: post.coverFocusY ?? 50,
+    authorId: post.authorId,
+    publishedAt: post.publishedAt ?? '',
+    kind: post.kind,
+    eventDate: post.eventDate ?? '',
+    location: post.location ?? '',
+    body: post.body,
+    version: post.version,
+  }
+}
+
+/** The autosave payload for the editor's fields. */
+function toAutosaveFields(state: EditorState) {
+  return {
+    title: state.title,
+    slug: state.slug,
+    excerpt: state.excerpt,
+    cover: state.cover,
+    coverFocusY: state.coverFocusY,
+    authorId: state.authorId,
+    publishedAt: state.publishedAt || null,
+    kind: state.kind,
+    eventDate: state.eventDate || null,
+    location: state.location || null,
+    body: state.body,
+  }
 }
 
 function isConflictError(error: unknown): boolean {
@@ -83,17 +125,7 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
       return
     }
     hydratedId.current = post.id
-    setState({
-      title: post.title,
-      slug: post.slug,
-      excerpt: post.excerpt,
-      cover: post.cover,
-      coverFocusY: post.coverFocusY ?? 50,
-      authorId: post.authorId,
-      publishedAt: post.publishedAt ?? '',
-      body: post.body,
-      version: post.version,
-    })
+    setState(toEditorState(post))
   }, [post, state])
 
   const queueAutosave = (next: EditorState, force = false) => {
@@ -107,14 +139,7 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
           id: postId,
           expectedVersion: next.version,
           force,
-          title: next.title,
-          slug: next.slug,
-          excerpt: next.excerpt,
-          cover: next.cover,
-          coverFocusY: next.coverFocusY,
-          authorId: next.authorId,
-          publishedAt: next.publishedAt || null,
-          body: next.body,
+          ...toAutosaveFields(next),
         })
         setState((current) =>
           current
@@ -228,17 +253,7 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
                     expectedVersion: state.version,
                   })
                   hydratedId.current = null
-                  setState({
-                    title: restored.title,
-                    slug: restored.slug,
-                    excerpt: restored.excerpt,
-                    cover: restored.cover,
-                    coverFocusY: restored.coverFocusY ?? 50,
-                    authorId: restored.authorId,
-                    publishedAt: restored.publishedAt ?? '',
-                    body: restored.body,
-                    version: restored.version,
-                  })
+                  setState(toEditorState(restored))
                   toast.success('Discarded unpublished edits.')
                 } catch (err) {
                   toast.error(getErrorMessage(err, 'Could not discard.'))
@@ -281,14 +296,7 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
                 const saved = await autosave({
                   id: postId,
                   expectedVersion: state.version,
-                  title: state.title,
-                  slug: state.slug,
-                  excerpt: state.excerpt,
-                  cover: state.cover,
-                  coverFocusY: state.coverFocusY,
-                  authorId: state.authorId,
-                  publishedAt: state.publishedAt || null,
-                  body: state.body,
+                  ...toAutosaveFields(state),
                 })
                 await publish({
                   id: post.id,
@@ -438,6 +446,13 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
               />
             </div>
           </div>
+
+          <BlogKindFields
+            kind={state.kind}
+            eventDate={state.eventDate}
+            location={state.location}
+            onChange={patchState}
+          />
 
           <BlogBodyEditor
             blocks={state.body}

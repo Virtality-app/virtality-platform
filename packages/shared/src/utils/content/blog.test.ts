@@ -6,7 +6,9 @@ import {
   BlogValidationError,
   createBlogDraft,
   discardBlogPostChanges,
+  getPublishedBlogPostBySlug,
   hasUnpublishedChanges,
+  listPublishedBlogPosts,
   publishBlogPost,
   slugifyBlogTitle,
   unpublishBlogPost,
@@ -107,9 +109,11 @@ function publishedRecord(
     body: [{ kind: 'paragraph', text: 'Body copy.' }],
   }
 
+  // The snapshot has no `kind`, like those published before kinds existed.
   return {
     id: 'post-1',
     status: 'published',
+    kind: 'post',
     slug: snapshot.slug,
     title: snapshot.title,
     excerpt: snapshot.excerpt,
@@ -118,6 +122,8 @@ function publishedRecord(
     authorId: snapshot.authorId,
     publishedAt: snapshot.publishedAt,
     featured: false,
+    eventDate: null,
+    location: null,
     body: snapshot.body,
     publishedSnapshot: snapshot,
     slugLocked: true,
@@ -236,5 +242,106 @@ describe('blog publish workflow', () => {
     })
 
     expect(restored.title).toBe('Hello world')
+  })
+})
+
+describe('blog kinds', () => {
+  it('reads a snapshot without a kind as an unchanged Post', async () => {
+    const store = createStore({ posts: [publishedRecord()] })
+
+    expect(hasUnpublishedChanges(store.posts[0]!)).toBe(false)
+    const [post] = await listPublishedBlogPosts(store)
+    expect(post?.kind).toBe('post')
+  })
+
+  it('moves a Post to News on the next publish', async () => {
+    const store = createStore({ posts: [publishedRecord()] })
+
+    const saved = await autosaveBlogPost(store, {
+      id: 'post-1',
+      expectedVersion: 3,
+      kind: 'news',
+      eventDate: '2026-06-17',
+      location: '  Athens, GR ',
+    })
+    expect(saved.kind).toBe('news')
+    expect(saved.location).toBe('Athens, GR')
+    expect(saved.hasUnpublishedChanges).toBe(true)
+
+    // Still a Post on the site until it is published.
+    expect(await listPublishedBlogPosts(store, 'news')).toHaveLength(0)
+
+    await publishBlogPost(store, { id: 'post-1', expectedVersion: 4 })
+
+    expect(await listPublishedBlogPosts(store, 'post')).toHaveLength(0)
+    const [news] = await listPublishedBlogPosts(store, 'news')
+    expect(news).toMatchObject({
+      kind: 'news',
+      eventDate: '2026-06-17',
+      location: 'Athens, GR',
+    })
+    // The slug lookup finds it whatever the kind, so /blog can redirect.
+    expect((await getPublishedBlogPostBySlug(store, 'hello-world'))?.kind).toBe(
+      'news',
+    )
+  })
+
+  it('keeps event fields out of a Post snapshot', async () => {
+    const store = createStore({
+      posts: [
+        publishedRecord({
+          status: 'draft',
+          publishedSnapshot: null,
+          slugLocked: false,
+          version: 1,
+          eventDate: '2026-06-17',
+          location: 'Athens, GR',
+        }),
+      ],
+    })
+
+    await publishBlogPost(store, { id: 'post-1', expectedVersion: 1 })
+
+    const [post] = await listPublishedBlogPosts(store)
+    expect(post?.eventDate).toBeUndefined()
+    expect(post?.location).toBeUndefined()
+    expect(hasUnpublishedChanges(store.posts[0]!)).toBe(false)
+  })
+
+  it('clears an event field saved as an empty string', async () => {
+    const store = createStore({
+      posts: [publishedRecord({ kind: 'news', location: 'Athens, GR' })],
+    })
+
+    const saved = await autosaveBlogPost(store, {
+      id: 'post-1',
+      expectedVersion: 3,
+      location: '',
+    })
+    expect(saved.location).toBeNull()
+  })
+
+  it('rejects an event date that is not YYYY-MM-DD', async () => {
+    const store = createStore({ posts: [publishedRecord()] })
+
+    await expect(
+      autosaveBlogPost(store, {
+        id: 'post-1',
+        expectedVersion: 3,
+        eventDate: '17/06/2026',
+      }),
+    ).rejects.toBeInstanceOf(BlogValidationError)
+  })
+
+  it('discards a kind change back to the published kind', async () => {
+    const store = createStore({
+      posts: [publishedRecord({ kind: 'news', version: 5 })],
+    })
+
+    const restored = await discardBlogPostChanges(store, {
+      id: 'post-1',
+      expectedVersion: 5,
+    })
+    expect(restored.kind).toBe('post')
   })
 })

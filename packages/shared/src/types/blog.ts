@@ -7,10 +7,15 @@ export const BLOG_PARAGRAPH_MAX_LENGTH = 10_000
 export const BLOG_HEADING_MAX_LENGTH = 200
 export const BLOG_IMAGE_ALT_MAX_LENGTH = 200
 export const BLOG_CAPTION_MAX_LENGTH = 300
+export const BLOG_LOCATION_MAX_LENGTH = 120
 export const BLOG_UPLOAD_BASE_PREFIX = 'marketing/blogs'
 
 export const blogPostStatusSchema = z.enum(['draft', 'published', 'archived'])
 export type BlogPostStatus = z.infer<typeof blogPostStatusSchema>
+
+/** `post` shows on /blog, `news` on /news. */
+export const blogPostKindSchema = z.enum(['post', 'news'])
+export type BlogPostKind = z.infer<typeof blogPostKindSchema>
 
 export const paragraphBlockSchema = z.object({
   kind: z.literal('paragraph'),
@@ -62,6 +67,8 @@ export const blogAuthorSchema = z.object({
 export type BlogAuthor = z.infer<typeof blogAuthorSchema>
 
 export const blogPostContentSchema = z.object({
+  /** Missing on snapshots published before kinds existed; read as `post`. */
+  kind: blogPostKindSchema.optional(),
   slug: z.string(),
   title: z.string(),
   excerpt: z.string(),
@@ -70,14 +77,30 @@ export const blogPostContentSchema = z.object({
   authorId: z.string().min(1),
   publishedAt: z.string(),
   featured: z.boolean(),
+  /** News only: the day of the event, YYYY-MM-DD. */
+  eventDate: z.string().optional(),
+  /** News only: free text, e.g. "Athens, GR". */
+  location: z.string().optional(),
   body: bodyBlocksSchema,
 })
 
 export type BlogPostContent = z.infer<typeof blogPostContentSchema>
 
 export type BlogResolvedPost = BlogPostContent & {
+  kind: BlogPostKind
   author: BlogAuthor
 }
+
+export const listPublishedBlogPostsInputSchema = z
+  .object({
+    /** Leave out for every kind. */
+    kind: blogPostKindSchema.optional(),
+  })
+  .optional()
+
+export type ListPublishedBlogPostsInput = z.infer<
+  typeof listPublishedBlogPostsInputSchema
+>
 
 export const listBlogPostsInputSchema = z.object({
   status: blogPostStatusSchema.optional(),
@@ -115,6 +138,9 @@ export const autosaveBlogPostInputSchema = z.object({
   authorId: z.string().min(1).optional(),
   publishedAt: z.string().nullable().optional(),
   featured: z.boolean().optional(),
+  kind: blogPostKindSchema.optional(),
+  eventDate: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
   body: bodyBlocksSchema.optional(),
 })
 
@@ -138,6 +164,7 @@ export type SetBlogPostFeaturedInput = z.infer<
 export type BlogPostAdminListItem = {
   id: string
   status: BlogPostStatus
+  kind: BlogPostKind
   slug: string
   title: string
   authorId: string
@@ -153,6 +180,8 @@ export type BlogPostAdminDetail = BlogPostAdminListItem & {
   excerpt: string
   cover: string
   coverFocusY: number | null
+  eventDate: string | null
+  location: string | null
   body: BodyBlock[]
   author: BlogAuthor
 }

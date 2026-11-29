@@ -4,6 +4,7 @@ import type { MetadataRoute } from 'next'
 export const SITEMAP_FIXED_PATHS = [
   '/',
   '/blog',
+  '/news',
   '/contact',
   '/waitlist',
   '/privacy',
@@ -17,7 +18,12 @@ export const ROBOTS_DISALLOWED_PATHS = [
   '/email-preferences',
 ] as const
 
-type SitemapPost = { slug: string; publishedAt: string }
+type SitemapPost = {
+  slug: string
+  publishedAt: string
+  /** Missing reads as `post`. */
+  kind?: 'post' | 'news'
+}
 
 function absoluteUrl(websiteUrl: string, path: string) {
   const base = websiteUrl.replace(/\/+$/, '')
@@ -33,7 +39,10 @@ export function buildSitemap(
       url: absoluteUrl(websiteUrl, path),
     })),
     ...posts.map((post) => ({
-      url: absoluteUrl(websiteUrl, `/blog/${encodeURIComponent(post.slug)}`),
+      url: absoluteUrl(
+        websiteUrl,
+        `/${post.kind === 'news' ? 'news' : 'blog'}/${encodeURIComponent(post.slug)}`,
+      ),
       lastModified: post.publishedAt,
     })),
   ]

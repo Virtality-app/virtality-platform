@@ -11,6 +11,7 @@ import {
 } from '@icons-pack/react-simple-icons'
 import ScrollToCtaButton from '@/components/shared/scroll-to-cta-button'
 import MobileNav from '@/components/layout/mobile-nav'
+import TrackedNavLink from '@/components/layout/tracked-nav-link'
 import { NAV_BOOK_DEMO_LABEL } from '@/sections/hero'
 import { getConsoleUrl } from '@virtality/shared/types'
 
@@ -62,7 +63,19 @@ const Navbar = async () => {
             variant='link'
             className='text-slate-600 dark:text-gray-300'
           >
-            <Link href='/blog'>Blog</Link>
+            <TrackedNavLink href='/blog' navTarget='blog'>
+              Blog
+            </TrackedNavLink>
+          </Button>
+
+          <Button
+            asChild
+            variant='link'
+            className='text-slate-600 dark:text-gray-300'
+          >
+            <TrackedNavLink href='/news' navTarget='news'>
+              News
+            </TrackedNavLink>
           </Button>
         </div>
 

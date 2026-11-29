@@ -6,6 +6,12 @@ enum MarketingBlogPostStatus {
   archived
 }
 
+/// `post` shows on /blog, `news` on /news.
+enum MarketingBlogPostKind {
+  post
+  news
+}
+
 model MarketingBlogAuthor {
   id        String              @id
   name      String
@@ -19,6 +25,7 @@ model MarketingBlogAuthor {
 model MarketingBlogPost {
   id                String                  @id
   status            MarketingBlogPostStatus
+  kind              MarketingBlogPostKind   @default(post)
   slug              String                  @unique
   title             String
   excerpt           String
@@ -28,6 +35,10 @@ model MarketingBlogPost {
   author            MarketingBlogAuthor     @relation(fields: [authorId], references: [id])
   publishedAt       String?
   featured          Boolean                 @default(false)
+  /// News only: the day of the event (YYYY-MM-DD), not the publish day.
+  eventDate         String?
+  /// News only: free text, e.g. "Athens, GR".
+  location          String?
   body              Json
   publishedSnapshot Json?
   slugLocked        Boolean                 @default(false)

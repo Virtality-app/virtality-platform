@@ -6,6 +6,7 @@ import {
   getServerUrl,
   highlightCardsCacheTag,
   ORPC_PREFIX,
+  type BlogPostKind,
   type HighlightCardCollection,
   type MarketingCacheTag,
 } from '@virtality/shared/types'
@@ -65,9 +66,12 @@ export async function getCachedHighlightCards(
   )
 }
 
-export async function getCachedBlogPosts() {
-  return cachedMarketingRead('blog', ['marketing', 'blog', 'list'], () =>
-    createMarketingClient().blog.listPublished(),
+/** Published Posts and News newest first; pass a kind for one of them. */
+export async function getCachedBlogPosts(kind?: BlogPostKind) {
+  return cachedMarketingRead(
+    'blog',
+    ['marketing', 'blog', 'list', kind ?? 'all'],
+    () => createMarketingClient().blog.listPublished({ kind }),
   )
 }
 

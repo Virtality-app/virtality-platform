@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import type { BlogResolvedPost } from '@virtality/shared/types'
+import type { BlogPostKind, BlogResolvedPost } from '@virtality/shared/types'
 
 export const SITE_NAME = 'Virtality'
 
@@ -77,13 +77,17 @@ export function buildPageMetadata({
   }
 }
 
-export function postPath(slug: string): `/${string}` {
-  return `/blog/${encodeURIComponent(slug)}`
+/** `/blog/<slug>` for a Post, `/news/<slug>` for News. */
+export function postPath(
+  slug: string,
+  kind: BlogPostKind = 'post',
+): `/${string}` {
+  return `/${kind === 'news' ? 'news' : 'blog'}/${encodeURIComponent(slug)}`
 }
 
 /** Post title and Excerpt, with the Cover as the share image. */
 export function buildPostMetadata(post: BlogResolvedPost): Metadata {
-  const path = postPath(post.slug)
+  const path = postPath(post.slug, post.kind)
   const fullTitle = pageTitle(post.title)
 
   return {

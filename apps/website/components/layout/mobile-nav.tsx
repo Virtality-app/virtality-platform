@@ -10,6 +10,7 @@ import {
   SiX,
 } from '@icons-pack/react-simple-icons'
 import { Button } from '@virtality/ui/components/button'
+import TrackedNavLink from './tracked-nav-link'
 import {
   Sheet,
   SheetClose,
@@ -64,9 +65,22 @@ const MobileNav = ({
               </SheetClose>
             ) : null}
             <SheetClose asChild>
-              <Link href='/blog' className={navLinkClassName}>
+              <TrackedNavLink
+                href='/blog'
+                navTarget='blog'
+                className={navLinkClassName}
+              >
                 Blog
-              </Link>
+              </TrackedNavLink>
+            </SheetClose>
+            <SheetClose asChild>
+              <TrackedNavLink
+                href='/news'
+                navTarget='news'
+                className={navLinkClassName}
+              >
+                News
+              </TrackedNavLink>
             </SheetClose>
           </div>
 

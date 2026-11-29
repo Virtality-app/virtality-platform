@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { shouldBypassVercelImageOptimization } from '@virtality/shared/utils'
 import type { ResolvedPost } from '../types'
 import { formatPostDate } from '../lib/format'
+import BlogEmpty from './blog-empty'
 
 type BlogIndexProps = {
   posts: ResolvedPost[]
@@ -18,11 +19,13 @@ const BlogIndex = ({ posts, featured }: BlogIndexProps) => {
           <p className='font-mono text-xs tracking-[0.18em] text-slate-500 uppercase'></p>
           <div>
             <h1 className='text-vital-blue-700 max-w-3xl text-4xl font-medium tracking-tight text-balance md:text-5xl'>
-              Our latest news and updates
+              Stories and updates from the team
             </h1>
           </div>
         </div>
       </header>
+
+      {posts.length === 0 ? <BlogEmpty /> : null}
 
       <ul className='container mx-auto px-4 md:px-8'>
         {posts.map((post) => {

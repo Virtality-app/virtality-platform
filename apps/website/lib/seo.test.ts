@@ -13,6 +13,7 @@ describe('buildSitemap', () => {
     expect(sitemap.map((entry) => entry.url)).toEqual([
       'https://www.virtality.app',
       'https://www.virtality.app/blog',
+      'https://www.virtality.app/news',
       'https://www.virtality.app/contact',
       'https://www.virtality.app/waitlist',
       'https://www.virtality.app/privacy',
@@ -21,6 +22,18 @@ describe('buildSitemap', () => {
       'https://www.virtality.app/blog/second',
     ])
     expect(sitemap.at(-2)?.lastModified).toBe('2026-10-01T09:00:00.000Z')
+  })
+
+  it('lists News under /news', () => {
+    const sitemap = buildSitemap(SITE, [
+      { slug: 'an-article', publishedAt: '2026-10-01', kind: 'post' },
+      { slug: 'beyond-expo', publishedAt: '2026-06-20', kind: 'news' },
+    ])
+
+    expect(sitemap.slice(-2).map((entry) => entry.url)).toEqual([
+      'https://www.virtality.app/blog/an-article',
+      'https://www.virtality.app/news/beyond-expo',
+    ])
   })
 
   it('does not double the slash when the site URL ends with one', () => {

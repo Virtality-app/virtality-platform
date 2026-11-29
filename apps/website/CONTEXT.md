@@ -12,6 +12,14 @@ _Avoid_: Feature card, benefit card, info card
 A blog content unit identified by a slug, with a title, excerpt, required Cover, `authorId`, ISO `publishedAt` (`YYYY-MM-DD`), optional Featured flag, and a structured body of Body Blocks.
 _Avoid_: Article, blog post, blog entry
 
+**Kind**:
+Where a Post is listed: `post` on /blog, or `news` on /news. Changing it takes effect on the next publish, and the old URL redirects permanently to the new one.
+_Avoid_: Type, category, section
+
+**News**:
+A Post with Kind `news`: event write-ups, programme selections and other announcements. It can carry an optional event date (ISO `YYYY-MM-DD`, the day of the event, not `publishedAt`) and an optional free-text location (e.g. "Athens, GR").
+_Avoid_: Event, press, update
+
 **Excerpt**:
 The short supporting copy for a Post, shown on the index and under the title on the post page.
 _Avoid_: Subtitle, description, summary, dek
@@ -104,7 +112,7 @@ Their routes stay server components so they can export `metadata`. Page titles, 
 | ------- | ---------------- |
 | Blog    | `sections/blog/` |
 
-Posts and Authors are Adminboard-managed. Website helpers (`getPosts`, `getPostBySlug`, `getFeaturedPost`) read published snapshots via the marketing blog API. `index.ts` is the public API — UI plus those read helpers. Blog routes import only from `@/sections/blog`.
+Posts and Authors are Adminboard-managed. Website helpers (`getPosts`, `getPostBySlug`, `getFeaturedPost`) read published snapshots via the marketing blog API. `getPosts` returns Kind `post` only; `getPostBySlug` returns either Kind so `/blog/<slug>` can redirect News to `/news/<slug>`. `index.ts` is the public API — UI plus those read helpers. Blog routes import only from `@/sections/blog`.
 
 Look-and-feel is the meta-rail layout (date/author rail + copy + cover): index and post under `components/`.
 
@@ -115,3 +123,11 @@ Look-and-feel is the meta-rail layout (date/author rail + copy + cover): index a
 1. Create `sections/<name>/` with `index.ts` and `content.ts` (if there is copy).
 2. Add UI at the root or under `components/` per the nesting rule.
 3. Wire the section into the relevant `app/**/page.tsx`.
+
+### News section
+
+| Section | Path             |
+| ------- | ---------------- |
+| News    | `sections/news/` |
+
+News items are Posts with Kind `news`, read with `getNews`. `/news` is a photo grid of `PhotoTile`s (`components/shared/`), with the newest item as a 2×2 tile; each tile shows the event date (else the publish date) and the location. `/news/<slug>` reuses the Post page layout from `sections/blog`, which adds the event details in the rail; `/news/<slug>` for a `post` redirects to `/blog/<slug>`. `LatestNews` is the home strip, after `LatestPosts`.

@@ -37,16 +37,16 @@ export function buildOrganizationJsonLd(
   }
 }
 
-/** schema.org `BlogPosting` for a Post page. */
+/** schema.org `BlogPosting` for a Post, `NewsArticle` for News. */
 export function buildBlogPostingJsonLd(
   post: BlogResolvedPost,
   websiteUrl: string,
 ): JsonLd {
-  const url = absoluteUrl(websiteUrl, postPath(post.slug))
+  const url = absoluteUrl(websiteUrl, postPath(post.slug, post.kind))
 
   return {
     '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
+    '@type': post.kind === 'news' ? 'NewsArticle' : 'BlogPosting',
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     url,
     headline: post.title,

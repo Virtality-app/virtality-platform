@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 export const metadata = buildPageMetadata({
   title: 'Blog',
   description:
-    'News, clinical stories and product updates from Virtality, the VR rehabilitation platform for physiotherapists.',
+    'Clinical stories and product updates from Virtality, the VR rehabilitation platform for physiotherapists.',
   path: '/blog',
 })
 

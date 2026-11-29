@@ -7,6 +7,7 @@ import {
   getBlogPostBySlugInputSchema,
   getBlogPostInputSchema,
   listBlogPostsInputSchema,
+  listPublishedBlogPostsInputSchema,
   setBlogPostFeaturedInputSchema,
   type BlogPostContent,
   type BodyBlock,
@@ -53,6 +54,7 @@ function parseSnapshot(value: Prisma.JsonValue | null): BlogPostContent | null {
 function mapPostRecord(row: {
   id: string
   status: BlogPostRecord['status']
+  kind: BlogPostRecord['kind']
   slug: string
   title: string
   excerpt: string
@@ -61,6 +63,8 @@ function mapPostRecord(row: {
   authorId: string
   publishedAt: string | null
   featured: boolean
+  eventDate: string | null
+  location: string | null
   body: Prisma.JsonValue
   publishedSnapshot: Prisma.JsonValue | null
   slugLocked: boolean
@@ -71,6 +75,7 @@ function mapPostRecord(row: {
   return {
     id: row.id,
     status: row.status,
+    kind: row.kind,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
@@ -79,6 +84,8 @@ function mapPostRecord(row: {
     authorId: row.authorId,
     publishedAt: row.publishedAt,
     featured: row.featured,
+    eventDate: row.eventDate,
+    location: row.location,
     body: parseBody(row.body),
     publishedSnapshot: parseSnapshot(row.publishedSnapshot),
     slugLocked: row.slugLocked,
@@ -110,6 +117,7 @@ function createPrismaBlogStore(prisma: PrismaClient): BlogStore {
         data: {
           id: data.id,
           status: data.status,
+          kind: data.kind,
           slug: data.slug,
           title: data.title,
           excerpt: data.excerpt,
@@ -118,6 +126,8 @@ function createPrismaBlogStore(prisma: PrismaClient): BlogStore {
           authorId: data.authorId,
           publishedAt: data.publishedAt,
           featured: data.featured,
+          eventDate: data.eventDate,
+          location: data.location,
           body: data.body as Prisma.InputJsonValue,
           publishedSnapshot:
             data.publishedSnapshot === null
@@ -134,6 +144,11 @@ function createPrismaBlogStore(prisma: PrismaClient): BlogStore {
         where: { id },
         data: {
           ...(data.status !== undefined ? { status: data.status } : {}),
+          ...(data.kind !== undefined ? { kind: data.kind } : {}),
+          ...(data.eventDate !== undefined
+            ? { eventDate: data.eventDate }
+            : {}),
+          ...(data.location !== undefined ? { location: data.location } : {}),
           ...(data.slug !== undefined ? { slug: data.slug } : {}),
           ...(data.title !== undefined ? { title: data.title } : {}),
           ...(data.excerpt !== undefined ? { excerpt: data.excerpt } : {}),
@@ -251,9 +266,12 @@ async function bustBlogCache(
 
 const listPublishedProcedure = base
   .route({ path: '/blog/list-published', method: 'GET' })
-  .handler(async ({ context }) => {
+  .input(listPublishedBlogPostsInputSchema)
+  .handler(async ({ context, input }) => {
     await ensureBlogSeeded(context.prisma)
-    return withBlogStore(context.prisma, listPublishedBlogPosts)
+    return withBlogStore(context.prisma, (store) =>
+      listPublishedBlogPosts(store, input?.kind),
+    )
   })
 
 const getPublishedBySlugProcedure = base

@@ -5,3 +5,8 @@ export const BLOG_STATUS_LABELS = {
   published: 'Published',
   archived: 'Archived',
 } as const
+
+export const BLOG_KIND_LABELS = {
+  post: 'Blog (/blog)',
+  news: 'News (/news)',
+} as const

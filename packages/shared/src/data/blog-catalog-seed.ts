@@ -1,6 +1,7 @@
 /**
  * Initial blog catalog seed (Authors + Posts) for Adminboard cutover.
- * Applied once when the marketing blog tables are empty.
+ * Applied once when the marketing blog tables are empty. Every seeded Post
+ * is News; locations and the BEYOND date come from each Post's own text.
  */
 
 import type { BlogAuthor, BlogPostContent } from '../types/blog.ts'
@@ -23,6 +24,8 @@ const virtalityTeam = blogCatalogSeedAuthors[1]!
 
 export const blogCatalogSeedPosts: BlogPostContent[] = [
   {
+    kind: 'news',
+    location: 'Crete, GR',
     slug: 'panhellenic-physiotherapy-conference',
     title:
       'Virtality Featured as an Invited Speaker at the Panhellenic Physiotherapy Conference',
@@ -95,6 +98,7 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
     slug: 'piraeus-startup-accelerator-top-10',
     title: 'Virtality Named a Top 10 Team in the Piraeus Startup Accelerator',
     excerpt:
@@ -144,6 +148,8 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
+    location: 'Crete, GR',
     slug: 'innodays-crete',
     title: 'Virtality Showcases Next-Gen Rehab Platform at InnoDays Crete',
     excerpt:
@@ -185,6 +191,8 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
+    location: 'Xanthi, GR',
     slug: 'piraeus-startup-accelerator-xanthi',
     title:
       'Virtality Invited as Alumni Speaker at Piraeus Startup Accelerator Kickoff in Xanthi',
@@ -237,6 +245,7 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
     slug: 'physiotherapy-seminar-acl',
     title: 'Virtality Presents VR Rehabilitation at Clinical Student Seminar',
     excerpt:
@@ -282,6 +291,8 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
+    location: 'Delphi, GR',
     slug: 'delphi-economic-forum',
     title: 'Virtality Invited as Guest Speaker at Delphi Economic Forum XI',
     excerpt:
@@ -334,6 +345,7 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
     slug: 'we4g-2026-top-10',
     title:
       'Virtality Named a Top 10 Laureate in the International WE4G 2026 Program',
@@ -380,6 +392,7 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
     slug: 'panathenea-startup-showcase',
     title: 'Virtality Featured by Piraeus Bank at Panathēnea Startup Showcase',
     excerpt:
@@ -431,6 +444,9 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
+    eventDate: '2026-06-17',
+    location: 'Athens, GR',
     slug: 'beyond-expo-2026',
     title: 'Virtality Secures Dual-Booth Presence at BEYOND Expo 2026',
     excerpt:
@@ -479,6 +495,8 @@ export const blogCatalogSeedPosts: BlogPostContent[] = [
     ],
   },
   {
+    kind: 'news',
+    location: 'Paris, FR',
     slug: 'vivatech-2026',
     title:
       'Virtality Steps Onto the Global Stage at Viva Technology 2026 in Paris',

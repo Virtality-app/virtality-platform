@@ -4,11 +4,12 @@ import {
 } from '@/lib/marketing-prefetch'
 import type { ResolvedPost } from '../types'
 
-/** Resolved Posts newest-first (published snapshot only). */
+/** Resolved Posts newest-first (published snapshot only), without News. */
 export async function getPosts(): Promise<ResolvedPost[]> {
-  return getCachedBlogPosts()
+  return getCachedBlogPosts('post')
 }
 
+/** Any published kind, so a route can redirect to the other one. */
 export async function getPostBySlug(
   slug: string,
 ): Promise<ResolvedPost | undefined> {
