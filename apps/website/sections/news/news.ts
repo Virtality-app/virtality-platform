@@ -13,7 +13,6 @@ export function toNewsTile(item: ResolvedPost): PhotoTileItem {
     slug: item.slug,
     href: `/news/${encodeURIComponent(item.slug)}`,
     title: item.title,
-    excerpt: item.excerpt,
     cover: item.cover,
     coverFocusY: item.coverFocusY,
     dateLabel: formatPostDate(item.eventDate ?? item.publishedAt),

@@ -3,8 +3,6 @@ export type PhotoTileItem = {
   slug: string
   href: string
   title: string
-  /** Shown only on a large tile. */
-  excerpt?: string
   cover: string
   coverFocusY?: number
   /** Already formatted, e.g. "June 17–19, 2026". */

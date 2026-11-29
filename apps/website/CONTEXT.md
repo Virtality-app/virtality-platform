@@ -130,4 +130,4 @@ Look-and-feel is the meta-rail layout (date/author rail + copy + cover): index a
 | ------- | ---------------- |
 | News    | `sections/news/` |
 
-News items are Posts with Kind `news`, read with `getNews`. `/news` is a photo grid of `PhotoTile`s (`components/shared/`), with the newest item as a 2×2 tile; each tile shows the event date (else the publish date) and the location. `/news/<slug>` reuses the Post page layout from `sections/blog`, which adds the event details in the rail; `/news/<slug>` for a `post` redirects to `/blog/<slug>`. `LatestNews` is the home strip, after `LatestPosts`.
+News items are Posts with Kind `news`, read with `getNews`. `/news` uses the same meta-rail list as `/blog` (`PostIndex` from `sections/blog`); the rail shows the event date (else the publish date) and the location. `/news/<slug>` reuses the Post page layout from `sections/blog`, which adds the event details in the rail; `/news/<slug>` for a `post` redirects to `/blog/<slug>`. `LatestNews` is the home strip, after `LatestPosts`. The photo tiles appear only in the two home strips.
