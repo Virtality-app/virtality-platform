@@ -21,10 +21,10 @@ const HomePreview = ({ Strip, posts, events }: HomePreviewProps) => (
       seeAllLabel='See all posts'
     />
     <Strip
-      heading='Latest events'
+      heading='Latest news'
       items={events.slice(0, 3)}
-      seeAllHref='/prototype/events?view=events'
-      seeAllLabel='See all events'
+      seeAllHref='/prototype/events?variant=B&view=events'
+      seeAllLabel='See all news'
     />
     <SupportedBy />
   </div>

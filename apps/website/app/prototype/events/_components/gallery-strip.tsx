@@ -2,7 +2,7 @@ import SeeAllLink from './see-all-link'
 import GalleryTile from './gallery-tile'
 import type { PrototypeStripProps } from './prototype-strip-types'
 
-/** B: three tall photo tiles, no text outside the pictures. */
+/** B: three photo tiles, no text outside the pictures. Half-height per review. */
 const GalleryStrip = ({
   heading,
   items,
@@ -23,7 +23,7 @@ const GalleryStrip = ({
               key={item.slug}
               item={item}
               sizes='(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) 50vw, 33vw'
-              className='aspect-[4/5]'
+              className='aspect-[8/5]'
             />
           ))}
         </div>

@@ -21,7 +21,12 @@ type PrototypeVariant = {
 
 export const PROTOTYPE_VARIANTS: PrototypeVariant[] = [
   { key: 'A', name: 'Timeline', Strip: TimelineStrip, Index: TimelineIndex },
-  { key: 'B', name: 'Photo gallery', Strip: GalleryStrip, Index: GalleryIndex },
+  {
+    key: 'B',
+    name: 'Photo gallery, chosen',
+    Strip: GalleryStrip,
+    Index: GalleryIndex,
+  },
   { key: 'C', name: 'Place-led cards', Strip: PlaceStrip, Index: PlaceIndex },
   {
     key: 'D',
