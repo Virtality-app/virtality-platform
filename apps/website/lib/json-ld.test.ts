@@ -9,6 +9,7 @@ import {
 const SITE = 'https://www.virtality.app'
 
 const post: BlogResolvedPost = {
+  kind: 'post',
   slug: 'vr-and-frozen-shoulder',
   title: 'VR and frozen shoulder',
   excerpt: 'What two sessions changed for one patient.',
@@ -74,6 +75,12 @@ describe('buildBlogPostingJsonLd', () => {
       SITE,
     )
     expect(jsonLd.image).toEqual([`${SITE}/placeholder.svg`])
+  })
+
+  it('describes News as a NewsArticle under /news', () => {
+    const jsonLd = buildBlogPostingJsonLd({ ...post, kind: 'news' }, SITE)
+    expect(jsonLd['@type']).toBe('NewsArticle')
+    expect(jsonLd.url).toBe(`${SITE}/news/vr-and-frozen-shoulder`)
   })
 })
 

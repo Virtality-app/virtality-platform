@@ -7,6 +7,7 @@ import {
 } from './page-metadata'
 
 const post: BlogResolvedPost = {
+  kind: 'post',
   slug: 'vr-and-frozen-shoulder',
   title: 'VR and frozen shoulder',
   excerpt: 'What two sessions changed for one patient.',
@@ -98,6 +99,13 @@ describe('buildPostMetadata', () => {
   it('encodes the slug in the canonical path', () => {
     const metadata = buildPostMetadata({ ...post, slug: 'a b' })
     expect(metadata.alternates).toEqual({ canonical: '/blog/a%20b' })
+  })
+
+  it('points News at its /news path', () => {
+    const metadata = buildPostMetadata({ ...post, kind: 'news' })
+    expect(metadata.alternates).toEqual({
+      canonical: '/news/vr-and-frozen-shoulder',
+    })
   })
 })
 
