@@ -5,9 +5,13 @@ type NewsIndexProps = {
   news: ResolvedPost[]
 }
 
-/** The /blog list layout, for News. */
+/** The meta-rail list: date and location, copy, Cover. */
 const NewsIndex = ({ news }: NewsIndexProps) => (
-  <PostIndex title='News' posts={news} empty={<NewsEmpty />} />
+  <PostIndex
+    title='Our latest news and updates'
+    posts={news}
+    empty={<NewsEmpty />}
+  />
 )
 
 export default NewsIndex

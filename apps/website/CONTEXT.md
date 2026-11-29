@@ -114,7 +114,7 @@ Their routes stay server components so they can export `metadata`. Page titles, 
 
 Posts and Authors are Adminboard-managed. Website helpers (`getPosts`, `getPostBySlug`, `getFeaturedPost`) read published snapshots via the marketing blog API. `getPosts` returns Kind `post` only; `getPostBySlug` returns either Kind so `/blog/<slug>` can redirect News to `/news/<slug>`. `index.ts` is the public API — UI plus those read helpers. Blog routes import only from `@/sections/blog`.
 
-Look-and-feel is the meta-rail layout (date/author rail + copy + cover): index and post under `components/`.
+`/blog` is a photo grid of `PhotoTile`s (`components/shared/`): the Featured Post, else the newest, is a 2×2 tile with its Excerpt. The Post page keeps the meta-rail layout (date/author rail + copy + cover). `PostIndex` is the meta-rail list that `/news` uses.
 
 `LatestPosts` is the home section with the three newest Posts. It renders the shared `PhotoStrip` (`components/shared/photo-strip.tsx`): three photo tiles, each the Cover with the date and title on it, and a "see all" link. Clicks send `home_latest_item_clicked`. With no Posts the section renders nothing.
 
@@ -130,4 +130,4 @@ Look-and-feel is the meta-rail layout (date/author rail + copy + cover): index a
 | ------- | ---------------- |
 | News    | `sections/news/` |
 
-News items are Posts with Kind `news`, read with `getNews`. `/news` uses the same meta-rail list as `/blog` (`PostIndex` from `sections/blog`); the rail shows the event date (else the publish date) and the location. `/news/<slug>` reuses the Post page layout from `sections/blog`, which adds the event details in the rail; `/news/<slug>` for a `post` redirects to `/blog/<slug>`. `LatestNews` is the home strip, after `LatestPosts`. The photo tiles appear only in the two home strips.
+News items are Posts with Kind `news`, read with `getNews`. `/news` is the meta-rail list (`PostIndex` from `sections/blog`); the rail shows the event date (else the publish date) and the location. `/news/<slug>` reuses the Post page layout from `sections/blog`, which adds the event details in the rail; `/news/<slug>` for a `post` redirects to `/blog/<slug>`. `LatestNews` is the home strip, after `LatestPosts`.

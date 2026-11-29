@@ -15,8 +15,8 @@ type PostIndexProps = {
 
 /**
  * Meta rail: narrow date/author column + copy + cover on the right.
- * /blog and /news share it; News links to /news and shows its event date
- * and location in the rail.
+ * /news uses it; News links to /news and shows its event date and location
+ * in the rail.
  */
 const PostIndex = ({ title, posts, featured, empty }: PostIndexProps) => {
   return (

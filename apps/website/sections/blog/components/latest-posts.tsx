@@ -1,6 +1,6 @@
 import PhotoStrip from '@/components/shared/photo-strip'
 import { getPosts } from '../lib/posts'
-import { formatPostDate } from '../lib/format'
+import { toPostTile } from '../lib/tile'
 
 /** Home section: the three newest Posts. Renders nothing without Posts. */
 const LatestPosts = async () => {
@@ -13,14 +13,7 @@ const LatestPosts = async () => {
       section='posts'
       seeAllHref='/blog'
       seeAllLabel='See all posts'
-      items={posts.slice(0, 3).map((post) => ({
-        slug: post.slug,
-        href: `/blog/${post.slug}`,
-        title: post.title,
-        cover: post.cover,
-        coverFocusY: post.coverFocusY,
-        dateLabel: formatPostDate(post.publishedAt),
-      }))}
+      items={posts.slice(0, 3).map(toPostTile)}
     />
   )
 }
