@@ -122,7 +122,12 @@ export type GetBlogPostBySlugInput = z.infer<
   typeof getBlogPostBySlugInputSchema
 >
 
-export const createBlogDraftInputSchema = z.object({}).strict()
+export const createBlogDraftInputSchema = z
+  .object({
+    /** Where the draft will show; defaults to `post`. */
+    kind: blogPostKindSchema.optional(),
+  })
+  .strict()
 
 export type CreateBlogDraftInput = z.infer<typeof createBlogDraftInputSchema>
 

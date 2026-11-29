@@ -246,6 +246,17 @@ describe('blog publish workflow', () => {
 })
 
 describe('blog kinds', () => {
+  it('creates a News draft when asked', async () => {
+    const store = createStore()
+    const draft = await createBlogDraft(
+      store,
+      { generateId: () => 'draft-id-12345678' },
+      'news',
+    )
+    expect(draft.kind).toBe('news')
+    expect(draft.status).toBe('draft')
+  })
+
   it('reads a snapshot without a kind as an unchanged Post', async () => {
     const store = createStore({ posts: [publishedRecord()] })
 

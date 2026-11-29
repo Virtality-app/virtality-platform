@@ -314,10 +314,10 @@ const getProcedure = adminAuthed
 const createDraftProcedure = adminAuthed
   .route({ path: '/blog/create-draft', method: 'POST' })
   .input(createBlogDraftInputSchema)
-  .handler(async ({ context }) => {
+  .handler(async ({ context, input }) => {
     await ensureBlogSeeded(context.prisma)
     return withBlogStore(context.prisma, (store) =>
-      createBlogDraft(store, { generateId: generateUUID }),
+      createBlogDraft(store, { generateId: generateUUID }, input.kind),
     )
   })
 

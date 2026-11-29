@@ -58,7 +58,7 @@ export const sidebarNav: SidebarNavGroup[] = [
       { title: 'Mosaic', href: '/mosaic', icon: Grid3x3 },
       { title: 'Benefits', href: '/benefits', icon: Sparkles },
       { title: 'Features', href: '/features', icon: Layers },
-      { title: 'Blog', href: '/blog', icon: Newspaper },
+      { title: 'Blog & News', href: '/blog', icon: Newspaper },
       { title: 'Email', href: '/email', icon: Mail },
       { title: 'Audiences', href: '/audiences', icon: Contact },
     ],

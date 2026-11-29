@@ -12,7 +12,7 @@ import {
   useSetBlogPostFeatured,
   useUnpublishBlogPost,
 } from '@virtality/react-query'
-import type { BlogPostStatus } from '@virtality/shared/types'
+import type { BlogPostKind, BlogPostStatus } from '@virtality/shared/types'
 import { Loader2, Plus, Star } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -26,9 +26,16 @@ const FILTERS: Array<{ id: 'all' | BlogPostStatus; label: string }> = [
   { id: 'archived', label: 'Archived' },
 ]
 
+const KIND_FILTERS: Array<{ id: 'all' | BlogPostKind; label: string }> = [
+  { id: 'all', label: 'Blog & News' },
+  { id: 'post', label: 'Blog' },
+  { id: 'news', label: 'News' },
+]
+
 export function BlogPostsDashboard() {
   const router = useRouter()
   const [filter, setFilter] = useState<'all' | BlogPostStatus>('all')
+  const [kindFilter, setKindFilter] = useState<'all' | BlogPostKind>('all')
   const status = filter === 'all' ? undefined : filter
   const { data: posts, isLoading, error } = useBlogPosts(status)
   const { mutateAsync: createDraft, isPending: isCreating } =
@@ -38,11 +45,17 @@ export function BlogPostsDashboard() {
   const { mutateAsync: unpublishPost } = useUnpublishBlogPost()
   const { mutateAsync: setFeatured } = useSetBlogPostFeatured()
 
-  const sorted = useMemo(() => posts ?? [], [posts])
+  const sorted = useMemo(
+    () =>
+      (posts ?? []).filter((post) =>
+        kindFilter === 'all' ? true : post.kind === kindFilter,
+      ),
+    [posts, kindFilter],
+  )
 
-  const handleCreate = async () => {
+  const handleCreate = async (kind: BlogPostKind) => {
     try {
-      const draft = await createDraft({})
+      const draft = await createDraft({ kind })
       router.push(`/blog/${draft.id}`)
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not create draft.'))
@@ -70,30 +83,63 @@ export function BlogPostsDashboard() {
     <div className='space-y-6'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div className='flex flex-wrap gap-2'>
-          {FILTERS.map((entry) => (
+          {KIND_FILTERS.map((entry) => (
             <Button
               key={entry.id}
               type='button'
               size='sm'
-              variant={filter === entry.id ? 'default' : 'outline'}
-              onClick={() => setFilter(entry.id)}
+              variant={kindFilter === entry.id ? 'default' : 'outline'}
+              onClick={() => setKindFilter(entry.id)}
             >
               {entry.label}
             </Button>
           ))}
         </div>
-        <Button type='button' onClick={handleCreate} disabled={isCreating}>
-          {isCreating ? (
-            <Loader2 className='size-4 animate-spin' />
-          ) : (
-            <Plus className='size-4' />
-          )}
-          New draft
-        </Button>
+        <div className='flex flex-wrap gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => handleCreate('post')}
+            disabled={isCreating}
+          >
+            {isCreating ? (
+              <Loader2 className='size-4 animate-spin' />
+            ) : (
+              <Plus className='size-4' />
+            )}
+            New post
+          </Button>
+          <Button
+            type='button'
+            onClick={() => handleCreate('news')}
+            disabled={isCreating}
+          >
+            {isCreating ? (
+              <Loader2 className='size-4 animate-spin' />
+            ) : (
+              <Plus className='size-4' />
+            )}
+            New news item
+          </Button>
+        </div>
+      </div>
+
+      <div className='flex flex-wrap gap-2'>
+        {FILTERS.map((entry) => (
+          <Button
+            key={entry.id}
+            type='button'
+            size='sm'
+            variant={filter === entry.id ? 'secondary' : 'ghost'}
+            onClick={() => setFilter(entry.id)}
+          >
+            {entry.label}
+          </Button>
+        ))}
       </div>
 
       {sorted.length === 0 ? (
-        <p className='text-muted-foreground'>No posts in this filter.</p>
+        <p className='text-muted-foreground'>Nothing in this filter.</p>
       ) : (
         <ul className='divide-border divide-y rounded-lg border'>
           {sorted.map((post) => (

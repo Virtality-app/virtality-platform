@@ -223,10 +223,12 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
           <Button asChild variant='ghost' size='sm' className='-ml-2'>
             <Link href='/blog'>
               <ArrowLeft className='size-4' />
-              Blog
+              Blog & News
             </Link>
           </Button>
-          <h1 className='text-3xl font-bold tracking-tight'>Edit post</h1>
+          <h1 className='text-3xl font-bold tracking-tight'>
+            {state.kind === 'news' ? 'Edit news item' : 'Edit post'}
+          </h1>
           <p className='text-muted-foreground text-sm'>
             Status: {post.status}
             {post.hasUnpublishedChanges ? ' · unpublished edits' : ''}

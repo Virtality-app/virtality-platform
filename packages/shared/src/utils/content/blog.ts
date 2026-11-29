@@ -485,6 +485,7 @@ function todayPublishedAt(): string {
 export async function createBlogDraft(
   store: BlogStore,
   deps: { generateId: () => string },
+  kind: BlogPostKind = 'post',
 ): Promise<BlogPostAdminDetail> {
   const authors = await store.listAuthors()
   const defaultAuthor = authors[0]
@@ -500,7 +501,7 @@ export async function createBlogDraft(
   const created = await store.createPost({
     id,
     status: 'draft',
-    kind: 'post',
+    kind,
     slug,
     title: 'Untitled',
     excerpt: '',
