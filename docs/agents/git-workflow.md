@@ -34,7 +34,7 @@ gh pr checks <branch> --watch --required      # wait for CI on that head
 git push origin <branch>:dev                  # fast-forwards dev; rejected if dev moved
 ```
 
-Wait for CI before the last push. Once the `dev` and `main` ruleset is on (see CI below), GitHub refuses a push whose head commit has not passed the required checks. That includes a merge commit made locally, which CI has never seen: push it to a branch first and let CI run on it.
+Wait for CI before the last push. The `dev` and `main` ruleset (see CI below) makes GitHub refuse a push whose head commit has not passed the required checks. That includes a merge commit made locally, which CI has never seen: push it to a branch first and let CI run on it.
 
 `git push origin <branch>:dev` works when another worktree has `dev` checked out. Otherwise `git switch dev && git merge --ff-only <branch> && git push origin dev` does the same. Don't squash or rebase as part of the merge itself: the commits on `dev` would then differ from the PR's, and the PR stays open.
 
@@ -48,7 +48,7 @@ Wait for CI before the last push. Once the `dev` and `main` ruleset is on (see C
 | `Server image`    | Builds `services/server/Dockerfile` without pushing it                           | Yes      |
 | `Lint (advisory)` | `turbo run lint`. ESLint errors already on `dev` keep it from being required yet | No       |
 
-`.github/rulesets/protect-dev-and-main.json` holds the ruleset that requires the first two and blocks force-pushes and deletion on `dev` and `main`. Apply it with `gh api --method POST repos/Virtality-app/virtality-platform/rulesets --input .github/rulesets/protect-dev-and-main.json`.
+`.github/rulesets/protect-dev-and-main.json` holds the ruleset that requires the first two and blocks force-pushes and deletion on `dev` and `main`. It is applied to the repo (ruleset 28341686). After changing the file, update it with `gh api --method PUT repos/Virtality-app/virtality-platform/rulesets/28341686 --input .github/rulesets/protect-dev-and-main.json`.
 
 ## Deploys
 
@@ -59,7 +59,7 @@ Wait for CI before the last push. Once the `dev` and `main` ruleset is on (see C
 | team bot                     | `.github/workflows/deploy-team-bot.yml` to the VPS, from `main`                       |
 | Prisma migrations            | `.github/workflows/deploy.yml`, before the server                                     |
 
-`deploy.yml` applies pending migrations and builds the server image at the same time. It deploys the image by commit SHA only once both succeed, then waits for the container's health check (`GET /healthz`). Pushes to the same branch queue rather than run side by side. Vercel does not wait for migrations, so a migration a PR's app code needs must be backward compatible with the code already deployed.
+`deploy.yml` first waits for CI to pass on the pushed commit; if CI fails, nothing deploys. It then applies pending migrations and builds the server image at the same time. It deploys the image by commit SHA only once both succeed, then waits for the container's health check (`GET /healthz`). Pushes to the same branch queue rather than run side by side. Vercel does not wait for migrations, so a migration a PR's app code needs must be backward compatible with the code already deployed.
 
 To roll the server back, run **Deploy** from the Actions tab on `dev` or `main` with `server-image-tag` set to an earlier commit SHA. It redeploys that image without building or migrating.
 

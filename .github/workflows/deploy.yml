@@ -1,10 +1,11 @@
 name: Deploy
 
-# One workflow per push to dev (staging) or main (production), so database
-# migrations finish before the server that needs them starts:
+# One workflow per push to dev (staging) or main (production). It waits for CI
+# to pass on the pushed commit, then runs database migrations before the
+# server that needs them starts:
 #
-#   plan ──┬── migrate ─────┬── deploy-server
-#          └── build-server ┘
+#   wait-for-ci ── plan ──┬── migrate ─────┬── deploy-server
+#                         └── build-server ┘
 #
 # The server image builds while migrations run. If migrations fail, the
 # server is not deployed. Pushes to the same branch queue instead of running
@@ -28,16 +29,58 @@ on:
 permissions:
   contents: read
   packages: write
+  # Read CI runs, to wait for them.
+  actions: read
 
 concurrency:
   group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  plan:
+  # Nothing deploys until CI has passed on this exact commit. The push starts
+  # this workflow and CI side by side, so this job waits for CI's verdict. A
+  # rollback skips it: it redeploys an image that already passed.
+  wait-for-ci:
     if: >-
       github.repository == 'Virtality-app/virtality-platform' &&
-      (github.ref_name == 'dev' || github.ref_name == 'main')
+      (github.ref_name == 'dev' || github.ref_name == 'main') &&
+      inputs.server-image-tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Any successful CI run for this SHA counts, so a commit that passed
+          # on its PR deploys without waiting for the push run. Otherwise wait
+          # for the push run, and stop when it ends any other way.
+          while true; do
+            runs=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" \
+              --json event,status,conclusion,url)
+            if jq -e 'any(.[]; .conclusion == "success")' <<<"$runs" >/dev/null; then
+              echo "CI passed on $GITHUB_SHA."
+              exit 0
+            fi
+            failed=$(jq -r '[.[] | select(.event == "push" and .status == "completed")][0].url // empty' <<<"$runs")
+            if [[ -n $failed ]]; then
+              echo "::error::CI did not pass on $GITHUB_SHA (or a newer push cancelled it), so nothing is deployed: $failed"
+              exit 1
+            fi
+            echo "Waiting for CI on $GITHUB_SHA..."
+            sleep 30
+          done
+
+  plan:
+    needs: wait-for-ci
+    # Runs once CI passed, or on a rollback, where the wait is skipped.
+    if: >-
+      !cancelled() &&
+      github.repository == 'Virtality-app/virtality-platform' &&
+      (github.ref_name == 'dev' || github.ref_name == 'main') &&
+      (needs.wait-for-ci.result == 'success' || needs.wait-for-ci.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
