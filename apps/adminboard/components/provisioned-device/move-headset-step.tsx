@@ -1,22 +1,22 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
+import { DialogFooter } from '@/components/ui/dialog'
+import { Form, FormSelect } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
 import {
   useMoveProvisionedDevice,
   useTrialRedeemCodes,
   type ProvisionedDeviceListItem,
 } from '@virtality/react-query'
-import { Label } from '@virtality/ui/components/label'
-import { useState } from 'react'
-import { notify } from '@/lib/notify'
-import { Button } from '@/components/ui/button'
-import { DialogFooter } from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { z } from 'zod/v4'
+
+const moveHeadsetFormSchema = z.object({
+  accessCodeId: z.string().min(1, { error: 'Pick an unused Access Code' }),
+})
 
 type MoveHeadsetStepProps = {
   device: ProvisionedDeviceListItem
@@ -25,72 +25,63 @@ type MoveHeadsetStepProps = {
 
 /** Moves a Device with no owner onto another unused Access Code. */
 export function MoveHeadsetStep({ device, onDone }: MoveHeadsetStepProps) {
-  const [accessCodeId, setAccessCodeId] = useState('')
   const codes = useTrialRedeemCodes(['unused'])
-  const { mutate: move, isPending } = useMoveProvisionedDevice()
+  const { mutateAsync: move } = useMoveProvisionedDevice()
+  const form = useZodForm(moveHeadsetFormSchema, {
+    defaultValues: { accessCodeId: '' },
+  })
   const options = (codes.data ?? []).filter(
     (code) => code.id !== device.accessCodeId,
   )
 
-  const target = options.find((code) => String(code.id) === accessCodeId)
-
-  const handleMove = () =>
-    move(
-      { deviceRecordId: device.id, accessCodeId: Number(accessCodeId) },
-      {
-        // Headsets are numbered per code, so a move can rename it.
-        onSuccess: ({ name }) => {
-          notify.success(`${device.name} moved to ${target?.code} as ${name}`)
-          onDone()
-        },
-        onError: (error) => notify.error('Failed to move headset', error),
-      },
-    )
+  const onSubmit = async ({ accessCodeId }: { accessCodeId: string }) => {
+    const target = options.find((code) => String(code.id) === accessCodeId)
+    try {
+      const { name } = await move({
+        deviceRecordId: device.id,
+        accessCodeId: Number(accessCodeId),
+      })
+      // Headsets are numbered per code, so a move can rename it.
+      notify.success(`${device.name} moved to ${target?.code} as ${name}`)
+      onDone()
+    } catch (error) {
+      notify.error('Failed to move headset', error)
+    }
+  }
 
   return (
-    <>
-      <div className='grid gap-2'>
-        <Label htmlFor='move-access-code'>Unused Access Code</Label>
-        <Select value={accessCodeId} onValueChange={setAccessCodeId}>
-          <SelectTrigger id='move-access-code'>
-            <SelectValue
-              placeholder={
-                codes.isPending
-                  ? 'Loading codes…'
-                  : options.length === 0
-                    ? 'No unused codes'
-                    : 'Pick a code'
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((code) => (
-              <SelectItem key={code.id} value={String(code.id)}>
-                {code.code}
-                {code.note ? ` · ${code.note}` : ''}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <Form form={form} onSubmit={onSubmit} className='grid gap-4'>
+      <FormSelect
+        control={form.control}
+        name='accessCodeId'
+        label='Unused Access Code'
+        placeholder={
+          codes.isPending
+            ? 'Loading codes…'
+            : options.length === 0
+              ? 'No unused codes'
+              : 'Pick a code'
+        }
+        required
+      >
+        {options.map((code) => (
+          <SelectItem key={code.id} value={String(code.id)}>
+            {code.code}
+            {code.note ? ` · ${code.note}` : ''}
+          </SelectItem>
+        ))}
+      </FormSelect>
       <DialogFooter>
         <Button
           type='button'
           variant='outline'
           onClick={onDone}
-          disabled={isPending}
+          disabled={form.formState.isSubmitting}
         >
           Back
         </Button>
-        <Button
-          type='button'
-          variant='primary'
-          onClick={handleMove}
-          disabled={isPending || !accessCodeId}
-        >
-          {isPending ? 'Moving...' : 'Move'}
-        </Button>
+        <FormSubmitButton pendingLabel='Moving…'>Move</FormSubmitButton>
       </DialogFooter>
-    </>
+    </Form>
   )
 }

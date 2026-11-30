@@ -1,38 +1,25 @@
-import { Label } from '@virtality/ui/components/label'
-import { Textarea } from '@virtality/ui/components/textarea'
+'use client'
+
+import { FormTextarea } from '@/components/ui/form'
+import type { TranslationEditFormValues } from '@/lib/translation-edit-form'
+import { useFormContext } from 'react-hook-form'
 
 type TranslationFieldProps = {
-  id: string
+  name: keyof TranslationEditFormValues
   label: string
-  value: string
-  onChange: (value: string) => void
-  missing: string[]
   hint?: string
 }
 
-export function TranslationField({
-  id,
-  label,
-  value,
-  onChange,
-  missing,
-  hint,
-}: TranslationFieldProps) {
+/** One locale's text. A dropped placeholder shows as the field's error. */
+export function TranslationField({ name, label, hint }: TranslationFieldProps) {
+  const { control } = useFormContext<TranslationEditFormValues>()
+
   return (
-    <div className='space-y-1.5'>
-      <Label htmlFor={id}>{label}</Label>
-      <Textarea
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={missing.length > 0}
-      />
-      {hint && <p className='text-muted-foreground text-xs'>{hint}</p>}
-      {missing.length > 0 && (
-        <p role='alert' className='text-destructive text-xs'>
-          Missing {missing.map((name) => `{{${name}}}`).join(', ')}
-        </p>
-      )}
-    </div>
+    <FormTextarea
+      control={control}
+      name={name}
+      label={label}
+      description={hint}
+    />
   )
 }

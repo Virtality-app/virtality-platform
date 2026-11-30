@@ -1,78 +1,75 @@
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
+import {
+  translationEditFormSchema,
+  type TranslationEditFormValues,
+} from '@/lib/translation-edit-form'
+import type { TranslationTableRow } from '@/lib/translation-rows'
 import {
   useResetTranslation,
   useUpsertTranslation,
 } from '@virtality/react-query'
-import { useState } from 'react'
-import { notify } from '@/lib/notify'
-import {
-  missingPlaceholders,
-  type TranslationTableRow,
-} from '@/lib/translation-rows'
+import { useMemo } from 'react'
+import { useWatch } from 'react-hook-form'
 
 export function useTranslationEditForm(
   row: TranslationTableRow,
   onDone: () => void,
 ) {
-  const [english, setEnglish] = useState(row.english)
-  const [greek, setGreek] = useState(row.greek)
-  const upsert = useUpsertTranslation()
-  const reset = useResetTranslation()
+  const schema = useMemo(
+    () => translationEditFormSchema(row.defaultEnglish),
+    [row.defaultEnglish],
+  )
+  // Placeholder errors show while typing, as the old editor did.
+  const form = useZodForm(schema, {
+    defaultValues: { english: row.english, greek: row.greek },
+    mode: 'onChange',
+  })
+  const [english, greek] = useWatch({
+    control: form.control,
+    name: ['english', 'greek'],
+  })
+  const { mutateAsync: upsert } = useUpsertTranslation()
+  const resetMutation = useResetTranslation()
 
-  const missingEnglish = missingPlaceholders(row.defaultEnglish, english)
-  const missingGreek = missingPlaceholders(english, greek)
   const englishChanged = english !== row.english
   // Re-saving unchanged Greek approves a draft and clears an outdated flag.
   const greekChanged =
     greek.trim() !== '' && (greek !== row.greek || row.status !== 'done')
-  const canSave =
-    (englishChanged || greekChanged) &&
-    english.trim() !== '' &&
-    missingEnglish.length === 0 &&
-    (greek.trim() === '' || missingGreek.length === 0)
 
   const target = { namespace: row.namespace, key: row.key }
-  const fail = (message: string) => (error: Error) => {
-    notify.error(`${message}: ${error.message}`)
-  }
 
-  const save = async () => {
+  const save = async (values: TranslationEditFormValues) => {
     try {
       // English first: Greek is stamped with the English it was written from.
-      if (englishChanged) {
-        await upsert.mutateAsync({ locale: 'en', ...target, value: english })
+      if (values.english !== row.english) {
+        await upsert({ locale: 'en', ...target, value: values.english })
       }
-      if (greek.trim() !== '' && (greekChanged || englishChanged)) {
-        await upsert.mutateAsync({ locale: 'el', ...target, value: greek })
+      if (values.greek.trim() !== '' && (greekChanged || englishChanged)) {
+        await upsert({ locale: 'el', ...target, value: values.greek })
       }
       notify.success('Translation saved')
       onDone()
     } catch (error) {
-      fail('Failed to save translation')(error as Error)
+      notify.error('Failed to save translation', error)
     }
   }
 
-  const resetEnglish = () =>
-    reset.mutate(
-      { locale: 'en', ...target },
-      {
-        onSuccess: () => {
-          notify.success('English reset to default')
-          onDone()
-        },
-        onError: fail('Failed to reset translation'),
-      },
-    )
+  const resetEnglish = async () => {
+    try {
+      await resetMutation.mutateAsync({ locale: 'en', ...target })
+      notify.success('English reset to default')
+      onDone()
+    } catch (error) {
+      notify.error('Failed to reset translation', error)
+    }
+  }
 
   return {
-    english,
-    setEnglish,
-    greek,
-    setGreek,
-    missingEnglish,
-    missingGreek,
-    canSave,
+    form,
     save,
     resetEnglish,
-    isPending: upsert.isPending || reset.isPending,
+    changed: englishChanged || greekChanged,
+    isResetting: resetMutation.isPending,
   }
 }

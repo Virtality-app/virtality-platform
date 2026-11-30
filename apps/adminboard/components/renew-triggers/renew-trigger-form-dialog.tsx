@@ -9,24 +9,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Switch } from '@/components/ui/switch'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
+import { Form, FormInput, FormSwitch } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
 import {
-  DEFAULT_RENEW_TRIGGER_DAYS_BEFORE,
-  type RenewTriggerChannel,
-  type RenewTriggerListItem,
-} from '@virtality/shared/types'
+  NEW_RENEW_TRIGGER,
+  renewTriggerFormSchema,
+} from '@/lib/renew-trigger-form'
 import {
   useCreateRenewTrigger,
   useUpdateRenewTrigger,
 } from '@virtality/react-query'
-import { useEffect, useState } from 'react'
-import { notify } from '@/lib/notify'
+import type {
+  RenewTriggerChannel,
+  RenewTriggerListItem,
+} from '@virtality/shared/types'
+import { useEffect } from 'react'
+import type { z } from 'zod/v4'
 
 export type RenewTriggerDialogMode = 'create' | 'edit' | null
-
-const DEFAULT_DAYS_BEFORE = String(DEFAULT_RENEW_TRIGGER_DAYS_BEFORE[0])
 
 type RenewTriggerFormDialogProps = {
   channel: RenewTriggerChannel
@@ -41,148 +43,78 @@ export function RenewTriggerFormDialog({
   mode,
   onClose,
 }: RenewTriggerFormDialogProps) {
-  const [daysBefore, setDaysBefore] = useState(DEFAULT_DAYS_BEFORE)
-  const [active, setActive] = useState(true)
-  const { mutate: createRenewTrigger, isPending: isCreating } =
-    useCreateRenewTrigger()
-  const { mutate: updateRenewTrigger, isPending: isUpdating } =
-    useUpdateRenewTrigger()
-
-  const isPending = isCreating || isUpdating
+  const { mutateAsync: createRenewTrigger } = useCreateRenewTrigger()
+  const { mutateAsync: updateRenewTrigger } = useUpdateRenewTrigger()
+  const form = useZodForm(renewTriggerFormSchema, {
+    defaultValues: NEW_RENEW_TRIGGER,
+  })
   const open = mode !== null
-  const isEdit = mode === 'edit'
+  const editing = mode === 'edit' && trigger !== null
 
   useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    if (isEdit && trigger) {
-      setDaysBefore(String(trigger.daysBefore))
-      setActive(trigger.active)
-      return
-    }
-
-    setDaysBefore(DEFAULT_DAYS_BEFORE)
-    setActive(true)
-  }, [isEdit, open, trigger])
-
-  const parseDaysBefore = () => {
-    const parsed = Number.parseInt(daysBefore, 10)
-    if (!Number.isInteger(parsed) || parsed < 1) {
-      notify.error('Days before must be a positive whole number.')
-      return null
-    }
-    return parsed
-  }
-
-  const handleSubmit = () => {
-    const parsedDaysBefore = parseDaysBefore()
-    if (parsedDaysBefore === null) {
-      return
-    }
-
-    if (mode === 'create') {
-      createRenewTrigger(
-        {
-          channel,
-          daysBefore: parsedDaysBefore,
-          active,
-        },
-        {
-          onSuccess: () => {
-            notify.success('Renew trigger added.')
-            onClose()
-          },
-          onError: (error: unknown) => {
-            notify.error('Failed to add renew trigger.', error)
-          },
-        },
-      )
-      return
-    }
-
-    if (!trigger) {
-      return
-    }
-
-    updateRenewTrigger(
-      {
-        id: trigger.id,
-        daysBefore: parsedDaysBefore,
-        active,
-      },
-      {
-        onSuccess: () => {
-          notify.success('Renew trigger updated.')
-          onClose()
-        },
-        onError: (error: unknown) => {
-          notify.error('Failed to update renew trigger.', error)
-        },
-      },
+    if (!open) return
+    form.reset(
+      mode === 'edit' && trigger
+        ? { daysBefore: String(trigger.daysBefore), active: trigger.active }
+        : NEW_RENEW_TRIGGER,
     )
+  }, [mode, open, trigger, form])
+
+  const onSubmit = async (values: z.output<typeof renewTriggerFormSchema>) => {
+    try {
+      if (editing) {
+        await updateRenewTrigger({ id: trigger.id, ...values })
+        notify.success('Renew trigger updated')
+      } else {
+        await createRenewTrigger({ channel, ...values })
+        notify.success('Renew trigger added')
+      }
+      onClose()
+    } catch (error) {
+      notify.error(
+        editing
+          ? 'Failed to update renew trigger'
+          : 'Failed to add renew trigger',
+        error,
+      )
+    }
   }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
-          onClose()
-        }
+        if (!nextOpen) onClose()
       }}
     >
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? 'Edit renew trigger' : 'Add renew trigger'}
+            {editing ? 'Edit renew trigger' : 'Add renew trigger'}
           </DialogTitle>
           <DialogDescription>
             Set how many days before Entitlement Clock end this channel fires.
           </DialogDescription>
         </DialogHeader>
 
-        <div className='flex flex-col gap-4'>
-          <div className='flex flex-col gap-2'>
-            <Label htmlFor='renew-trigger-days-before'>Days before</Label>
-            <Input
-              id='renew-trigger-days-before'
-              type='number'
-              min={1}
-              step={1}
-              value={daysBefore}
-              onChange={(event) => setDaysBefore(event.target.value)}
-            />
-          </div>
-          <div className='flex items-center gap-2'>
-            <Switch
-              id='renew-trigger-form-active'
-              checked={active}
-              onCheckedChange={setActive}
-            />
-            <Label htmlFor='renew-trigger-form-active'>Active</Label>
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={onClose}
-            disabled={isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            type='button'
-            variant='primary'
-            onClick={handleSubmit}
-            disabled={isPending}
-          >
-            {isEdit ? 'Save' : 'Add'}
-          </Button>
-        </DialogFooter>
+        <Form form={form} onSubmit={onSubmit} className='flex flex-col gap-4'>
+          <FormInput
+            control={form.control}
+            name='daysBefore'
+            label='Days before'
+            inputMode='numeric'
+            required
+          />
+          <FormSwitch control={form.control} name='active' label='Active' />
+          <DialogFooter>
+            <Button type='button' variant='outline' onClick={onClose}>
+              Cancel
+            </Button>
+            <FormSubmitButton pendingLabel='Saving…'>
+              {editing ? 'Save' : 'Add'}
+            </FormSubmitButton>
+          </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   )

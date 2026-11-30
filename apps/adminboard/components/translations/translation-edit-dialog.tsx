@@ -10,6 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Form } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
 import type { TranslationTableRow } from '@/lib/translation-rows'
 import { TranslationField } from '@/components/translations/translation-field'
 import { useTranslationEditForm } from '@/components/translations/use-translation-edit-form'
@@ -38,27 +40,22 @@ function TranslationEditForm({
   row: TranslationTableRow
   onDone: () => void
 }) {
-  const form = useTranslationEditForm(row, onDone)
+  const editor = useTranslationEditForm(row, onDone)
+  const { isValid, isSubmitting } = editor.form.formState
   const showDraftHint =
     row.status === 'outdated' &&
     row.greekDraft !== null &&
     row.greekDraft !== row.greek
 
   return (
-    <>
+    <Form form={editor.form} onSubmit={editor.save}>
       <div className='space-y-4'>
         <p className='text-muted-foreground text-xs'>
           Repo default:{' '}
           <span className='text-foreground'>{row.defaultEnglish}</span>
         </p>
         <div className='space-y-1.5'>
-          <TranslationField
-            id='translation-english'
-            label='English'
-            value={form.english}
-            onChange={form.setEnglish}
-            missing={form.missingEnglish}
-          />
+          <TranslationField name='english' label='English' />
           {row.englishOverridden && (
             <div className='flex items-center gap-2'>
               <Badge variant='secondary'>Overridden</Badge>
@@ -66,8 +63,8 @@ function TranslationEditForm({
                 type='button'
                 variant='ghost'
                 size='sm'
-                disabled={form.isPending}
-                onClick={form.resetEnglish}
+                disabled={editor.isResetting || isSubmitting}
+                onClick={() => void editor.resetEnglish()}
               >
                 Reset to default
               </Button>
@@ -75,11 +72,8 @@ function TranslationEditForm({
           )}
         </div>
         <TranslationField
-          id='translation-greek'
+          name='greek'
           label='Greek'
-          value={form.greek}
-          onChange={form.setGreek}
-          missing={form.greek.trim() === '' ? [] : form.missingGreek}
           hint={greekHint(row.status)}
         />
         {showDraftHint && (
@@ -90,16 +84,14 @@ function TranslationEditForm({
         )}
       </div>
       <DialogFooter>
-        <Button
-          type='button'
-          variant='primary'
-          disabled={!form.canSave || form.isPending}
-          onClick={form.save}
+        <FormSubmitButton
+          disabled={!editor.changed || !isValid || editor.isResetting}
+          pendingLabel='Saving…'
         >
           {row.status === 'needs-review' ? 'Approve' : 'Save'}
-        </Button>
+        </FormSubmitButton>
       </DialogFooter>
-    </>
+    </Form>
   )
 }
 

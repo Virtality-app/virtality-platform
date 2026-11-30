@@ -30,7 +30,8 @@ export function TranslationRowActions({ row }: { row: TranslationTableRow }) {
       },
       {
         onSuccess: () => notify.success('Translation approved'),
-        onError: (error) => notify.error(`Failed to approve: ${error.message}`),
+        onError: (error) =>
+          notify.error('Failed to approve translation', error),
       },
     )
 
@@ -38,7 +39,12 @@ export function TranslationRowActions({ row }: { row: TranslationTableRow }) {
     <>
       <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button size='icon' variant='ghost' className='size-6'>
+          <Button
+            size='icon'
+            variant='ghost'
+            className='size-6'
+            aria-label={`Actions for ${row.key}`}
+          >
             <Ellipsis />
           </Button>
         </DropdownMenuTrigger>

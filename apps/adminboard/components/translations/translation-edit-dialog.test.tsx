@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TranslationEditDialog } from './translation-edit-dialog'
 import type { TranslationTableRow } from '@/lib/translation-rows'
@@ -24,24 +30,30 @@ const row: TranslationTableRow = {
 describe('TranslationEditDialog', () => {
   afterEach(cleanup)
 
-  it('lets a reviewer approve the draft, and offers reset for overridden English', () => {
+  it('lets a reviewer approve the draft, and offers reset for overridden English', async () => {
     render(<TranslationEditDialog row={row} open onOpenChange={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled(),
+    )
     expect(
       screen.getByRole('button', { name: 'Reset to default' }),
     ).toBeInTheDocument()
   })
 
-  it('names a dropped placeholder and disables Save until it is back', () => {
+  it('names a dropped placeholder and disables Save until it is back', async () => {
     render(<TranslationEditDialog row={row} open onOpenChange={() => {}} />)
     fireEvent.change(screen.getByLabelText('Greek'), {
       target: { value: 'Γεια' },
     })
-    expect(screen.getByText('Missing {{name}}')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    expect(await screen.findByText('Missing {{name}}')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled(),
+    )
     fireEvent.change(screen.getByLabelText('Greek'), {
       target: { value: 'Γεια {{name}}!' },
     })
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled(),
+    )
   })
 })
