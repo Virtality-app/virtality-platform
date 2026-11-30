@@ -4,6 +4,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
+import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { DATA_TABLE_LOADING_ROW_COUNT, DataTableBody } from './data-table.js'
 
@@ -18,9 +19,13 @@ const customerColumns: ColumnDef<CustomerRow>[] = [
 function renderDataTableBody({
   data,
   isLoading,
+  emptyState,
+  errorState,
 }: {
   data: Row[]
   isLoading?: boolean
+  emptyState?: ReactNode
+  errorState?: ReactNode
 }) {
   function TableBodyHarness() {
     const table = useReactTable({
@@ -30,7 +35,13 @@ function renderDataTableBody({
     })
 
     return (
-      <DataTableBody table={table} columns={columns} isLoading={isLoading} />
+      <DataTableBody
+        table={table}
+        columns={columns}
+        isLoading={isLoading}
+        emptyState={emptyState}
+        errorState={errorState}
+      />
     )
   }
 
@@ -66,6 +77,25 @@ describe('DataTableBody', () => {
     expect(screen.getByText('No results.')).toBeInTheDocument()
     expect(getTableBody()).not.toHaveAttribute('aria-busy')
     expect(screen.queryAllByTestId('data-table-skeleton-row')).toHaveLength(0)
+  })
+
+  it('shows a custom empty state in place of the default text', () => {
+    renderDataTableBody({ data: [], emptyState: <p>No codes yet.</p> })
+
+    expect(screen.getByText('No codes yet.')).toBeInTheDocument()
+    expect(screen.queryByText('No results.')).not.toBeInTheDocument()
+  })
+
+  it('shows the error state instead of rows or the empty state', () => {
+    renderDataTableBody({
+      data: [{ id: '1', name: 'Ada' }],
+      emptyState: <p>No codes yet.</p>,
+      errorState: <p>Could not load codes.</p>,
+    })
+
+    expect(screen.getByText('Could not load codes.')).toBeInTheDocument()
+    expect(screen.queryByText('Ada')).not.toBeInTheDocument()
+    expect(screen.queryByText('No codes yet.')).not.toBeInTheDocument()
   })
 
   it('shows populated rows when not loading and data exists', () => {

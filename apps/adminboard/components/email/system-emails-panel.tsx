@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { Badge } from '@virtality/ui/components/badge'
 import {
   Card,
@@ -25,7 +29,9 @@ export const SystemEmailsPanel = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [recipientEmail, setRecipientEmail] = useState('')
 
-  const { data: templates, isLoading: templatesLoading } = useEmailTemplates()
+  const templatesQuery = useEmailTemplates()
+  const { data: templates, isLoading: templatesLoading } = templatesQuery
+  const templatesFailure = toQueryFailure(templatesQuery)
   const { data: templateDetail, isLoading: detailLoading } =
     useEmailTemplate(selectedId)
   const { data: preview } = useEmailTemplatePreview(selectedId)
@@ -66,18 +72,27 @@ export const SystemEmailsPanel = () => {
   }
 
   if (templatesLoading) {
+    return <ContentSkeleton variant='list' count={4} />
+  }
+
+  if (templatesFailure) {
     return (
-      <div className='flex items-center justify-center py-12'>
-        <p className='text-muted-foreground'>Loading system emails...</p>
-      </div>
+      <ErrorState
+        title="Couldn't load System Emails."
+        error={templatesFailure.error}
+        onRetry={templatesFailure.retry}
+        isRetrying={templatesFailure.isRetrying}
+      />
     )
   }
 
   if (!templates || templates.length === 0) {
     return (
-      <div className='flex items-center justify-center py-12'>
-        <p className='text-muted-foreground'>No system emails found.</p>
-      </div>
+      <EmptyState
+        icon={Mail}
+        title='No System Emails found.'
+        description='System Emails are defined in code. None are registered yet.'
+      />
     )
   }
 

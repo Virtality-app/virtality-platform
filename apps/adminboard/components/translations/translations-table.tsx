@@ -1,5 +1,7 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
 import { useTranslations } from '@virtality/react-query'
 import type { TranslationStatus } from '@virtality/shared/utils'
 import {
@@ -21,7 +23,8 @@ import {
 } from '@/lib/translation-rows'
 
 const TranslationsTable = () => {
-  const { data, isPending } = useTranslations()
+  const { data, isPending, isError, error, refetch, isRefetching } =
+    useTranslations()
   const rows = useMemo(() => buildTranslationRows(data ?? []), [data])
   const namespaces = useMemo(() => distinctNamespaces(rows), [rows])
   const [selectedNamespaces, setSelectedNamespaces] = useState<string[]>([])
@@ -82,7 +85,36 @@ const TranslationsTable = () => {
           </div>
         }
       />
-      <DataTableBody table={table} columns={columns} isLoading={isPending} />
+      <DataTableBody
+        table={table}
+        columns={columns}
+        isLoading={isPending}
+        errorState={
+          isError ? (
+            <ErrorState
+              className='rounded-none border-0'
+              title="Couldn't load translations."
+              error={error}
+              onRetry={() => void refetch()}
+              isRetrying={isRefetching}
+            />
+          ) : undefined
+        }
+        emptyState={
+          rows.length === 0 ? (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Console text to translate.'
+              description='Keys appear here once the Console code defines them.'
+            />
+          ) : (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No translations match your search or filters.'
+            />
+          )
+        }
+      />
       <DataTableFooter table={table} />
     </div>
   )

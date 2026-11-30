@@ -1,5 +1,7 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
 import {
   DataTableBody,
   DataTableFooter,
@@ -29,7 +31,8 @@ const TrialRedeemCodeTable = ({ initialSearch }: TrialRedeemCodeTableProps) => {
   const [selectedStatuses, setSelectedStatuses] = useState<
     TrialRedeemDisplayStatus[]
   >([])
-  const { data, isPending } = useTrialRedeemCodes()
+  const { data, isPending, isError, error, refetch, isRefetching } =
+    useTrialRedeemCodes()
   const { table, globalFilter, setGlobalFilter, setColumnFilters } =
     useResourceTable({
       tableId: 'trial-redeem-codes',
@@ -79,7 +82,36 @@ const TrialRedeemCodeTable = ({ initialSearch }: TrialRedeemCodeTableProps) => {
           Create
         </Button>
       </DataTableHeader>
-      <DataTableBody table={table} columns={columns} isLoading={isPending} />
+      <DataTableBody
+        table={table}
+        columns={columns}
+        isLoading={isPending}
+        errorState={
+          isError ? (
+            <ErrorState
+              className='rounded-none border-0'
+              title="Couldn't load Access Codes."
+              error={error}
+              onRetry={() => void refetch()}
+              isRetrying={isRefetching}
+            />
+          ) : undefined
+        }
+        emptyState={
+          (data?.length ?? 0) === 0 ? (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Access Codes yet.'
+              description='Create one to give a clinician Free or Trial access at sign-up.'
+            />
+          ) : (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Access Codes match your search or filters.'
+            />
+          )
+        }
+      />
       <DataTableFooter table={table} />
       <CreateTrialRedeemCodeDialog
         open={createOpen}

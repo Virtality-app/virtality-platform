@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { getErrorMessage } from '@/lib/get-error-message'
 import {
   useAdminEmailArchivedDrafts,
@@ -11,7 +15,6 @@ import {
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { DraftStepper } from './draft-stepper'
-import { EmailEmptyState } from './email-empty-state'
 import {
   getDraftWorkspaceCallbacks,
   type EmailLayoutProps,
@@ -27,11 +30,17 @@ import { useSelectedDraft } from './use-selected-draft'
  */
 export const AdminAuthoredEmailsPanel = () => {
   const [selection, setSelection] = useState<EmailSelection>(null)
-  const { data: drafts, isLoading: draftsLoading } = useAdminEmailDrafts()
+  const draftsQuery = useAdminEmailDrafts()
+  const archivedDraftsQuery = useAdminEmailArchivedDrafts()
+  const sentRecordsQuery = useAdminEmailSentRecords()
+  const { data: drafts, isLoading: draftsLoading } = draftsQuery
   const { data: archivedDrafts, isLoading: archivedDraftsLoading } =
-    useAdminEmailArchivedDrafts()
-  const { data: sentRecords, isLoading: sentLoading } =
-    useAdminEmailSentRecords()
+    archivedDraftsQuery
+  const { data: sentRecords, isLoading: sentLoading } = sentRecordsQuery
+  const listsFailure =
+    toQueryFailure(draftsQuery) ??
+    toQueryFailure(archivedDraftsQuery) ??
+    toQueryFailure(sentRecordsQuery)
   const createDraftMutation = useCreateAdminEmailDraft()
   const restoreDraftMutation = useRestoreAdminEmailDraft()
 
@@ -69,12 +78,17 @@ export const AdminAuthoredEmailsPanel = () => {
   }
 
   if (draftsLoading || archivedDraftsLoading || sentLoading) {
+    return <ContentSkeleton variant='list' />
+  }
+
+  if (listsFailure) {
     return (
-      <div className='flex items-center justify-center py-12'>
-        <p className='text-muted-foreground'>
-          Loading admin-authored emails...
-        </p>
-      </div>
+      <ErrorState
+        title="Couldn't load Admin-authored Email."
+        error={listsFailure.error}
+        onRetry={listsFailure.retry}
+        isRetrying={listsFailure.isRetrying}
+      />
     )
   }
 
@@ -89,7 +103,12 @@ export const AdminAuthoredEmailsPanel = () => {
   }
 
   if (!selected) {
-    return <EmailEmptyState message='Draft not found.' />
+    return (
+      <EmptyState
+        title='Draft not found.'
+        description='It may have been deleted. Go back to the list to pick another.'
+      />
+    )
   }
 
   return (

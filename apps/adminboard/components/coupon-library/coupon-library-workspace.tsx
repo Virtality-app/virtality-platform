@@ -1,5 +1,8 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
 import { CreateLibraryCouponDialog } from '@/components/coupon-library/create-library-coupon-dialog'
 import { CouponLibraryTopRail } from '@/components/coupon-library/coupon-library-top-rail'
 import { CouponSelectedDetail } from '@/components/coupon-library/coupon-selected-detail'
@@ -9,7 +12,7 @@ import {
   formatCouponDiscount,
   formatCouponDuration,
 } from '@/lib/coupon-library-display'
-import { PlusSquare } from 'lucide-react'
+import { PlusSquare, TicketPercent } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -26,11 +29,13 @@ export function CouponLibraryWorkspace({
   const {
     couponList,
     couponsPending,
+    couponsFailure,
     selectedCouponId,
     selectedCoupon,
     setSelectedCouponId,
     promotionCodes,
     promotionCodesPending,
+    promotionCodesFailure,
     codeStats,
   } = useCouponLibraryWorkspaceState(initialCouponId)
   const [createCouponOpen, setCreateCouponOpen] = useState(false)
@@ -114,26 +119,38 @@ export function CouponLibraryWorkspace({
   }
 
   if (couponsPending) {
-    return <p className='text-muted-foreground'>Loading Coupons...</p>
+    return <ContentSkeleton variant='list' count={4} />
+  }
+
+  if (couponsFailure) {
+    return (
+      <ErrorState
+        title="Couldn't load Coupons."
+        error={couponsFailure.error}
+        onRetry={couponsFailure.retry}
+        isRetrying={couponsFailure.isRetrying}
+      />
+    )
   }
 
   return (
     <div className='flex flex-col gap-6'>
       {couponList.length === 0 ? (
-        <div className='rounded-xl border border-dashed p-8 text-center'>
-          <p className='text-muted-foreground mb-4 text-sm'>
-            No Coupons yet. Create a reusable discount to attach Promotion Codes
-            or use in a Campaign Window.
-          </p>
-          <Button
-            type='button'
-            variant='primary'
-            onClick={() => setCreateCouponOpen(true)}
-          >
-            <PlusSquare className='size-4' />
-            Create Coupon
-          </Button>
-        </div>
+        <EmptyState
+          icon={TicketPercent}
+          title='No Coupons yet.'
+          description='Create a reusable discount to attach Promotion Codes or use in a Campaign Window.'
+          action={
+            <Button
+              type='button'
+              variant='primary'
+              onClick={() => setCreateCouponOpen(true)}
+            >
+              <PlusSquare className='size-4' />
+              Create Coupon
+            </Button>
+          }
+        />
       ) : (
         <CouponLibraryTopRail
           coupons={filteredCoupons}
@@ -154,6 +171,7 @@ export function CouponLibraryWorkspace({
           codeStats={codeStats}
           promotionCodes={promotionCodes}
           promotionCodesPending={promotionCodesPending}
+          promotionCodesFailure={promotionCodesFailure}
           createPromoOpen={createPromoOpen}
           onCreatePromoOpenChange={setCreatePromoOpen}
         />

@@ -1,5 +1,7 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
 import {
   DataTableBody,
   DataTableFooter,
@@ -25,7 +27,8 @@ import {
 import { useResourceTable } from '@virtality/ui/lib/use-resource-table'
 
 const ExerciseTable = () => {
-  const { data, isPending } = useExercise({ includeDisabled: true })
+  const { data, isPending, isError, error, refetch, isRefetching } =
+    useExercise({ includeDisabled: true })
   const [filters, setFilters] = useState<Filters>(EMPTY_EXERCISE_TABLE_FILTERS)
   const [editingMedia, setEditingMedia] = useState<Exercise | null>(null)
   const columns = useMemo(
@@ -81,7 +84,36 @@ const ExerciseTable = () => {
           </Link>
         </Button>
       </DataTableHeader>
-      <DataTableBody table={table} columns={columns} isLoading={isPending} />
+      <DataTableBody
+        table={table}
+        columns={columns}
+        isLoading={isPending}
+        errorState={
+          isError ? (
+            <ErrorState
+              className='rounded-none border-0'
+              title="Couldn't load exercises."
+              error={error}
+              onRetry={() => void refetch()}
+              isRetrying={isRefetching}
+            />
+          ) : undefined
+        }
+        emptyState={
+          (data?.length ?? 0) === 0 ? (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No exercises yet.'
+              description='Create one to add it to the catalog. New exercises stay hidden from clinicians until you enable them.'
+            />
+          ) : (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No exercises match your search or filters.'
+            />
+          )
+        }
+      />
       <DataTableFooter table={table} />
       {editingMedia ? (
         <ExerciseMediaDialog

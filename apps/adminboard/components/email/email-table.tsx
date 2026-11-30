@@ -1,5 +1,6 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
 import {
   buildEmailListItems,
@@ -110,12 +111,13 @@ export const EmailTable = ({
           </TableHeader>
           <TableBody>
             {visible.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className='text-muted-foreground py-10 text-center'
-                >
-                  No emails match.
+              <TableRow className='hover:bg-transparent'>
+                <TableCell colSpan={7} className='p-0'>
+                  <EmptyState
+                    className='border-0'
+                    title='No emails match.'
+                    description='Change the filter or search, or start a new draft.'
+                  />
                 </TableCell>
               </TableRow>
             ) : null}

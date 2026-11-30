@@ -49,7 +49,7 @@ describe('HighlightCardCollectionEditor', () => {
     })
   })
 
-  it('shows an empty dashed state when the collection has no cards', () => {
+  it('shows the empty state when the collection has no cards', () => {
     mockUseHighlightCards.mockReturnValue({
       data: [],
       isPending: false,
@@ -57,9 +57,10 @@ describe('HighlightCardCollectionEditor', () => {
 
     render(<HighlightCardCollectionEditor collection='benefits' />)
 
+    expect(screen.getByText('No cards yet.')).toBeInTheDocument()
     expect(
       screen.getByText(
-        /No cards yet. Empty collection hides the website grid./,
+        'The website hides this grid while the collection is empty.',
       ),
     ).toBeInTheDocument()
   })

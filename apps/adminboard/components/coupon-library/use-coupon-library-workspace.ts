@@ -1,6 +1,7 @@
 'use client'
 
 import { getPromotionSummary } from '@/lib/coupon-library-display'
+import { toQueryFailure } from '@/lib/query-failure'
 import { useLibraryCoupons, usePromotionCodes } from '@virtality/react-query'
 import type { CouponLibraryRecord } from '@virtality/shared/utils'
 import { useEffect, useMemo, useState } from 'react'
@@ -8,7 +9,8 @@ import { useEffect, useMemo, useState } from 'react'
 const EMPTY_COUPON_LIST: CouponLibraryRecord[] = []
 
 export function useCouponLibraryWorkspaceState(initialCouponId?: string) {
-  const { data: coupons, isPending: couponsPending } = useLibraryCoupons()
+  const couponsQuery = useLibraryCoupons()
+  const { data: coupons, isPending: couponsPending } = couponsQuery
   const couponList = useMemo(() => coupons ?? EMPTY_COUPON_LIST, [coupons])
   const [selectedCouponId, setSelectedCouponId] = useState('')
 
@@ -36,8 +38,9 @@ export function useCouponLibraryWorkspaceState(initialCouponId?: string) {
 
   const selectedCoupon =
     couponList.find((coupon) => coupon.id === selectedCouponId) ?? null
+  const promotionCodesQuery = usePromotionCodes(selectedCouponId)
   const { data: promotionCodes, isPending: promotionCodesPending } =
-    usePromotionCodes(selectedCouponId)
+    promotionCodesQuery
 
   const codeStats = useMemo(
     () => getPromotionSummary(promotionCodes ?? []),
@@ -47,11 +50,13 @@ export function useCouponLibraryWorkspaceState(initialCouponId?: string) {
   return {
     couponList,
     couponsPending,
+    couponsFailure: toQueryFailure(couponsQuery),
     selectedCouponId,
     selectedCoupon,
     setSelectedCouponId,
     promotionCodes: promotionCodes ?? [],
     promotionCodesPending,
+    promotionCodesFailure: toQueryFailure(promotionCodesQuery),
     codeStats,
   }
 }

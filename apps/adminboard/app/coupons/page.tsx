@@ -1,3 +1,4 @@
+import ContentSkeleton from '@/components/shared/content-skeleton'
 import { CouponLibraryWorkspace } from '@/components/coupon-library/coupon-library-workspace'
 import PageContainer from '@/components/layout/page-container'
 import PageHeader from '@/components/layout/page-header'
@@ -17,9 +18,7 @@ const CouponLibraryPage = async ({ searchParams }: CouponLibraryPageProps) => {
         title='Coupon library'
         description='Reusable Stripe Coupons. Staff apply them as Discounts on clinician Subscriptions; Promotion Codes wrap them so clinicians can redeem them.'
       />
-      <Suspense
-        fallback={<p className='text-muted-foreground'>Loading Coupons...</p>}
-      >
+      <Suspense fallback={<ContentSkeleton variant='list' count={4} />}>
         <CouponLibraryWorkspace initialCouponId={params?.coupon} />
       </Suspense>
     </PageContainer>

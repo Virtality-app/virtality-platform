@@ -1,5 +1,7 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
 import { RemovePartnerLogoDialog } from '@/components/partner-logos/remove-partner-logo-dialog'
 import { getErrorMessage } from '@/lib/get-error-message'
@@ -134,14 +136,13 @@ export const PartnerLogoCategoryList = ({
   let body: ReactNode
 
   if (isLoading) {
-    body = (
-      <p className='text-muted-foreground text-sm'>Loading partner logos...</p>
-    )
+    body = <ContentSkeleton variant='list' count={3} />
   } else if (logos.length === 0) {
     body = (
-      <p className='text-muted-foreground rounded-lg border border-dashed p-6 text-sm'>
-        No logos assigned yet.
-      </p>
+      <EmptyState
+        title='No logos assigned yet.'
+        description='This group stays hidden on the website until it has a logo.'
+      />
     )
   } else {
     body = <PartnerLogoList logos={logos} onEdit={onEdit} />

@@ -146,6 +146,10 @@ interface DataTableBodyProps<TData, TValue> {
   rowNavigationExceptions?: string | string[]
   className?: string
   isLoading?: boolean
+  /** Shown when there are no rows. Defaults to "No results." */
+  emptyState?: ReactNode
+  /** Set when the rows failed to load; shown instead of rows or the empty state. */
+  errorState?: ReactNode
 }
 
 export function DataTableBody<TData, TValue>({
@@ -155,6 +159,8 @@ export function DataTableBody<TData, TValue>({
   rowNavigationExceptions,
   className,
   isLoading = false,
+  emptyState,
+  errorState,
 }: DataTableBodyProps<TData, TValue>) {
   'use no memo'
 
@@ -190,7 +196,27 @@ export function DataTableBody<TData, TValue>({
       )
     }
 
+    if (errorState) {
+      return (
+        <TableRow className='hover:bg-transparent'>
+          <TableCell colSpan={columns.length} className='p-0'>
+            {errorState}
+          </TableCell>
+        </TableRow>
+      )
+    }
+
     if (!rows?.length) {
+      if (emptyState) {
+        return (
+          <TableRow className='hover:bg-transparent'>
+            <TableCell colSpan={columns.length} className='p-0'>
+              {emptyState}
+            </TableCell>
+          </TableRow>
+        )
+      }
+
       return (
         <TableRow>
           <TableCell colSpan={columns.length} className='h-24 text-center'>

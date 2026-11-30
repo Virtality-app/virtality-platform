@@ -1,5 +1,7 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
 import { createImmersiveVideoColumns } from '@/components/resources/immersive-videos/columns'
 import { ImmersiveVideoDialog } from '@/components/resources/immersive-videos/immersive-video-dialog'
 import type { ImmersiveVideoFileRequest } from '@/components/resources/immersive-videos/immersive-video-file-section'
@@ -186,6 +188,31 @@ export default function ImmersiveVideoTable() {
         columns={columns}
         isLoading={catalog.isPending}
         rowNavigation={(id) => setDialogRowId(id)}
+        errorState={
+          catalog.isError ? (
+            <ErrorState
+              className='rounded-none border-0'
+              title="Couldn't load Immersive Videos."
+              error={catalog.error}
+              onRetry={() => void catalog.refetch()}
+              isRetrying={catalog.isRefetching}
+            />
+          ) : undefined
+        }
+        emptyState={
+          data.length === 0 ? (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Immersive Videos yet.'
+              description='Create one, then upload its file. Physios see it in the Console once it is published.'
+            />
+          ) : (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Immersive Videos match your search or filters.'
+            />
+          )
+        }
       />
       <DataTableFooter table={table} />
       <ImmersiveVideoDialog

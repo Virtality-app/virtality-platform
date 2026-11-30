@@ -1,5 +1,7 @@
 'use client'
 
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import MosaicBoardPreview from '@/components/mosaic/mosaic-board-preview'
 import MosaicDesktopGate from '@/components/mosaic/mosaic-desktop-gate'
 import MosaicEditor from '@/components/mosaic/mosaic-editor'
@@ -8,10 +10,23 @@ import { useMosaic } from '@virtality/react-query'
 
 const MosaicDashboard = () => {
   const isPhone = useMosaicPhoneGate()
-  const { data: board, isPending } = useMosaic()
+  const boardQuery = useMosaic()
+  const { data: board, isPending } = boardQuery
+  const failure = toQueryFailure(boardQuery)
 
   if (isPhone) {
     return <MosaicDesktopGate />
+  }
+
+  if (failure) {
+    return (
+      <ErrorState
+        title="Couldn't load the saved Mosaic."
+        error={failure.error}
+        onRetry={failure.retry}
+        isRetrying={failure.isRetrying}
+      />
+    )
   }
 
   return (

@@ -1,5 +1,8 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import type { QueryFailure } from '@/lib/query-failure'
 import { createPromotionCodeColumns } from '@/components/promotion-code/columns'
 import { CreatePromotionCodeDialog } from '@/components/promotion-code/create-promotion-code-dialog'
 import FilterBadge from '@/components/ui/filter-badge'
@@ -27,6 +30,7 @@ type CouponPromotionCodeTableProps = {
   coupon: CouponLibraryRecord
   codes: readonly PromotionCodeRecord[]
   isPending: boolean
+  failure: QueryFailure | null
   createOpen: boolean
   onCreateOpenChange: (open: boolean) => void
 }
@@ -36,6 +40,7 @@ export function CouponPromotionCodeTable({
   coupon,
   codes,
   isPending,
+  failure,
   createOpen,
   onCreateOpenChange,
 }: CouponPromotionCodeTableProps) {
@@ -93,7 +98,36 @@ export function CouponPromotionCodeTable({
           Create Promotion Code
         </Button>
       </DataTableHeader>
-      <DataTableBody table={table} columns={columns} isLoading={isPending} />
+      <DataTableBody
+        table={table}
+        columns={columns}
+        isLoading={isPending}
+        errorState={
+          failure ? (
+            <ErrorState
+              className='rounded-none border-0'
+              title="Couldn't load Promotion Codes."
+              error={failure.error}
+              onRetry={failure.retry}
+              isRetrying={failure.isRetrying}
+            />
+          ) : undefined
+        }
+        emptyState={
+          codes.length === 0 ? (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Promotion Codes for this Coupon yet.'
+              description='Create one to give clinicians a code they can redeem.'
+            />
+          ) : (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Promotion Codes match your search or filters.'
+            />
+          )
+        }
+      />
       <DataTableFooter table={table} />
       <CreatePromotionCodeDialog
         open={createOpen}

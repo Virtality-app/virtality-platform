@@ -1,5 +1,6 @@
 'use client'
 
+import type { QueryFailure } from '@/lib/query-failure'
 import { CouponPromotionCodeTable } from '@/components/coupon-library/coupon-promotion-code-table'
 import { SelectedCouponActions } from '@/components/coupon-library/selected-coupon-actions'
 import {
@@ -71,6 +72,7 @@ type CouponSelectedDetailProps = {
   codeStats: { total: number; active: number; redeemed: number }
   promotionCodes: readonly PromotionCodeRecord[]
   promotionCodesPending: boolean
+  promotionCodesFailure: QueryFailure | null
   createPromoOpen: boolean
   onCreatePromoOpenChange: (open: boolean) => void
 }
@@ -81,6 +83,7 @@ export function CouponSelectedDetail({
   codeStats,
   promotionCodes,
   promotionCodesPending,
+  promotionCodesFailure,
   createPromoOpen,
   onCreatePromoOpenChange,
 }: CouponSelectedDetailProps) {
@@ -141,6 +144,7 @@ export function CouponSelectedDetail({
             coupon={coupon}
             codes={promotionCodes}
             isPending={promotionCodesPending}
+            failure={promotionCodesFailure}
             createOpen={createPromoOpen}
             onCreateOpenChange={onCreatePromoOpenChange}
           />

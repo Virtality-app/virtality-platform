@@ -1,5 +1,6 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
 import { describeEmailAudienceRule } from '@/lib/email-audience-form'
 import type { EmailAudienceRule } from '@virtality/shared/types'
@@ -81,14 +82,20 @@ export const EmailAudienceTable = ({
           </TableHeader>
           <TableBody>
             {visible.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className='text-muted-foreground py-10 text-center'
-                >
-                  {audiences.length === 0
-                    ? 'No audiences yet.'
-                    : 'No audiences match.'}
+              <TableRow className='hover:bg-transparent'>
+                <TableCell colSpan={5} className='p-0'>
+                  {audiences.length === 0 ? (
+                    <EmptyState
+                      className='border-0'
+                      title='No Audiences yet.'
+                      description='Create one to pick who receives a draft.'
+                    />
+                  ) : (
+                    <EmptyState
+                      className='border-0'
+                      title='No Audiences match your search.'
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             ) : null}

@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { useProvisionedDevices } from '@virtality/react-query'
 import { PlusSquare } from 'lucide-react'
 import { useState } from 'react'
@@ -28,7 +32,9 @@ type InventoryStep = Exclude<HeadsetStep, { kind: 'list' }>
  */
 export function HeadsetInventory() {
   const [step, setStep] = useState<InventoryStep | null>(null)
-  const { data, isPending } = useProvisionedDevices()
+  const devicesQuery = useProvisionedDevices()
+  const { data, isPending } = devicesQuery
+  const failure = toQueryFailure(devicesQuery)
   const heading = step ? headsetStepHeading(step, null) : null
 
   return (
@@ -48,7 +54,19 @@ export function HeadsetInventory() {
         }
       />
       {isPending ? (
-        <p className='text-muted-foreground text-sm'>Loading…</p>
+        <ContentSkeleton variant='list' count={4} />
+      ) : failure ? (
+        <ErrorState
+          title="Couldn't load headsets."
+          error={failure.error}
+          onRetry={failure.retry}
+          isRetrying={failure.isRetrying}
+        />
+      ) : !data?.length ? (
+        <EmptyState
+          title='No headsets yet.'
+          description='Add a headset to pair it, then attach it to an Access Code or keep it as a spare.'
+        />
       ) : (
         <ProvisionedDeviceList
           devices={data ?? []}

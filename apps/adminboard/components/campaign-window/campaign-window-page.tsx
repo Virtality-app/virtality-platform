@@ -1,5 +1,8 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -33,7 +36,9 @@ function mutationErrorMessage(error: unknown, fallback: string): string {
 }
 
 export function CampaignWindowPage() {
-  const { data, isPending } = useCampaignWindow()
+  const windowQuery = useCampaignWindow()
+  const { data, isPending } = windowQuery
+  const failure = toQueryFailure(windowQuery)
   const { data: pickerCoupons, isPending: pickerPending } =
     useCampaignPickerCoupons()
   const { mutate: upsertWindow, isPending: saving } = useUpsertCampaignWindow()
@@ -52,16 +57,15 @@ export function CampaignWindowPage() {
 
   const busy = saving || closing
   const canClose = data?.lifecycle === 'scheduled' || data?.lifecycle === 'live'
-  const lifecycleLabel = isPending
-    ? 'Loading...'
-    : CAMPAIGN_WINDOW_LIFECYCLE_LABELS[data?.lifecycle ?? 'none']
+  const lifecycleLabel =
+    CAMPAIGN_WINDOW_LIFECYCLE_LABELS[data?.lifecycle ?? 'none']
   const couponHealthLabel = formatCampaignCouponHealthLabel(
     Boolean(data?.window),
     data?.couponHealth ?? 'deleted',
   )
   const attachingLabel = data
     ? formatCampaignAttachingStatus(data.attaching)
-    : 'Loading...'
+    : ''
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -112,6 +116,21 @@ export function CampaignWindowPage() {
         )
       },
     })
+  }
+
+  if (isPending) {
+    return <ContentSkeleton variant='form' count={3} />
+  }
+
+  if (failure) {
+    return (
+      <ErrorState
+        title="Couldn't load the Campaign Window."
+        error={failure.error}
+        onRetry={failure.retry}
+        isRetrying={failure.isRetrying}
+      />
+    )
   }
 
   return (

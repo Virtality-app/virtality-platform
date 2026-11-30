@@ -1,17 +1,29 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { useEmailOptOuts } from '@virtality/react-query'
 import { EmailOptOutTable } from './email-opt-out-table'
 import { RecordEmailOptOutDialog } from './record-email-opt-out-dialog'
 
 export const EmailOptOutsPanel = () => {
-  const { data: optOuts, isLoading } = useEmailOptOuts()
+  const optOutsQuery = useEmailOptOuts()
+  const { data: optOuts, isLoading } = optOutsQuery
+  const failure = toQueryFailure(optOutsQuery)
 
   if (isLoading) {
+    return <ContentSkeleton variant='list' count={4} />
+  }
+
+  if (failure) {
     return (
-      <div className='flex items-center justify-center py-12'>
-        <p className='text-muted-foreground'>Loading opt-outs...</p>
-      </div>
+      <ErrorState
+        title="Couldn't load Opt-outs."
+        error={failure.error}
+        onRetry={failure.retry}
+        isRetrying={failure.isRetrying}
+      />
     )
   }
 

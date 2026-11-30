@@ -1,5 +1,7 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
 import { createCustomerColumns } from '@/components/customer/customer-columns'
 import { CustomerTableFilters } from '@/components/customer/customer-table-filters'
 import {
@@ -19,7 +21,8 @@ import { useResourceTable } from '@virtality/ui/lib/use-resource-table'
 
 export function CustomerTable() {
   const router = useRouter()
-  const { data, isPending } = useAdminCustomers()
+  const { data, isPending, isError, error, refetch, isRefetching } =
+    useAdminCustomers()
   // One clock per table mount so every Trial cell agrees on "today".
   const columns = useMemo(() => createCustomerColumns(new Date()), [])
   const [filters, setFilters] = useState<Filters>(EMPTY_CUSTOMER_TABLE_FILTERS)
@@ -58,6 +61,31 @@ export function CustomerTable() {
           router.push(`/customers/${userId}`)
         }}
         isLoading={isPending}
+        errorState={
+          isError ? (
+            <ErrorState
+              className='rounded-none border-0'
+              title="Couldn't load customers."
+              error={error}
+              onRetry={() => void refetch()}
+              isRetrying={isRefetching}
+            />
+          ) : undefined
+        }
+        emptyState={
+          (data?.length ?? 0) === 0 ? (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No customers yet.'
+              description='Clinicians appear here once they sign up.'
+            />
+          ) : (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No customers match your search or filters.'
+            />
+          )
+        }
       />
       <DataTableFooter table={table} />
     </div>

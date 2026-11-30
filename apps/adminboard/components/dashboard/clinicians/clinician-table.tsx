@@ -1,3 +1,4 @@
+import EmptyState from '@/components/shared/empty-state'
 import { cn } from '@/lib/utils'
 import type { ClinicianActivity } from '@/lib/dashboard-types'
 import { SessionTypeLegend } from '../session-type-legend'
@@ -42,11 +43,11 @@ export function ClinicianTable({ clinicians }: ClinicianTableProps) {
           <tbody>
             {clinicians.length === 0 ? (
               <tr>
-                <td
-                  colSpan={COLUMNS.length}
-                  className='text-muted-foreground px-4 py-12 text-center'
-                >
-                  No clinicians with patients yet.
+                <td colSpan={COLUMNS.length}>
+                  <EmptyState
+                    className='border-0'
+                    title='No clinicians with patients yet.'
+                  />
                 </td>
               </tr>
             ) : (

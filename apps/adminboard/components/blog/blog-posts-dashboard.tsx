@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { Button } from '@/components/ui/button'
 import { BLOG_STATUS_LABELS } from '@/lib/blog'
 import { getErrorMessage } from '@/lib/get-error-message'
@@ -37,7 +41,9 @@ export function BlogPostsDashboard() {
   const [filter, setFilter] = useState<'all' | BlogPostStatus>('all')
   const [kindFilter, setKindFilter] = useState<'all' | BlogPostKind>('all')
   const status = filter === 'all' ? undefined : filter
-  const { data: posts, isLoading, error } = useBlogPosts(status)
+  const postsQuery = useBlogPosts(status)
+  const { data: posts, isLoading } = postsQuery
+  const failure = toQueryFailure(postsQuery)
   const { mutateAsync: createDraft, isPending: isCreating } =
     useCreateBlogDraft()
   const { mutateAsync: archivePost } = useArchiveBlogPost()
@@ -63,19 +69,17 @@ export function BlogPostsDashboard() {
   }
 
   if (isLoading) {
-    return (
-      <div className='text-muted-foreground flex items-center gap-2'>
-        <Loader2 className='size-4 animate-spin' />
-        Loading posts…
-      </div>
-    )
+    return <ContentSkeleton variant='list' />
   }
 
-  if (error) {
+  if (failure) {
     return (
-      <p className='text-destructive'>
-        {getErrorMessage(error, 'Could not load posts.')}
-      </p>
+      <ErrorState
+        title="Couldn't load posts."
+        error={failure.error}
+        onRetry={failure.retry}
+        isRetrying={failure.isRetrying}
+      />
     )
   }
 
@@ -139,7 +143,18 @@ export function BlogPostsDashboard() {
       </div>
 
       {sorted.length === 0 ? (
-        <p className='text-muted-foreground'>Nothing in this filter.</p>
+        <EmptyState
+          title={
+            filter === 'all' && kindFilter === 'all'
+              ? 'No posts yet.'
+              : 'Nothing in this filter.'
+          }
+          description={
+            filter === 'all' && kindFilter === 'all'
+              ? 'Create a post or a news item to start a draft.'
+              : 'Pick another filter to see more.'
+          }
+        />
       ) : (
         <ul className='divide-border divide-y rounded-lg border'>
           {sorted.map((post) => (

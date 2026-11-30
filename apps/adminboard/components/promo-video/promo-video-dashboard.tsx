@@ -1,7 +1,11 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { AssignPromoVideoDialog } from '@/components/promo-video/assign-promo-video-dialog'
 import { ClearPromoVideoDialog } from '@/components/promo-video/clear-promo-video-dialog'
 import { usePromoVideo } from '@virtality/react-query'
@@ -11,7 +15,9 @@ import { useState } from 'react'
 const PromoVideoDashboard = () => {
   const [assignOpen, setAssignOpen] = useState(false)
   const [clearOpen, setClearOpen] = useState(false)
-  const { data: promoVideo = null, isPending } = usePromoVideo()
+  const promoVideoQuery = usePromoVideo()
+  const { data: promoVideo = null, isPending } = promoVideoQuery
+  const failure = toQueryFailure(promoVideoQuery)
 
   return (
     <div className='flex flex-col gap-6'>
@@ -43,7 +49,14 @@ const PromoVideoDashboard = () => {
       />
 
       {isPending ? (
-        <p className='text-muted-foreground text-sm'>Loading promo video...</p>
+        <Skeleton className='aspect-video w-full max-w-4xl rounded-xl' />
+      ) : failure ? (
+        <ErrorState
+          title="Couldn't load the promo video."
+          error={failure.error}
+          onRetry={failure.retry}
+          isRetrying={failure.isRetrying}
+        />
       ) : promoVideo ? (
         <div className='space-y-3'>
           <p
@@ -63,9 +76,11 @@ const PromoVideoDashboard = () => {
           </div>
         </div>
       ) : (
-        <p className='text-muted-foreground text-sm'>
-          No promo video assigned. The landing promo section is hidden.
-        </p>
+        <EmptyState
+          icon={Film}
+          title='No promo video assigned.'
+          description='The landing promo section is hidden until you assign one.'
+        />
       )}
 
       <AssignPromoVideoDialog open={assignOpen} onOpenChange={setAssignOpen} />

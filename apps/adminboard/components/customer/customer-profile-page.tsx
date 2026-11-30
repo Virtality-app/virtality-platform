@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { CustomerProfileAccessGate } from '@/components/customer/customer-profile-access-gate'
 import { CustomerProfileAssignedVariant } from '@/components/customer/customer-profile-assigned-variant'
 import { CustomerProfileAuditTrail } from '@/components/customer/customer-profile-audit-trail'
@@ -14,7 +18,9 @@ type CustomerProfilePageProps = {
 }
 
 export function CustomerProfilePage({ userId }: CustomerProfilePageProps) {
-  const { data: profile, isPending, isError } = useAdminCustomerProfile(userId)
+  const profileQuery = useAdminCustomerProfile(userId)
+  const { data: profile, isPending } = profileQuery
+  const failure = toQueryFailure(profileQuery)
 
   const breadcrumbs = [{ label: 'Customers', href: '/customers' }]
 
@@ -22,20 +28,28 @@ export function CustomerProfilePage({ userId }: CustomerProfilePageProps) {
     return (
       <div className='flex flex-col gap-6'>
         <PageHeader breadcrumbs={breadcrumbs} title='Customer' />
-        <p className='text-muted-foreground text-sm'>
-          Loading customer profile...
-        </p>
+        <ContentSkeleton variant='list' count={5} />
       </div>
     )
   }
 
-  if (isError || !profile) {
+  if (failure || !profile) {
     return (
       <div className='flex flex-col gap-6'>
         <PageHeader breadcrumbs={breadcrumbs} title='Customer' />
-        <p className='text-destructive text-sm'>
-          Failed to load customer profile.
-        </p>
+        {failure ? (
+          <ErrorState
+            title="Couldn't load this customer."
+            error={failure.error}
+            onRetry={failure.retry}
+            isRetrying={failure.isRetrying}
+          />
+        ) : (
+          <EmptyState
+            title='Customer not found.'
+            description='The account may have been deleted.'
+          />
+        )}
       </div>
     )
   }

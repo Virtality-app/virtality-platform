@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -33,7 +37,9 @@ export function RenewTriggerChannelEditor({
   const [dialogMode, setDialogMode] = useState<RenewTriggerDialogMode>(null)
   const [editingTrigger, setEditingTrigger] =
     useState<RenewTriggerListItem | null>(null)
-  const { data: triggers = [], isPending } = useRenewTriggers(channel)
+  const triggersQuery = useRenewTriggers(channel)
+  const { data: triggers = [], isPending } = triggersQuery
+  const failure = toQueryFailure(triggersQuery)
   const { mutateAsync: updateRenewTrigger, isPending: isUpdatingChannel } =
     useUpdateRenewTrigger()
   const silenced = isRenewChannelSilenced(triggers)
@@ -78,14 +84,22 @@ export function RenewTriggerChannelEditor({
 
   let listContent: ReactNode
   if (isPending) {
+    listContent = <ContentSkeleton variant='list' count={3} />
+  } else if (failure) {
     listContent = (
-      <p className='text-muted-foreground text-sm'>Loading renew triggers...</p>
+      <ErrorState
+        title="Couldn't load renew triggers."
+        error={failure.error}
+        onRetry={failure.retry}
+        isRetrying={failure.isRetrying}
+      />
     )
   } else if (triggers.length === 0) {
     listContent = (
-      <p className='text-muted-foreground rounded-lg border border-dashed p-6 text-sm'>
-        No rows. This channel is silenced until you add an active offset.
-      </p>
+      <EmptyState
+        title='No triggers on this channel.'
+        description='This channel sends nothing until you add an active offset.'
+      />
     )
   } else {
     listContent = (

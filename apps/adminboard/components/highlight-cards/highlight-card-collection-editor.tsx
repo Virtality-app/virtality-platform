@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { HighlightCardFormDialog } from '@/components/highlight-cards/highlight-card-form-dialog'
@@ -29,7 +33,9 @@ export function HighlightCardCollectionEditor({
   const [editingCard, setEditingCard] = useState<HighlightCardListItem | null>(
     null,
   )
-  const { data: cards = [], isPending } = useHighlightCards(collection)
+  const cardsQuery = useHighlightCards(collection)
+  const { data: cards = [], isPending } = cardsQuery
+  const failure = toQueryFailure(cardsQuery)
   const canAdd = canAddHighlightCard(cards.length)
 
   const handleEdit = (card: HighlightCardListItem) => {
@@ -49,16 +55,22 @@ export function HighlightCardCollectionEditor({
 
   let cardListContent: ReactNode
   if (isPending) {
+    cardListContent = <ContentSkeleton variant='list' count={4} />
+  } else if (failure) {
     cardListContent = (
-      <p className='text-muted-foreground text-sm'>
-        Loading highlight cards...
-      </p>
+      <ErrorState
+        title="Couldn't load Highlight Cards."
+        error={failure.error}
+        onRetry={failure.retry}
+        isRetrying={failure.isRetrying}
+      />
     )
   } else if (cards.length === 0) {
     cardListContent = (
-      <p className='text-muted-foreground rounded-lg border border-dashed p-6 text-sm'>
-        No cards yet. Empty collection hides the website grid.
-      </p>
+      <EmptyState
+        title='No cards yet.'
+        description='The website hides this grid while the collection is empty.'
+      />
     )
   } else {
     cardListContent = (

@@ -1,5 +1,9 @@
 'use client'
 
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import { toQueryFailure } from '@/lib/query-failure'
 import { BlogBodyEditor } from '@/components/blog/blog-body-editor'
 import { BlogBodyPreview } from '@/components/blog/blog-body-preview'
 import { BlogKindFields } from '@/components/blog/blog-kind-fields'
@@ -96,7 +100,9 @@ function isConflictError(error: unknown): boolean {
 }
 
 export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
-  const { data: post, isLoading, error, refetch } = useBlogPost(postId)
+  const postQuery = useBlogPost(postId)
+  const { data: post, isLoading, refetch } = postQuery
+  const failure = toQueryFailure(postQuery)
   const { data: authors } = useBlogAuthors()
   const { mutateAsync: autosave } = useAutosaveBlogPost()
   const { mutateAsync: publish, isPending: isPublishing } = usePublishBlogPost()
@@ -193,26 +199,33 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
     })
   }
 
-  if (isLoading || !state) {
+  if (failure) {
     return (
-      <div className='text-muted-foreground flex items-center gap-2'>
-        <Loader2 className='size-4 animate-spin' />
-        Loading editor…
-      </div>
+      <ErrorState
+        title="Couldn't load this post."
+        error={failure.error}
+        onRetry={failure.retry}
+        isRetrying={failure.isRetrying}
+      />
     )
   }
 
-  if (error || !post) {
+  if (!isLoading && !post) {
     return (
-      <div>
-        <p className='text-destructive'>
-          {getErrorMessage(error, 'Post not found.')}
-        </p>
-        <Button asChild className='mt-4' variant='outline'>
-          <Link href='/blog'>Back to list</Link>
-        </Button>
-      </div>
+      <EmptyState
+        title='Post not found.'
+        description='It may have been deleted.'
+        action={
+          <Button asChild variant='outline'>
+            <Link href='/blog'>Back to Blog & News</Link>
+          </Button>
+        }
+      />
     )
+  }
+
+  if (isLoading || !post || !state) {
+    return <ContentSkeleton variant='form' count={5} />
   }
 
   const slugLocked = post.slugLocked

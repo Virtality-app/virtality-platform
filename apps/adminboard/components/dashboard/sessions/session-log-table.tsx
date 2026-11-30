@@ -1,3 +1,4 @@
+import EmptyState from '@/components/shared/empty-state'
 import { cn } from '@/lib/utils'
 import type { SessionLogData } from '@/lib/dashboard-types'
 import { SessionLogPagination } from './session-log-pagination'
@@ -45,11 +46,12 @@ export function SessionLogTable({
           <tbody>
             {log.rows.length === 0 ? (
               <tr>
-                <td
-                  colSpan={COLUMNS.length}
-                  className='text-muted-foreground px-4 py-12 text-center'
-                >
-                  No sessions match these filters.
+                <td colSpan={COLUMNS.length}>
+                  <EmptyState
+                    className='border-0'
+                    title='No sessions match these filters.'
+                    description='Widen the date range or clear a filter.'
+                  />
                 </td>
               </tr>
             ) : (

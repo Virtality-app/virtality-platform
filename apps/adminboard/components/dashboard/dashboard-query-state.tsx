@@ -1,9 +1,14 @@
+import ContentSkeleton from '@/components/shared/content-skeleton'
+import ErrorState from '@/components/shared/error-state'
 import type { ReactNode } from 'react'
 
 type DashboardQueryStateProps<T> = {
   data: T | undefined
   isLoading: boolean
   isError: boolean
+  error?: unknown
+  refetch?: () => unknown
+  isRefetching?: boolean
   children: (data: T) => ReactNode
 }
 
@@ -11,18 +16,24 @@ export function DashboardQueryState<T>({
   data,
   isLoading,
   isError,
+  error,
+  refetch,
+  isRefetching,
   children,
 }: DashboardQueryStateProps<T>) {
   if (isError) {
     return (
-      <p className='text-sm text-red-600 dark:text-red-400'>
-        Couldn’t load session data. Try again in a moment.
-      </p>
+      <ErrorState
+        title="Couldn't load session data."
+        error={error}
+        onRetry={refetch ? () => void refetch() : undefined}
+        isRetrying={isRefetching}
+      />
     )
   }
 
   if (isLoading || data === undefined) {
-    return <p className='text-muted-foreground text-sm'>Loading sessions…</p>
+    return <ContentSkeleton variant='cards' />
   }
 
   return <>{children(data)}</>

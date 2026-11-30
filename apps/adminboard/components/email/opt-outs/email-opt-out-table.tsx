@@ -1,5 +1,6 @@
 'use client'
 
+import EmptyState from '@/components/shared/empty-state'
 import type { EmailOptOutScope } from '@virtality/shared/types'
 import { getEmailOptOutScopeLabel } from '@virtality/shared/utils'
 import { Badge } from '@virtality/ui/components/badge'
@@ -45,12 +46,13 @@ export const EmailOptOutTable = ({ optOuts }: EmailOptOutTableProps) => (
       </TableHeader>
       <TableBody>
         {optOuts.length === 0 ? (
-          <TableRow>
-            <TableCell
-              colSpan={5}
-              className='text-muted-foreground py-10 text-center'
-            >
-              No opt-outs recorded.
+          <TableRow className='hover:bg-transparent'>
+            <TableCell colSpan={5} className='p-0'>
+              <EmptyState
+                className='border-0'
+                title='No Opt-outs recorded.'
+                description='When a recipient asks not to receive email, record it here. Final Send skips them.'
+              />
             </TableCell>
           </TableRow>
         ) : null}
