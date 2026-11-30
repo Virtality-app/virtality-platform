@@ -13,6 +13,7 @@ import ScrollToCtaButton from '@/components/shared/scroll-to-cta-button'
 import MobileNav from '@/components/layout/mobile-nav'
 import TrackedNavLink from '@/components/layout/tracked-nav-link'
 import { NAV_BOOK_DEMO_LABEL } from '@/sections/hero'
+import { getPosts } from '@/sections/blog'
 import { getConsoleUrl } from '@virtality/shared/types'
 
 const consoleURL = getConsoleUrl()
@@ -27,6 +28,10 @@ if (!X_URL || !LINKEDIN_URL || !FACEBOOK_URL || !INSTAGRAM_URL) {
 }
 
 const Navbar = async () => {
+  // Every page renders the navbar, so a blog API outage only hides the link.
+  const posts = await getPosts().catch(() => [])
+  const showBlogLink = posts.length > 0
+
   return (
     <NavigationMenu className='border-vital-blue-100/50 sticky top-0 z-20 flex h-15 max-w-full justify-between border-b bg-white/80 px-4 backdrop-blur-md backdrop-saturate-180 dark:border-zinc-800 dark:bg-zinc-900/80'>
       <Link href='/' className='transition-opacity hover:opacity-80'>
@@ -58,15 +63,17 @@ const Navbar = async () => {
 
           <Separator orientation='vertical' className='ml-4 h-6!' />
 
-          <Button
-            asChild
-            variant='link'
-            className='text-slate-600 dark:text-gray-300'
-          >
-            <TrackedNavLink href='/blog' navTarget='blog'>
-              Blog
-            </TrackedNavLink>
-          </Button>
+          {showBlogLink ? (
+            <Button
+              asChild
+              variant='link'
+              className='text-slate-600 dark:text-gray-300'
+            >
+              <TrackedNavLink href='/blog' navTarget='blog'>
+                Blog
+              </TrackedNavLink>
+            </Button>
+          ) : null}
 
           <Button
             asChild
@@ -97,6 +104,7 @@ const Navbar = async () => {
           instagramUrl={INSTAGRAM_URL}
           linkedinUrl={LINKEDIN_URL}
           xUrl={X_URL}
+          showBlogLink={showBlogLink}
         />
       </div>
     </NavigationMenu>

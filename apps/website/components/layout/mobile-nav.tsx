@@ -25,6 +25,7 @@ type MobileNavProps = {
   instagramUrl: string
   linkedinUrl: string
   xUrl: string
+  showBlogLink: boolean
 }
 
 const navLinkClassName =
@@ -35,6 +36,7 @@ const MobileNav = ({
   instagramUrl,
   linkedinUrl,
   xUrl,
+  showBlogLink,
 }: MobileNavProps) => {
   const pathname = usePathname()
   const showHomeLink = pathname !== '/'
@@ -64,15 +66,17 @@ const MobileNav = ({
                 </Link>
               </SheetClose>
             ) : null}
-            <SheetClose asChild>
-              <TrackedNavLink
-                href='/blog'
-                navTarget='blog'
-                className={navLinkClassName}
-              >
-                Blog
-              </TrackedNavLink>
-            </SheetClose>
+            {showBlogLink ? (
+              <SheetClose asChild>
+                <TrackedNavLink
+                  href='/blog'
+                  navTarget='blog'
+                  className={navLinkClassName}
+                >
+                  Blog
+                </TrackedNavLink>
+              </SheetClose>
+            ) : null}
             <SheetClose asChild>
               <TrackedNavLink
                 href='/news'
