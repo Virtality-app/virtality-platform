@@ -1,16 +1,15 @@
 import { Suspense } from 'react'
 import { DashboardWorkspace } from '@/components/dashboard/dashboard-workspace'
+import PageContainer from '@/components/layout/page-container'
 
 const StartPage = () => (
-  <Suspense
-    fallback={
-      <div className='p-8'>
-        <p className='text-muted-foreground'>Loading dashboard…</p>
-      </div>
-    }
-  >
-    <DashboardWorkspace />
-  </Suspense>
+  <PageContainer>
+    <Suspense
+      fallback={<p className='text-muted-foreground'>Loading dashboard…</p>}
+    >
+      <DashboardWorkspace />
+    </Suspense>
+  </PageContainer>
 )
 
 export default StartPage

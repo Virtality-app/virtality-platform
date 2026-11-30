@@ -1,10 +1,16 @@
+import PageContainer from '@/components/layout/page-container'
+import PageHeader from '@/components/layout/page-header'
 import EmailsDashboard from '@/components/email/emails-dashboard'
 
 const EmailPage = () => {
   return (
-    <div className='min-h-screen-with-header mx-auto max-w-7xl px-4 py-6'>
+    <PageContainer>
+      <PageHeader
+        title='Email'
+        description='Admin-authored Email you compose and send to an Audience, and the code-owned System Emails.'
+      />
       <EmailsDashboard />
-    </div>
+    </PageContainer>
   )
 }
 

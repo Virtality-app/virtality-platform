@@ -1,5 +1,6 @@
 'use client'
 
+import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { AssignPromoVideoDialog } from '@/components/promo-video/assign-promo-video-dialog'
 import { ClearPromoVideoDialog } from '@/components/promo-video/clear-promo-video-dialog'
@@ -13,34 +14,33 @@ const PromoVideoDashboard = () => {
   const { data: promoVideo = null, isPending } = usePromoVideo()
 
   return (
-    <div className='space-y-8'>
-      <div className='flex flex-wrap items-center justify-between gap-4'>
-        <p className='text-muted-foreground max-w-2xl text-sm'>
-          Assign a Bucket MP4 to the website landing promo section. Changes go
-          live immediately. Clearing hides the section without deleting the
-          file.
-        </p>
-        <div className='ml-auto flex flex-wrap gap-2'>
-          {promoVideo ? (
+    <div className='flex flex-col gap-6'>
+      <PageHeader
+        title='Promo video'
+        description='The video in the website landing promo section. Changes go live immediately. Clearing hides the section without deleting the file.'
+        actions={
+          <>
+            {promoVideo ? (
+              <Button
+                variant='outline'
+                className='flex items-center'
+                onClick={() => setClearOpen(true)}
+              >
+                <Trash2 />
+                Clear
+              </Button>
+            ) : null}
             <Button
-              variant='outline'
+              variant='primary'
               className='flex items-center'
-              onClick={() => setClearOpen(true)}
+              onClick={() => setAssignOpen(true)}
             >
-              <Trash2 />
-              Clear
+              <Film />
+              {promoVideo ? 'Replace video' : 'Assign video'}
             </Button>
-          ) : null}
-          <Button
-            variant='primary'
-            className='flex items-center'
-            onClick={() => setAssignOpen(true)}
-          >
-            <Film />
-            {promoVideo ? 'Replace video' : 'Assign video'}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {isPending ? (
         <p className='text-muted-foreground text-sm'>Loading promo video...</p>

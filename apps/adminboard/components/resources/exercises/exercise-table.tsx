@@ -55,7 +55,7 @@ const ExerciseTable = () => {
   }
 
   return (
-    <div className='p-8'>
+    <div>
       <ExerciseDraftList />
       <DataTableHeader
         table={table}

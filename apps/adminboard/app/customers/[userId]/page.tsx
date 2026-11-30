@@ -1,3 +1,4 @@
+import PageContainer from '@/components/layout/page-container'
 import { CustomerProfilePage } from '@/components/customer/customer-profile-page'
 
 export const dynamic = 'force-dynamic'
@@ -10,5 +11,9 @@ export default async function CustomerProfileRoute({
   params,
 }: CustomerProfileRouteProps) {
   const { userId } = await params
-  return <CustomerProfilePage userId={userId} />
+  return (
+    <PageContainer>
+      <CustomerProfilePage userId={userId} />
+    </PageContainer>
+  )
 }

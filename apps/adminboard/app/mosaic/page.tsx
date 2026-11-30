@@ -1,12 +1,18 @@
+import PageContainer from '@/components/layout/page-container'
+import PageHeader from '@/components/layout/page-header'
 import MosaicDashboard from '@/components/mosaic/mosaic-dashboard'
 
 export const dynamic = 'force-dynamic'
 
 const MosaicPage = () => {
   return (
-    <div className='min-h-screen-with-header mx-auto max-w-7xl px-4 py-6'>
+    <PageContainer>
+      <PageHeader
+        title='Mosaic'
+        description='The photo and video grid on the website landing page. A saved board shows on the website only when it is complete.'
+      />
       <MosaicDashboard />
-    </div>
+    </PageContainer>
   )
 }
 

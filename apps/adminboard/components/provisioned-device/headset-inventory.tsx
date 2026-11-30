@@ -3,6 +3,7 @@
 import { useProvisionedDevices } from '@virtality/react-query'
 import { PlusSquare } from 'lucide-react'
 import { useState } from 'react'
+import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -31,24 +32,21 @@ export function HeadsetInventory() {
   const heading = step ? headsetStepHeading(step, null) : null
 
   return (
-    <div className='flex flex-col gap-4 p-8'>
-      <div className='flex items-start justify-between gap-4'>
-        <div>
-          <h1 className='text-xl font-semibold'>Headset inventory</h1>
-          <p className='text-muted-foreground text-sm'>
-            Every headset staff have added. Spares wait in inventory; the rest
-            link to their Access Code and, once redeemed, to the customer.
-          </p>
-        </div>
-        <Button
-          variant='primary'
-          className='flex items-center'
-          onClick={() => setStep({ kind: 'add' })}
-        >
-          <PlusSquare />
-          Add headset
-        </Button>
-      </div>
+    <div className='flex flex-col gap-6'>
+      <PageHeader
+        title='Headset inventory'
+        description='Every headset staff have added. Spares wait in inventory; the rest link to their Access Code and, once redeemed, to the customer.'
+        actions={
+          <Button
+            variant='primary'
+            className='flex items-center'
+            onClick={() => setStep({ kind: 'add' })}
+          >
+            <PlusSquare />
+            Add headset
+          </Button>
+        }
+      />
       {isPending ? (
         <p className='text-muted-foreground text-sm'>Loading…</p>
       ) : (

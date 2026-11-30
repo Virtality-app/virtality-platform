@@ -24,7 +24,7 @@ export function DashboardWorkspace() {
     : undefined
 
   return (
-    <div className='min-h-screen-with-header mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8'>
+    <div className='flex flex-col gap-6'>
       <DashboardHeader />
       <Tabs value={tab} onValueChange={setTab} className='gap-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>

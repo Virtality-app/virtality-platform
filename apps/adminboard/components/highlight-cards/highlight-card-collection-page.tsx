@@ -1,3 +1,4 @@
+import PageContainer from '@/components/layout/page-container'
 import { HighlightCardCollectionEditor } from '@/components/highlight-cards/highlight-card-collection-editor'
 import type { HighlightCardCollection } from '@virtality/shared/types'
 
@@ -9,8 +10,8 @@ export function HighlightCardCollectionPage({
   collection,
 }: HighlightCardCollectionPageProps) {
   return (
-    <div className='min-h-screen-with-header mx-auto max-w-7xl px-4 py-6'>
+    <PageContainer>
       <HighlightCardCollectionEditor collection={collection} />
-    </div>
+    </PageContainer>
   )
 }

@@ -1,18 +1,15 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
 import {
   formatCustomerAccessStatus,
   formatCustomerBillingStatus,
   formatCustomerEntitlementSummary,
-  formatCustomerInitials,
 } from '@/lib/admin-customer-display'
 import {
   humanizePlanVariantName,
   type AdminCustomerProfile,
 } from '@virtality/shared/utils'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
-import Link from 'next/link'
+import { ExternalLink } from 'lucide-react'
 
 type CustomerProfileRailProps = {
   profile: AdminCustomerProfile
@@ -20,29 +17,8 @@ type CustomerProfileRailProps = {
 
 export function CustomerProfileRail({ profile }: CustomerProfileRailProps) {
   return (
-    <aside className='border-border bg-muted/30 lg:sticky lg:top-0 lg:h-[calc(100svh-4rem)] lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-r'>
+    <aside className='bg-muted/30 rounded-xl border lg:sticky lg:top-6 lg:w-80 lg:shrink-0'>
       <div className='space-y-6 p-6'>
-        <Button asChild variant='ghost' size='sm' className='-ml-2'>
-          <Link href='/customers'>
-            <ArrowLeft className='size-4' />
-            Customers
-          </Link>
-        </Button>
-
-        <div className='flex items-start gap-4'>
-          <div className='flex size-14 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-lg font-semibold text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900'>
-            {formatCustomerInitials(profile.name)}
-          </div>
-          <div className='min-w-0'>
-            <h1 className='text-xl font-semibold tracking-tight'>
-              {profile.name}
-            </h1>
-            <p className='text-muted-foreground truncate text-sm'>
-              {profile.email}
-            </p>
-          </div>
-        </div>
-
         <dl className='grid gap-3 text-sm'>
           <div>
             <dt className='text-muted-foreground'>Access</dt>

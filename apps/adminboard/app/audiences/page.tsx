@@ -1,10 +1,16 @@
+import PageContainer from '@/components/layout/page-container'
+import PageHeader from '@/components/layout/page-header'
 import AudiencesDashboard from '@/components/email/audiences-dashboard'
 
 const AudiencesPage = () => {
   return (
-    <div className='min-h-screen-with-header mx-auto max-w-7xl px-4 py-6'>
+    <PageContainer>
+      <PageHeader
+        title='Audiences'
+        description='Recipient groups for Admin-authored Email, and the Opt-outs every send respects. Recipients never see Audiences.'
+      />
       <AudiencesDashboard />
-    </div>
+    </PageContainer>
   )
 }
 

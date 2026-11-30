@@ -115,8 +115,8 @@ export function CampaignWindowPage() {
   }
 
   return (
-    <div className='min-h-screen-with-header mx-auto max-w-3xl px-4 py-6'>
-      <div className='bg-muted/40 mb-8 grid gap-2 rounded-lg p-4 text-sm'>
+    <div className='flex flex-col gap-6'>
+      <div className='bg-muted/40 grid gap-2 rounded-lg p-4 text-sm'>
         <p>
           Status: <span className='font-medium'>{lifecycleLabel}</span>
         </p>

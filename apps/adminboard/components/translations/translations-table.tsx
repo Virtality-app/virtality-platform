@@ -45,7 +45,7 @@ const TranslationsTable = () => {
   }, [selectedNamespaces, selectedStatuses, setColumnFilters, table])
 
   return (
-    <div className='p-8'>
+    <div>
       <DataTableHeader
         table={table}
         globalFilter={globalFilter}

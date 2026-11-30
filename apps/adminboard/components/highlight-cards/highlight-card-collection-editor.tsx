@@ -1,5 +1,6 @@
 'use client'
 
+import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { HighlightCardFormDialog } from '@/components/highlight-cards/highlight-card-form-dialog'
 import type { HighlightCardDialogMode } from '@/components/highlight-cards/highlight-card-form-dialog'
@@ -7,6 +8,7 @@ import { HighlightCardList } from '@/components/highlight-cards/highlight-card-l
 import {
   canAddHighlightCard,
   HIGHLIGHT_CARD_COLLECTION_DESCRIPTIONS,
+  HIGHLIGHT_CARD_COLLECTION_LABELS,
 } from '@/lib/highlight-cards'
 import type {
   HighlightCardCollection,
@@ -69,21 +71,22 @@ export function HighlightCardCollectionEditor({
   }
 
   return (
-    <div className='space-y-6'>
-      <div className='flex flex-wrap items-center justify-between gap-4'>
-        <p className='text-muted-foreground max-w-2xl text-sm'>
-          {HIGHLIGHT_CARD_COLLECTION_DESCRIPTIONS[collection]}
-        </p>
-        <Button
-          variant='primary'
-          className='ml-auto flex items-center'
-          disabled={!canAdd}
-          onClick={handleOpenCreate}
-        >
-          <PlusSquare />
-          Add card
-        </Button>
-      </div>
+    <div className='flex flex-col gap-6'>
+      <PageHeader
+        title={HIGHLIGHT_CARD_COLLECTION_LABELS[collection]}
+        description={HIGHLIGHT_CARD_COLLECTION_DESCRIPTIONS[collection]}
+        actions={
+          <Button
+            variant='primary'
+            className='flex items-center'
+            disabled={!canAdd}
+            onClick={handleOpenCreate}
+          >
+            <PlusSquare />
+            Add card
+          </Button>
+        }
+      />
 
       {cardListContent}
 

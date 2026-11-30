@@ -19,7 +19,7 @@ export function ExerciseWizardStepper({
   onStepClick,
 }: ExerciseWizardStepperProps) {
   return (
-    <nav aria-label='Exercise creation steps' className='px-8 pt-6'>
+    <nav aria-label='Exercise creation steps'>
       <ol className='flex flex-wrap gap-2'>
         {EXERCISE_WIZARD_STEPS.map((step) => {
           const isCurrent = step === currentStep

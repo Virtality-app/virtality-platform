@@ -118,7 +118,7 @@ export default function ImmersiveVideoTable() {
     })
 
   return (
-    <div className='p-8'>
+    <div>
       <input
         ref={resumeInputRef}
         type='file'
