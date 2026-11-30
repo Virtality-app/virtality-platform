@@ -1,30 +1,23 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { MOSAIC_EMPTY_SAVE_WARNING } from '@virtality/shared/types'
 import { useEffect, useState } from 'react'
 
 type MosaicSaveEmptyDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: () => void
-  isSaving?: boolean
+  /** Saves the empty board. Rejects when the save fails. */
+  onConfirm: () => Promise<unknown>
+  failureMessage: string
 }
 
 export function MosaicSaveEmptyDialog({
   open,
   onOpenChange,
   onConfirm,
-  isSaving = false,
+  failureMessage,
 }: MosaicSaveEmptyDialogProps) {
   const [acknowledged, setAcknowledged] = useState(false)
 
@@ -35,44 +28,28 @@ export function MosaicSaveEmptyDialog({
   }, [open])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Hide the live mosaic?</DialogTitle>
-          <DialogDescription>{MOSAIC_EMPTY_SAVE_WARNING}</DialogDescription>
-        </DialogHeader>
-
-        <label className='flex items-start gap-3 text-sm'>
-          <Checkbox
-            checked={acknowledged}
-            onCheckedChange={(checked) => setAcknowledged(checked === true)}
-            aria-label='Acknowledge hiding the live mosaic section'
-          />
-          <span>
-            I understand saving an empty board hides the landing mosaic for all
-            visitors.
-          </span>
-        </label>
-
-        <DialogFooter>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => onOpenChange(false)}
-            disabled={isSaving}
-          >
-            Cancel
-          </Button>
-          <Button
-            type='button'
-            variant='destructive'
-            onClick={onConfirm}
-            disabled={!acknowledged || isSaving}
-          >
-            {isSaving ? 'Saving...' : 'Save empty board'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Hide the live mosaic?'
+      description={MOSAIC_EMPTY_SAVE_WARNING}
+      confirmLabel='Save empty board'
+      destructive
+      confirmDisabled={!acknowledged}
+      failureMessage={failureMessage}
+      onConfirm={onConfirm}
+    >
+      <label className='flex items-start gap-3 text-sm'>
+        <Checkbox
+          checked={acknowledged}
+          onCheckedChange={(checked) => setAcknowledged(checked === true)}
+          aria-label='Acknowledge hiding the live mosaic section'
+        />
+        <span>
+          I understand saving an empty board hides the landing mosaic for all
+          visitors.
+        </span>
+      </label>
+    </ConfirmDialog>
   )
 }

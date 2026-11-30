@@ -20,7 +20,6 @@ import {
   getPartnerLogoUploadPrefix,
 } from '@/lib/partner-logos'
 import { formatBucketUploadFileCount } from '@/lib/bucket-upload-display'
-import { getErrorMessage } from '@/lib/get-error-message'
 import type { PartnerLogoCategory } from '@virtality/shared/types'
 import { bucketCdnUrl } from '@virtality/shared/utils'
 import {
@@ -30,7 +29,7 @@ import {
 } from '@virtality/react-query'
 import { ImageIcon, Upload } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { PartnerLogoCategorySelect } from '@/components/partner-logos/partner-logo-category-select'
 
 type AddPartnerLogoDialogProps = {
@@ -127,7 +126,7 @@ export const AddPartnerLogoDialog = ({
   }
 
   const handleSaveSuccess = () => {
-    toast.success('Partner logo assigned.')
+    notify.success('Partner logo assigned.')
 
     if (advanceToNextAssignment()) {
       return
@@ -145,12 +144,12 @@ export const AddPartnerLogoDialog = ({
     const trimmedAlt = alt.trim()
 
     if (!objectKey) {
-      toast.error('Select or upload a bucket image before saving.')
+      notify.error('Select or upload a bucket image before saving.')
       return
     }
 
     if (!trimmedAlt) {
-      toast.error('Alt text is required.')
+      notify.error('Alt text is required.')
       return
     }
 
@@ -163,7 +162,7 @@ export const AddPartnerLogoDialog = ({
       {
         onSuccess: handleSaveSuccess,
         onError: (error: unknown) => {
-          toast.error(getErrorMessage(error, 'Failed to assign partner logo.'))
+          notify.error('Failed to assign partner logo.', error)
         },
       },
     )
@@ -192,16 +191,16 @@ export const AddPartnerLogoDialog = ({
     beginAssignmentQueue(objectKeys)
 
     if (objectKeys.length === 1) {
-      toast.success('Image selected. Add alt text and save to assign.')
+      notify.success('Image selected. Add alt text and save to assign.')
       return
     }
 
-    toast.success(`${objectKeys.length} images selected. Assign each in turn.`)
+    notify.success(`${objectKeys.length} images selected. Assign each in turn.`)
   }
 
   const handleUpload = async () => {
     if (selectedFiles.length === 0) {
-      toast.error('Select at least one image to upload.')
+      notify.error('Select at least one image to upload.')
       return
     }
 
@@ -213,7 +212,7 @@ export const AddPartnerLogoDialog = ({
 
       if (outcome.uploads.length === 0) {
         const firstFailure = outcome.failures[0]
-        toast.error(firstFailure?.error ?? 'Upload failed.')
+        notify.error('Upload failed.', firstFailure?.error)
         return
       }
 
@@ -227,14 +226,14 @@ export const AddPartnerLogoDialog = ({
       const failedCount = outcome.failures.length
 
       if (failedCount > 0) {
-        toast.warning(`${uploadedCount} uploaded, ${failedCount} failed.`)
+        notify.warning(`${uploadedCount} uploaded, ${failedCount} failed.`)
       } else if (uploadedCount === 1) {
-        toast.success('Logo uploaded. Add alt text and save to assign.')
+        notify.success('Logo uploaded. Add alt text and save to assign.')
       } else {
-        toast.success(`${uploadedCount} logos uploaded. Assign each in turn.`)
+        notify.success(`${uploadedCount} logos uploaded. Assign each in turn.`)
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Upload failed.'))
+      notify.error('Upload failed.', error)
     }
   }
 

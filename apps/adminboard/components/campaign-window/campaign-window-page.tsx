@@ -20,7 +20,7 @@ import {
   useUpsertCampaignWindow,
 } from '@virtality/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   CAMPAIGN_WINDOW_LIFECYCLE_LABELS,
   campaignCouponSelectPlaceholder,
@@ -30,10 +30,6 @@ import {
   toDatetimeLocalValue,
 } from '@/lib/campaign-window'
 import { formatCouponDiscount } from '@/lib/coupon-library-display'
-
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback
-}
 
 export function CampaignWindowPage() {
   const windowQuery = useCampaignWindow()
@@ -71,18 +67,18 @@ export function CampaignWindowPage() {
     event.preventDefault()
 
     if (!couponId) {
-      toast.error('Select a Coupon from the library')
+      notify.error('Select a Coupon from the library')
       return
     }
     if (!startsAt || !endsAt) {
-      toast.error('Start and end dates are required')
+      notify.error('Start and end dates are required')
       return
     }
 
     const startsAtDate = fromDatetimeLocalValue(startsAt)
     const endsAtDate = fromDatetimeLocalValue(endsAt)
     if (endsAtDate.getTime() <= startsAtDate.getTime()) {
-      toast.error('End must be after start')
+      notify.error('End must be after start')
       return
     }
 
@@ -94,12 +90,10 @@ export function CampaignWindowPage() {
       },
       {
         onSuccess: () => {
-          toast.success('Campaign Window saved')
+          notify.success('Campaign Window saved')
         },
         onError: (error) => {
-          toast.error(
-            mutationErrorMessage(error, 'Failed to save Campaign Window'),
-          )
+          notify.error('Failed to save Campaign Window', error)
         },
       },
     )
@@ -108,12 +102,10 @@ export function CampaignWindowPage() {
   const handleClose = () => {
     closeWindow(undefined, {
       onSuccess: () => {
-        toast.success('Campaign Window closed; new Checkout attaches stopped')
+        notify.success('Campaign Window closed; new Checkout attaches stopped')
       },
       onError: (error) => {
-        toast.error(
-          mutationErrorMessage(error, 'Failed to close Campaign Window'),
-        )
+        notify.error('Failed to close Campaign Window', error)
       },
     })
   }

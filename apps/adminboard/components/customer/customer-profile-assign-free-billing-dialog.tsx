@@ -14,11 +14,8 @@ import { Label } from '@virtality/ui/components/label'
 import { useAssignFreeAfterCancellation } from '@virtality/react-query'
 import { buildAssignFreeAfterCancellationPreview } from '@virtality/shared/utils'
 import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
-import {
-  formatBillingMutationSuccessMessage,
-  formatMutationErrorMessage,
-} from '@/lib/admin-customer-actions'
+import { notify } from '@/lib/notify'
+import { formatBillingMutationSuccessMessage } from '@/lib/admin-customer-actions'
 
 const ASSIGN_FREE_AFTER_CANCELLATION_PREVIEW =
   buildAssignFreeAfterCancellationPreview()
@@ -51,18 +48,13 @@ export function CustomerProfileAssignFreeBillingDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(formatBillingMutationSuccessMessage(result))
+          notify.success(formatBillingMutationSuccessMessage(result))
           setReason('')
           setConfirmed(false)
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(
-              error,
-              'Failed to assign Free after cancellation',
-            ),
-          )
+          notify.error('Failed to assign Free after cancellation', error)
         },
       },
     )

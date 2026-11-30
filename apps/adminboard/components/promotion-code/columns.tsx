@@ -18,13 +18,12 @@ import {
   formatPromotionCodeMaxRedemptions,
   formatPromotionCodeStatus,
 } from '@/lib/promotion-code-display'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useDeactivatePromotionCode } from '@virtality/react-query'
 import type { PromotionCodeRecord } from '@virtality/shared/utils'
 import { ColumnDef } from '@tanstack/react-table'
 import { Ban, Bell, Copy, Ellipsis, Mail } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 export function createPromotionCodeColumns(
   couponId: string,
@@ -112,18 +111,16 @@ export function createPromotionCodeColumns(
 
         const copyCode = () => {
           void navigator.clipboard.writeText(promotionCode.code)
-          toast.success('Code copied')
+          notify.success('Code copied')
         }
 
         const handleDeactivate = () =>
           deactivatePromotionCode(
             { id: promotionCode.id },
             {
-              onSuccess: () => toast.success('Promotion Code deactivated'),
+              onSuccess: () => notify.success('Promotion Code deactivated'),
               onError: (error) =>
-                toast.error(
-                  getErrorMessage(error, 'Failed to deactivate Promotion Code'),
-                ),
+                notify.error('Failed to deactivate Promotion Code', error),
             },
           )
 

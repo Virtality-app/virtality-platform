@@ -3,7 +3,6 @@
 import { Button } from '@/components/ui/button'
 import { RemoveHighlightCardDialog } from '@/components/highlight-cards/remove-highlight-card-dialog'
 import { LucideIconGlyph } from '@/components/highlight-cards/lucide-icon-picker'
-import { getErrorMessage } from '@/lib/get-error-message'
 import type {
   HighlightCardCollection,
   HighlightCardListItem,
@@ -11,7 +10,7 @@ import type {
 import { useReorderHighlightCard } from '@virtality/react-query'
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type HighlightCardListProps = {
   collection: HighlightCardCollection
@@ -37,9 +36,7 @@ export function HighlightCardList({
       { id: card.id, direction },
       {
         onError: (error: unknown) => {
-          toast.error(
-            getErrorMessage(error, 'Failed to reorder highlight card.'),
-          )
+          notify.error('Failed to reorder highlight card.', error)
         },
       },
     )

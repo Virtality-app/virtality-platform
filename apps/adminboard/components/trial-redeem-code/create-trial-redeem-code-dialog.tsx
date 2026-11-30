@@ -31,7 +31,7 @@ import {
   useCreateTrialRedeemCode,
 } from '@virtality/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type CreateTrialRedeemCodeDialogProps = {
   open: boolean
@@ -74,7 +74,7 @@ export function CreateTrialRedeemCodeDialog({
       if (trimmedDays !== '') {
         const parsedDays = Number(trimmedDays)
         if (!Number.isInteger(parsedDays) || parsedDays < 1) {
-          toast.error('Trial days must be a positive whole number')
+          notify.error('Trial days must be a positive whole number')
           return
         }
         payload.trialDays = parsedDays
@@ -92,11 +92,11 @@ export function CreateTrialRedeemCodeDialog({
 
     createTrialRedeemCode(payload, {
       onSuccess: (created) => {
-        toast.success(`Created ${created.code}`)
+        notify.success(`Created ${created.code}`)
         onOpenChange(false)
       },
       onError: () => {
-        toast.error('Failed to create Access Code')
+        notify.error('Failed to create Access Code')
       },
     })
   }

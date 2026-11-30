@@ -4,10 +4,9 @@ import {
   useCreateProvisionedDevice,
   type ProvisionedDeviceListItem,
 } from '@virtality/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 
 type AddHeadsetStepProps = {
   /** The code that will carry the headset; null adds it to inventory. */
@@ -32,8 +31,7 @@ export function AddHeadsetStep({
       { accessCodeId },
       {
         onSuccess: onCreated,
-        onError: (error) =>
-          toast.error(getErrorMessage(error, 'Failed to add headset')),
+        onError: (error) => notify.error('Failed to add headset', error),
       },
     )
 

@@ -29,10 +29,8 @@ export const AdminEmailDraftDialogs = ({
       <AdminEmailDraftArchiveDialog
         open={archive.open}
         onOpenChange={archive.setOpen}
-        onConfirm={() =>
-          void actions.archive().then(() => archive.setOpen(false))
-        }
-        isPending={actions.isArchivePending}
+        subject={form.subject}
+        onConfirm={actions.archive}
       />
 
       <FinalSendDialog
@@ -44,8 +42,7 @@ export const AdminEmailDraftDialogs = ({
         attachments={draft.attachments}
         confirmedSubject={actions.confirmedSubject}
         onConfirmedSubjectChange={actions.setConfirmedSubject}
-        onConfirm={() => void actions.finalSend()}
-        isPending={actions.isFinalSendPending}
+        onConfirm={actions.finalSend}
       />
     </>
   )

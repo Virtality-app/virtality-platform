@@ -28,9 +28,8 @@ import {
   type EntitlementExtensionDurationUnit,
 } from '@virtality/shared/utils'
 import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { formatSetAccessGateTrialSuccessMessage } from '@/lib/access-gate-actions'
-import { formatMutationErrorMessage } from '@/lib/admin-customer-actions'
 import {
   EXTENSION_DIRECTION_LABELS,
   EXTENSION_DIRECTIONS,
@@ -86,7 +85,7 @@ export function CustomerProfileSetAccessGateTrialDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(formatSetAccessGateTrialSuccessMessage(result))
+          notify.success(formatSetAccessGateTrialSuccessMessage(result))
           setReason('')
           setAmount('14')
           setUnit('days')
@@ -95,9 +94,7 @@ export function CustomerProfileSetAccessGateTrialDialog({
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(error, 'Failed to update trial access'),
-          )
+          notify.error('Failed to update trial access', error)
         },
       },
     )

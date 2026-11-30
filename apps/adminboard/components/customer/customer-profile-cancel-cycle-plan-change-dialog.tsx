@@ -14,10 +14,9 @@ import { Label } from '@virtality/ui/components/label'
 import { useCancelCyclePlanChange } from '@virtality/react-query'
 import { buildCancelCyclePlanChangePreview } from '@virtality/shared/utils'
 import { useMemo, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   formatBillingMutationSuccessMessage,
-  formatMutationErrorMessage,
   getCancelCyclePlanChangePreviewPeriodEnd,
 } from '@/lib/admin-customer-actions'
 import type { AdminCustomerProfile } from '@virtality/shared/utils'
@@ -56,18 +55,13 @@ export function CustomerProfileCancelCyclePlanChangeDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(formatBillingMutationSuccessMessage(result))
+          notify.success(formatBillingMutationSuccessMessage(result))
           setReason('')
           setConfirmed(false)
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(
-              error,
-              'Failed to cancel Cycle plan change',
-            ),
-          )
+          notify.error('Failed to cancel Cycle plan change', error)
         },
       },
     )

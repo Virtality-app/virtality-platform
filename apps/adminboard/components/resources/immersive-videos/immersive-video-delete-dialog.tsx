@@ -1,17 +1,8 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { notify } from '@/lib/notify'
 import { useDeleteImmersiveVideo } from '@virtality/react-query'
-import { toast } from 'sonner'
 
 export function ImmersiveVideoDeleteDialog({
   open,
@@ -24,48 +15,23 @@ export function ImmersiveVideoDeleteDialog({
   videoId: string
   title: string
 }) {
-  const remove = useDeleteImmersiveVideo()
+  const { mutateAsync: deleteVideo } = useDeleteImmersiveVideo()
   const displayTitle = title.trim() || 'Untitled'
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Delete video</DialogTitle>
-          <DialogDescription>
-            Delete '{displayTitle}'? This removes it from the catalog. Physios
-            can remove the file from each headset on their VR video page. This
-            can't be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type='button'
-            variant='destructive'
-            onClick={() =>
-              remove.mutate(
-                { id: videoId },
-                {
-                  onSuccess: () => onOpenChange(false),
-                  onError: (error) =>
-                    toast.error(
-                      getErrorMessage(error, 'Failed to delete video'),
-                    ),
-                },
-              )
-            }
-          >
-            Delete video
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Delete video'
+      description='Removes the video from the catalog. Physios can remove the file from each headset on their VR video page.'
+      target={{ name: displayTitle }}
+      confirmLabel='Delete video'
+      irreversible
+      failureMessage='Failed to delete video'
+      onConfirm={async () => {
+        await deleteVideo({ id: videoId })
+        notify.success(`Deleted ${displayTitle}`)
+      }}
+    />
   )
 }

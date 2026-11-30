@@ -8,12 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { usePreviewEmailAudienceMembers } from '@virtality/react-query'
 import { Input } from '@virtality/ui/components/input'
 import { Users } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type EmailAudienceMembersDialogProps = {
   input: Parameters<
@@ -37,7 +36,7 @@ export const EmailAudienceMembersDialog = ({
     try {
       await membersMutation.mutateAsync(input)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to list members'))
+      notify.error('Failed to list members', error)
       setOpen(false)
     }
   }

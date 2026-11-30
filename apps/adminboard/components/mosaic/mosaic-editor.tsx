@@ -5,7 +5,6 @@ import { MosaicAddMediaDialog } from '@/components/mosaic/mosaic-add-media-dialo
 import MosaicBoardEditor from '@/components/mosaic/mosaic-board-editor'
 import { MosaicSaveEmptyDialog } from '@/components/mosaic/mosaic-save-empty-dialog'
 import MosaicTray from '@/components/mosaic/mosaic-tray'
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   addMosaicTrayItem,
   clearMosaicEditorState,
@@ -22,7 +21,9 @@ import { useSaveMosaic } from '@virtality/react-query'
 import { assessMosaicLiveEligibility } from '@virtality/shared/utils'
 import { PlusSquare } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
+
+const MOSAIC_SAVE_FAILED = 'Could not save the mosaic.'
 
 const MosaicEditor = () => {
   const [editorState, setEditorState] = useState<MosaicEditorState>(
@@ -43,11 +44,11 @@ const MosaicEditor = () => {
     )
 
     if (items.length === 1) {
-      toast.success('Media added to the staging tray.')
+      notify.success('Media added to the staging tray.')
       return
     }
 
-    toast.success(`${items.length} media items added to the staging tray.`)
+    notify.success(`${items.length} media items added to the staging tray.`)
   }
 
   const handlePlaceTile = (trayItemId: string, row: number, col: number) => {
@@ -71,7 +72,7 @@ const MosaicEditor = () => {
     })
 
     if (isOccupied) {
-      toast.error('That cell is already occupied.')
+      notify.error('That cell is already occupied.')
     }
   }
 
@@ -90,7 +91,7 @@ const MosaicEditor = () => {
     })
 
     if (resizeFailed) {
-      toast.error('That span does not fit from this tile origin.')
+      notify.error('That span does not fit from this tile origin.')
     }
   }
 
@@ -114,33 +115,34 @@ const MosaicEditor = () => {
 
     if (removed) {
       setSelectedTileId(null)
-      toast.success('Tile returned to the staging tray.')
+      notify.success('Tile returned to the staging tray.')
     }
   }
 
   const handleClear = () => {
     setEditorState(clearMosaicEditorState())
     setSelectedTileId(null)
-    toast.message('Editor cleared. The live saved board is unchanged.')
+    notify.info('Editor cleared. The live saved board is unchanged.')
   }
 
-  const persistBoard = async (acknowledgeEmptyHide = false) => {
+  const saveBoard = async (acknowledgeEmptyHide = false) => {
+    const result = await saveMosaic({
+      tiles: mosaicEditorTilesToSaveInput(editorState.tiles),
+      acknowledgeEmptyHide,
+    })
+
+    for (const warning of result.warnings ?? []) {
+      notify.warning(warning)
+    }
+
+    notify.success('Mosaic saved.')
+  }
+
+  const persistBoard = async () => {
     try {
-      const result = await saveMosaic({
-        tiles: mosaicEditorTilesToSaveInput(editorState.tiles),
-        acknowledgeEmptyHide,
-      })
-
-      if (result.warnings?.length) {
-        for (const warning of result.warnings) {
-          toast.warning(warning)
-        }
-      }
-
-      toast.success('Mosaic saved.')
-      setEmptySaveOpen(false)
+      await saveBoard()
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not save the mosaic.'))
+      notify.error(MOSAIC_SAVE_FAILED, error)
     }
   }
 
@@ -152,7 +154,7 @@ const MosaicEditor = () => {
         setEmptySaveOpen(true)
         break
       case 'incomplete':
-        toast.error(
+        notify.error(
           'Fix gaps or overlaps before saving. See the validation notes below the board.',
         )
         break
@@ -221,8 +223,8 @@ const MosaicEditor = () => {
       <MosaicSaveEmptyDialog
         open={emptySaveOpen}
         onOpenChange={setEmptySaveOpen}
-        isSaving={isSaving}
-        onConfirm={() => void persistBoard(true)}
+        onConfirm={() => saveBoard(true)}
+        failureMessage={MOSAIC_SAVE_FAILED}
       />
     </div>
   )

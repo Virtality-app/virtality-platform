@@ -19,13 +19,12 @@ import {
 } from '@/components/mosaic/mosaic-media-picker-dialog'
 import { formatBucketUploadFileCount } from '@/lib/bucket-upload-display'
 import { inferMosaicMediaKindFromContentType } from '@/lib/mosaic-media-picker'
-import { getErrorMessage } from '@/lib/get-error-message'
 import type { MosaicTrayItem } from '@/lib/mosaic-editor'
 import { validateBucketTargetPrefix } from '@virtality/shared/utils'
 import { useUploadBucketObjects } from '@virtality/react-query'
 import { ImageIcon, Upload } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { SelectedMediaPreview } from './mosaic-selected-media-preview'
 
 type MosaicAddMediaDialogProps = {
@@ -91,11 +90,11 @@ export const MosaicAddMediaDialog = ({
     setSourceMode('pick')
 
     if (selections.length === 1) {
-      toast.success('Media selected. Add alt text and move it to the tray.')
+      notify.success('Media selected. Add alt text and move it to the tray.')
       return
     }
 
-    toast.success(
+    notify.success(
       `${selections.length} media items selected. Add alt text for each, then add them to the tray.`,
     )
   }
@@ -110,13 +109,13 @@ export const MosaicAddMediaDialog = ({
 
   const handleAddToTray = () => {
     if (pendingItems.length === 0) {
-      toast.error('Select or upload bucket media before adding to the tray.')
+      notify.error('Select or upload bucket media before adding to the tray.')
       return
     }
 
     const missingAlt = pendingItems.some((item) => !item.alt.trim())
     if (missingAlt) {
-      toast.error('Alt text is required for every selected item.')
+      notify.error('Alt text is required for every selected item.')
       return
     }
 
@@ -139,12 +138,12 @@ export const MosaicAddMediaDialog = ({
 
   const handleUpload = async () => {
     if (targetPrefixError) {
-      toast.error(targetPrefixError)
+      notify.error(targetPrefixError)
       return
     }
 
     if (selectedFiles.length === 0) {
-      toast.error('Select at least one media file to upload.')
+      notify.error('Select at least one media file to upload.')
       return
     }
 
@@ -156,7 +155,7 @@ export const MosaicAddMediaDialog = ({
 
       if (outcome.uploads.length === 0) {
         const firstFailure = outcome.failures[0]
-        toast.error(firstFailure?.error ?? 'Upload failed.')
+        notify.error('Upload failed.', firstFailure?.error)
         return
       }
 
@@ -178,7 +177,7 @@ export const MosaicAddMediaDialog = ({
       }
 
       if (selections.length === 0) {
-        toast.error('Uploaded files are not supported mosaic media types.')
+        notify.error('Uploaded files are not supported mosaic media types.')
         return
       }
 
@@ -187,18 +186,18 @@ export const MosaicAddMediaDialog = ({
       setSourceMode('pick')
 
       if (outcome.failures.length > 0) {
-        toast.warning(
+        notify.warning(
           `${outcome.uploads.length} uploaded, ${outcome.failures.length} failed.`,
         )
       } else if (selections.length === 1) {
-        toast.success('Media uploaded. Add alt text and move it to the tray.')
+        notify.success('Media uploaded. Add alt text and move it to the tray.')
       } else {
-        toast.success(
+        notify.success(
           `${selections.length} media items uploaded. Add alt text for each, then add them to the tray.`,
         )
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Upload failed.'))
+      notify.error('Upload failed.', error)
     }
   }
 

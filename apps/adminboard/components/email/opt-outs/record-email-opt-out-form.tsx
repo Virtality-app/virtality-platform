@@ -8,7 +8,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useRecordEmailOptOut } from '@virtality/react-query'
 import type { EmailOptOutScope } from '@virtality/shared/types'
 import { listAdminEmailTopics } from '@virtality/shared/utils'
@@ -16,7 +15,7 @@ import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { ShieldOff } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 const topics = listAdminEmailTopics()
 
@@ -36,7 +35,7 @@ export const RecordEmailOptOutForm = ({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!email.includes('@')) {
-      toast.error('Enter a valid email')
+      notify.error('Enter a valid email')
       return
     }
 
@@ -46,12 +45,12 @@ export const RecordEmailOptOutForm = ({
         scope,
         note: note.trim() ? note : null,
       })
-      toast.success('Opt-out recorded')
+      notify.success('Opt-out recorded')
       setEmail('')
       setNote('')
       onRecorded?.()
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to record opt-out'))
+      notify.error('Failed to record opt-out', error)
     }
   }
 

@@ -9,13 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useSendTrialRedeemCodeEmail } from '@virtality/react-query'
 import type { TrialRedeemCodeListItem } from '@virtality/shared/utils'
 import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type SendTrialRedeemCodeEmailDialogProps = {
   open: boolean
@@ -42,7 +41,7 @@ export function SendTrialRedeemCodeEmailDialog({
 
     const trimmed = recipientEmail.trim()
     if (!trimmed.includes('@')) {
-      toast.error('Please enter a valid email address')
+      notify.error('Please enter a valid email address')
       return
     }
 
@@ -53,13 +52,11 @@ export function SendTrialRedeemCodeEmailDialog({
       },
       {
         onSuccess: () => {
-          toast.success(`Email sent to ${trimmed}`)
+          notify.success(`Email sent to ${trimmed}`)
           onOpenChange(false)
         },
         onError: (error: unknown) => {
-          toast.error(
-            getErrorMessage(error, 'Failed to send Access Code email'),
-          )
+          notify.error('Failed to send Access Code email', error)
         },
       },
     )

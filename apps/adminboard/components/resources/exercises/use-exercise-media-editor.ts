@@ -1,10 +1,9 @@
 'use client'
 
-import { getErrorMessage } from '@/lib/get-error-message'
 import type { Exercise } from '@virtality/db'
 import { useUpdateExerciseFamilyMedia } from '@virtality/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type ExerciseMedia = { image: string | null; video: string | null }
 
@@ -32,12 +31,12 @@ export function useExerciseMediaEditor(
         image: media.image,
         video: media.video,
       })
-      toast.success(
+      notify.success(
         updated === 1 ? 'Media saved.' : `Media saved to ${updated} exercises.`,
       )
       onSaved()
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Saving media failed.'))
+      notify.error('Saving media failed.', error)
     }
   }
 

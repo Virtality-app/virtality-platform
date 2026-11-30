@@ -1,16 +1,9 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { formatAdminEmailAttachmentSize } from '@virtality/shared/utils'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@virtality/ui/components/input'
+import { FinalSendSummary } from './final-send-summary'
 import type { DraftAttachment } from './use-admin-email-draft-actions'
 
 export type FinalSendBreakdown = {
@@ -32,8 +25,8 @@ type FinalSendDialogProps = {
   attachments: DraftAttachment[]
   confirmedSubject: string
   onConfirmedSubjectChange: (value: string) => void
-  onConfirm: () => void
-  isPending: boolean
+  /** Sends the email. Rejects on failure. */
+  onConfirm: () => Promise<void>
 }
 
 export const FinalSendDialog = ({
@@ -46,102 +39,51 @@ export const FinalSendDialog = ({
   confirmedSubject,
   onConfirmedSubjectChange,
   onConfirm,
-  isPending,
 }: FinalSendDialogProps) => {
-  const attachmentBytes = attachments.reduce((sum, { size }) => sum + size, 0)
   const subjectMatches = confirmedSubject === subject
   const recipientCount = breakdown?.totalCount ?? 0
-  const canConfirm =
-    subjectMatches && breakdown !== null && recipientCount > 0 && !isPending
+  const canConfirm = subjectMatches && breakdown !== null && recipientCount > 0
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Confirm final send</DialogTitle>
-          <DialogDescription>
-            Final send is immediate and irreversible. Confirm the subject and
-            recipient count before sending.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className='space-y-4'>
-          <div className='rounded-lg border p-4 text-sm'>
-            <p>
-              <span className='text-muted-foreground'>Recipients:</span>{' '}
-              <span className='font-medium'>
-                {breakdown ? recipientCount : 'Resolving...'}
-              </span>
-            </p>
-            {breakdown ? (
-              <p className='text-muted-foreground mt-1 text-xs'>
-                {breakdown.explicitCount} explicit
-                {breakdown.audienceName
-                  ? ` + ${breakdown.audienceCount} from ${breakdown.audienceName}`
-                  : ''}
-                {breakdown.overlapCount > 0
-                  ? ` − ${breakdown.overlapCount} in both`
-                  : ''}
-                {` − ${breakdown.suppressedCount} opted out`}
-              </p>
-            ) : null}
-            <p className='mt-2'>
-              <span className='text-muted-foreground'>Topic:</span>{' '}
-              <span className='font-medium'>{topicLabel}</span>
-            </p>
-            <p className='mt-2'>
-              <span className='text-muted-foreground'>Subject:</span>{' '}
-              <span className='font-medium'>{subject || '(empty)'}</span>
-            </p>
-            {attachments.length > 0 ? (
-              <p className='mt-2'>
-                <span className='text-muted-foreground'>Attachments:</span>{' '}
-                <span className='font-medium'>
-                  {attachments.length} (
-                  {formatAdminEmailAttachmentSize(attachmentBytes)}) with every
-                  email
-                </span>
-                {breakdown ? (
-                  <span className='text-muted-foreground block text-xs'>
-                    About{' '}
-                    {formatAdminEmailAttachmentSize(
-                      // Base64 encoding in the email adds about a third.
-                      Math.ceil((attachmentBytes * 4) / 3) * recipientCount,
-                    )}{' '}
-                    of mail in total.
-                  </span>
-                ) : null}
-              </p>
-            ) : null}
-          </div>
-
-          <div>
-            <label className='text-muted-foreground text-sm font-medium'>
-              Re-type the subject to confirm
-            </label>
-            <Input
-              className='mt-1'
-              value={confirmedSubject}
-              onChange={(event) => onConfirmedSubjectChange(event.target.value)}
-              placeholder={subject}
-            />
-            {!subjectMatches && confirmedSubject.length > 0 ? (
-              <p className='mt-1 text-sm text-red-600'>
-                Subject must match exactly.
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={onConfirm} disabled={!canConfirm}>
-            {isPending ? 'Sending...' : 'Send now'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Confirm final send'
+      description='Sends the email to every recipient below, now. Check the subject and recipient count first.'
+      confirmLabel={
+        breakdown
+          ? `Send to ${recipientCount} recipient${recipientCount === 1 ? '' : 's'}`
+          : 'Send now'
+      }
+      irreversible
+      confirmDisabled={!canConfirm}
+      failureMessage='Failed to send email'
+      onConfirm={onConfirm}
+    >
+      <FinalSendSummary
+        subject={subject}
+        topicLabel={topicLabel}
+        breakdown={breakdown}
+        attachments={attachments}
+      />
+      <Field>
+        <FieldLabel htmlFor='final-send-confirm-subject' required>
+          Re-type the subject to confirm
+        </FieldLabel>
+        <Input
+          id='final-send-confirm-subject'
+          value={confirmedSubject}
+          onChange={(event) => onConfirmedSubjectChange(event.target.value)}
+          placeholder={subject}
+          aria-invalid={!subjectMatches && confirmedSubject.length > 0}
+          autoComplete='off'
+        />
+        <FieldError>
+          {!subjectMatches && confirmedSubject.length > 0
+            ? 'Subject must match exactly.'
+            : null}
+        </FieldError>
+      </Field>
+    </ConfirmDialog>
   )
 }

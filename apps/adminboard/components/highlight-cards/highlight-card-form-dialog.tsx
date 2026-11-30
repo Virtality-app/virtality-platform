@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/dialog'
 import { LucideIconPicker } from '@/components/highlight-cards/lucide-icon-picker'
 import { DEFAULT_HIGHLIGHT_CARD_ICON_NAME } from '@/lib/highlight-cards'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { resolveLucideIconComponent } from '@/lib/lucide-icons'
 import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
@@ -27,7 +26,7 @@ import {
   useUpdateHighlightCard,
 } from '@virtality/react-query'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 export type HighlightCardDialogMode = 'create' | 'edit' | null
 
@@ -78,17 +77,17 @@ export function HighlightCardFormDialog({
     const trimmedIconName = iconName.trim()
 
     if (!trimmedTitle) {
-      toast.error('Title is required.')
+      notify.error('Title is required.')
       return null
     }
 
     if (!trimmedBody) {
-      toast.error('Body is required.')
+      notify.error('Body is required.')
       return null
     }
 
     if (!resolveLucideIconComponent(trimmedIconName)) {
-      toast.error('Select a valid Lucide icon.')
+      notify.error('Select a valid Lucide icon.')
       return null
     }
 
@@ -113,11 +112,11 @@ export function HighlightCardFormDialog({
         },
         {
           onSuccess: () => {
-            toast.success('Highlight card added.')
+            notify.success('Highlight card added.')
             onClose()
           },
           onError: (error: unknown) => {
-            toast.error(getErrorMessage(error, 'Failed to add highlight card.'))
+            notify.error('Failed to add highlight card.', error)
           },
         },
       )
@@ -135,13 +134,11 @@ export function HighlightCardFormDialog({
       },
       {
         onSuccess: () => {
-          toast.success('Highlight card updated.')
+          notify.success('Highlight card updated.')
           onClose()
         },
         onError: (error: unknown) => {
-          toast.error(
-            getErrorMessage(error, 'Failed to update highlight card.'),
-          )
+          notify.error('Failed to update highlight card.', error)
         },
       },
     )

@@ -3,7 +3,6 @@
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { RemoveRenewTriggerDialog } from '@/components/renew-triggers/remove-renew-trigger-dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { formatRenewTriggerOffsetLabel } from '@/lib/renew-triggers'
 import type {
   RenewTriggerChannel,
@@ -13,7 +12,7 @@ import { useUpdateRenewTrigger } from '@virtality/react-query'
 import { Label } from '@virtality/ui/components/label'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type RenewTriggerListProps = {
   channel: RenewTriggerChannel
@@ -36,7 +35,7 @@ export function RenewTriggerList({
       { id: trigger.id, active: !trigger.active },
       {
         onError: (error: unknown) => {
-          toast.error(getErrorMessage(error, 'Failed to update renew trigger.'))
+          notify.error('Failed to update renew trigger.', error)
         },
       },
     )

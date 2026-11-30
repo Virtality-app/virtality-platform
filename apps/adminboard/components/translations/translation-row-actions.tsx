@@ -3,7 +3,7 @@
 import { useUpsertTranslation } from '@virtality/react-query'
 import { Check, Ellipsis, Pencil } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { TranslationEditDialog } from '@/components/translations/translation-edit-dialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -29,8 +29,8 @@ export function TranslationRowActions({ row }: { row: TranslationTableRow }) {
         value: row.greek,
       },
       {
-        onSuccess: () => toast.success('Translation approved'),
-        onError: (error) => toast.error(`Failed to approve: ${error.message}`),
+        onSuccess: () => notify.success('Translation approved'),
+        onError: (error) => notify.error(`Failed to approve: ${error.message}`),
       },
     )
 

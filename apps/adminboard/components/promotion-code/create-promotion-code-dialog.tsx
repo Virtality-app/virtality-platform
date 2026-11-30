@@ -9,12 +9,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useCreatePromotionCode } from '@virtality/react-query'
 import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type CreatePromotionCodeDialogProps = {
   open: boolean
@@ -48,7 +47,7 @@ export function CreatePromotionCodeDialog({
     event.preventDefault()
 
     if (couponArchived) {
-      toast.error('Cannot create Promotion Codes on an archived Coupon')
+      notify.error('Cannot create Promotion Codes on an archived Coupon')
       return
     }
 
@@ -56,7 +55,7 @@ export function CreatePromotionCodeDialog({
     if (expiresAtLocal.trim()) {
       const parsed = Date.parse(expiresAtLocal)
       if (!Number.isFinite(parsed)) {
-        toast.error('Enter a valid expiry date')
+        notify.error('Enter a valid expiry date')
         return
       }
       expiresAt = Math.floor(parsed / 1000)
@@ -66,7 +65,7 @@ export function CreatePromotionCodeDialog({
     if (maxRedemptions.trim()) {
       const parsed = Number(maxRedemptions)
       if (!Number.isInteger(parsed) || parsed < 1) {
-        toast.error('Max redemptions must be a positive whole number')
+        notify.error('Max redemptions must be a positive whole number')
         return
       }
       maxRedemptionsValue = parsed
@@ -82,13 +81,11 @@ export function CreatePromotionCodeDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(`Promotion Code ${result.code} created`)
+          notify.success(`Promotion Code ${result.code} created`)
           onOpenChange(false)
         },
         onError: (error) =>
-          toast.error(
-            getErrorMessage(error, 'Failed to create Promotion Code'),
-          ),
+          notify.error('Failed to create Promotion Code', error),
       },
     )
   }

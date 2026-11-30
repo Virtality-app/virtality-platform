@@ -1,19 +1,10 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { COUPON_LIBRARY_DELETE_COPY } from '@/lib/coupon-library-display'
-import { getErrorMessage } from '@/lib/get-error-message'
+import { notify } from '@/lib/notify'
 import { useDeleteLibraryCoupon } from '@virtality/react-query'
 import type { CouponLibraryRecord } from '@virtality/shared/utils'
-import { toast } from 'sonner'
 
 type DeleteLibraryCouponDialogProps = {
   open: boolean
@@ -26,56 +17,23 @@ export function DeleteLibraryCouponDialog({
   onOpenChange,
   coupon,
 }: DeleteLibraryCouponDialogProps) {
-  const { mutate: deleteLibraryCoupon, isPending } = useDeleteLibraryCoupon()
-
-  const handleDelete = () => {
-    deleteLibraryCoupon(
-      { id: coupon.id },
-      {
-        onSuccess: () => {
-          toast.success('Coupon deleted')
-          onOpenChange(false)
-        },
-        onError: (error) => {
-          toast.error(getErrorMessage(error, 'Failed to delete Coupon'))
-        },
-      },
-    )
-  }
+  const { mutateAsync: deleteLibraryCoupon } = useDeleteLibraryCoupon()
+  const name = coupon.name ?? coupon.id
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Delete Coupon</DialogTitle>
-          <DialogDescription>{COUPON_LIBRARY_DELETE_COPY}</DialogDescription>
-        </DialogHeader>
-        <p className='text-muted-foreground text-sm'>
-          Delete{' '}
-          <span className='text-foreground font-medium'>
-            {coupon.name ?? coupon.id}
-          </span>
-          ?
-        </p>
-        <DialogFooter>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => onOpenChange(false)}
-            disabled={isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            type='button'
-            variant='destructive'
-            onClick={handleDelete}
-            disabled={isPending}
-          >
-            {isPending ? 'Deleting...' : 'Delete'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Delete Coupon'
+      description={COUPON_LIBRARY_DELETE_COPY}
+      target={{ name, detail: coupon.id }}
+      confirmLabel='Delete Coupon'
+      irreversible
+      failureMessage='Failed to delete Coupon'
+      onConfirm={async () => {
+        await deleteLibraryCoupon({ id: coupon.id })
+        notify.success(`Coupon ${name} deleted`)
+      }}
+    />
   )
 }

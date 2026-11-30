@@ -1,11 +1,9 @@
 'use client'
 
 import type { ProvisionedDeviceListItem } from '@virtality/react-query'
-import {
-  useDetachProvisionedDevice,
-  useRemoveProvisionedDevice,
-  useUnpairProvisionedDevice,
-} from '@virtality/react-query'
+import { useState } from 'react'
+import type { ProvisionedDeviceConfirmAction } from '@/lib/provisioned-device-confirm-copy'
+import { ProvisionedDeviceConfirmDialog } from './provisioned-device-confirm-dialog'
 import {
   ArrowRightLeft,
   Ellipsis,
@@ -14,7 +12,6 @@ import {
   Radio,
   Trash2,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -23,7 +20,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useDropdownMenu } from '@/hooks/use-dropdown-menu-action'
-import { getErrorMessage } from '@/lib/get-error-message'
 
 type ProvisionedDeviceActionsProps = {
   device: ProvisionedDeviceListItem
@@ -49,75 +45,63 @@ export function ProvisionedDeviceActions({
   const { open, setOpen, runAfterClose } = useDropdownMenu()
   const openStep = (action: () => void) =>
     inDialog ? action() : runAfterClose(action)
-  const unpair = useUnpairProvisionedDevice()
-  const detach = useDetachProvisionedDevice()
-  const remove = useRemoveProvisionedDevice()
+  const [confirming, setConfirming] =
+    useState<ProvisionedDeviceConfirmAction | null>(null)
 
   if (device.owned) return null
 
-  const input = { deviceRecordId: device.id }
-  const feedback = (success: string, failure: string) => ({
-    onSuccess: () => toast.success(success),
-    onError: (error: Error) => toast.error(getErrorMessage(error, failure)),
-  })
+  const confirm = (action: ProvisionedDeviceConfirmAction) =>
+    openStep(() => setConfirming(action))
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen} modal={inDialog}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          size='icon'
-          variant='ghost'
-          className='size-6'
-          aria-label={`Actions for ${device.name}`}
-        >
-          <Ellipsis />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        {device.paired ? (
-          <DropdownMenuItem
-            onSelect={() =>
-              unpair.mutate(
-                input,
-                feedback('Headset unpaired', 'Failed to unpair'),
-              )
-            }
+    <>
+      <DropdownMenu open={open} onOpenChange={setOpen} modal={inDialog}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size='icon'
+            variant='ghost'
+            className='size-6'
+            aria-label={`Actions for ${device.name}`}
           >
-            <Link2Off />
-            Unpair
+            <Ellipsis />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          {device.paired ? (
+            <DropdownMenuItem onSelect={() => confirm('unpair')}>
+              <Link2Off />
+              Unpair
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => openStep(() => onPair(device))}>
+              <Radio />
+              Pair headset
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => openStep(() => onMove(device))}>
+            <ArrowRightLeft />
+            Move to code
           </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem onSelect={() => openStep(() => onPair(device))}>
-            <Radio />
-            Pair headset
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={() => openStep(() => onMove(device))}>
-          <ArrowRightLeft />
-          Move to code
-        </DropdownMenuItem>
-        {device.accessCodeId != null ? (
+          {device.accessCodeId != null ? (
+            <DropdownMenuItem onSelect={() => confirm('detach')}>
+              <PackageOpen />
+              Detach to inventory
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
-            onSelect={() =>
-              detach.mutate(
-                input,
-                feedback('Moved to inventory', 'Failed to detach'),
-              )
-            }
+            variant='destructive'
+            onSelect={() => confirm('remove')}
           >
-            <PackageOpen />
-            Detach to inventory
+            <Trash2 />
+            Remove
           </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem
-          onSelect={() =>
-            remove.mutate(input, feedback('Device removed', 'Failed to remove'))
-          }
-        >
-          <Trash2 />
-          Remove
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ProvisionedDeviceConfirmDialog
+        device={device}
+        action={confirming}
+        onClose={() => setConfirming(null)}
+      />
+    </>
   )
 }

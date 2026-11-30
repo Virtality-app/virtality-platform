@@ -4,12 +4,11 @@ import {
   EXERCISE_WIZARD_EXERCISES_PATH,
   exerciseWizardDraftPath,
 } from '@/lib/exercise-wizard-constants'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useCreateExerciseDraft } from '@virtality/react-query'
 import { Spinner } from '@virtality/ui/components/spinner'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 export default function ExerciseCreateEntryPage() {
   const router = useRouter()
@@ -28,7 +27,7 @@ export default function ExerciseCreateEntryPage() {
         router.replace(exerciseWizardDraftPath(draft.id))
       })
       .catch((error) => {
-        toast.error(getErrorMessage(error, 'Could not start exercise draft.'))
+        notify.error('Could not start exercise draft.', error)
         router.replace(EXERCISE_WIZARD_EXERCISES_PATH)
       })
   }, [createMutation, router])

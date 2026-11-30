@@ -4,7 +4,6 @@ import ContentSkeleton from '@/components/shared/content-skeleton'
 import EmptyState from '@/components/shared/empty-state'
 import ErrorState from '@/components/shared/error-state'
 import { toQueryFailure } from '@/lib/query-failure'
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   useAdminEmailArchivedDrafts,
   useAdminEmailDrafts,
@@ -13,7 +12,7 @@ import {
   useRestoreAdminEmailDraft,
 } from '@virtality/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { DraftStepper } from './draft-stepper'
 import {
   getDraftWorkspaceCallbacks,
@@ -61,9 +60,9 @@ export const AdminAuthoredEmailsPanel = () => {
     try {
       const draft = await createDraftMutation.mutateAsync(undefined)
       setSelection({ kind: 'draft', id: draft.id })
-      toast.success('Draft created')
+      notify.success('Draft created')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to create draft'))
+      notify.error('Failed to create draft', error)
     }
   }
 
@@ -71,9 +70,9 @@ export const AdminAuthoredEmailsPanel = () => {
     try {
       const restored = await restoreDraftMutation.mutateAsync({ draftId })
       setSelection({ kind: 'draft', id: restored.id })
-      toast.success('Draft restored')
+      notify.success('Draft restored')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to restore draft'))
+      notify.error('Failed to restore draft', error)
     }
   }
 

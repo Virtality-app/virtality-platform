@@ -9,13 +9,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { getErrorMessage } from '@/lib/get-error-message'
+import { Form, FormInput } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { libraryCouponNameFormSchema } from '@/lib/library-coupon-name-form'
+import { notify } from '@/lib/notify'
 import { useUpdateLibraryCouponName } from '@virtality/react-query'
 import type { CouponLibraryRecord } from '@virtality/shared/utils'
-import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useEffect } from 'react'
 
 type EditLibraryCouponNameDialogProps = {
   open: boolean
@@ -28,35 +29,29 @@ export function EditLibraryCouponNameDialog({
   onOpenChange,
   coupon,
 }: EditLibraryCouponNameDialogProps) {
-  const [name, setName] = useState(coupon.name ?? '')
-  const { mutate: updateName, isPending } = useUpdateLibraryCouponName()
+  const { mutateAsync: updateName } = useUpdateLibraryCouponName()
+  const form = useZodForm(libraryCouponNameFormSchema, {
+    defaultValues: { name: coupon.name ?? '' },
+  })
 
   useEffect(() => {
-    if (open) {
-      setName(coupon.name ?? '')
-    }
-  }, [open, coupon.name])
+    if (open) form.reset({ name: coupon.name ?? '' })
+  }, [open, coupon.name, form])
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    updateName(
-      { id: coupon.id, name: name.trim() },
-      {
-        onSuccess: () => {
-          toast.success('Coupon name updated')
-          onOpenChange(false)
-        },
-        onError: (error) => {
-          toast.error(getErrorMessage(error, 'Failed to update Coupon name'))
-        },
-      },
-    )
+  const onSubmit = async ({ name }: { name: string }) => {
+    try {
+      await updateName({ id: coupon.id, name })
+      notify.success(`Coupon renamed to ${name}`)
+      onOpenChange(false)
+    } catch (error) {
+      notify.error('Failed to update Coupon name', error)
+    }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <form onSubmit={handleSubmit}>
+        <Form form={form} onSubmit={onSubmit}>
           <DialogHeader>
             <DialogTitle>Edit Coupon name</DialogTitle>
             <DialogDescription>
@@ -65,31 +60,26 @@ export function EditLibraryCouponNameDialog({
             </DialogDescription>
           </DialogHeader>
           <div className='grid gap-4 py-4'>
-            <div className='grid gap-2'>
-              <Label htmlFor='edit-coupon-name'>Name</Label>
-              <Input
-                id='edit-coupon-name'
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={40}
-                required
-              />
-            </div>
+            <FormInput
+              control={form.control}
+              name='name'
+              label='Name'
+              maxLength={40}
+              required
+            />
           </div>
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
               onClick={() => onOpenChange(false)}
-              disabled={isPending}
+              disabled={form.formState.isSubmitting}
             >
               Cancel
             </Button>
-            <Button type='submit' variant='primary' disabled={isPending}>
-              {isPending ? 'Saving...' : 'Save'}
-            </Button>
+            <FormSubmitButton pendingLabel='Saving…'>Save</FormSubmitButton>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   )

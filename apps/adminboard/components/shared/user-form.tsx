@@ -1,34 +1,15 @@
 'use client'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form-legacy'
-import { Input } from '@virtality/ui/components/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { NewUserFormSchema } from '@/types/definitions'
-import { NewUserForm } from '@/types/models'
-import capitalize from 'lodash.capitalize'
+
+import Link from 'next/link'
+import { authClient } from '@/auth-client'
 import { Button } from '@/components/ui/button'
+import { Form, FormInput, FormSelect } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
+import { NewUserFormSchema } from '@/types/definitions'
+import type { NewUserForm } from '@/types/models'
 import {
   Card,
   CardContent,
@@ -36,8 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@virtality/ui/components/card'
-import Link from 'next/link'
-import { authClient } from '@/auth-client'
 
 const defaultValues: NewUserForm = {
   name: '',
@@ -47,262 +26,87 @@ const defaultValues: NewUserForm = {
   role: 'user',
 }
 
-const UserForm = ({
-  dialog,
-  isDialogOpen,
-  setDialogOpen,
-}: {
-  dialog?: boolean
-  isDialogOpen?: boolean
-  setDialogOpen?: (value: boolean) => void
-}) => {
-  const roles = ['user', 'admin']
-
-  const form = useForm<NewUserForm>({
-    resolver: zodResolver(NewUserFormSchema),
-    mode: 'all',
-    criteriaMode: 'all',
-    defaultValues,
-  })
+const UserForm = () => {
+  const form = useZodForm(NewUserFormSchema, { defaultValues })
 
   const onSubmit = async (values: NewUserForm) => {
-    console.log(values)
-    await authClient.admin.createUser({ ...values })
+    const { error } = await authClient.admin.createUser({
+      name: values.name,
+      email: values.email,
+      password: values.password,
+      role: values.role,
+    })
+
+    if (error) {
+      notify.error('Failed to create user', error.message)
+      return
+    }
+
+    notify.success(`Created ${values.name} (${values.email})`)
+    form.reset(defaultValues)
   }
 
-  if (!dialog)
-    return (
-      <Card className='w-full max-w-xl'>
-        <CardHeader>
-          <CardTitle>Create New User</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-4'>
-              <FormField
-                name='name'
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                      {capitalize(field.name)}
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage className='text-red-500 dark:text-red-500' />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                name='email'
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                      {capitalize(field.name)}
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} type='email' />
-                    </FormControl>
-                    <FormMessage className='text-red-500 dark:text-red-500' />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                name='password'
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                      {capitalize(field.name)}
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} type='password' />
-                    </FormControl>
-                    <FormMessage className='text-red-500 dark:text-red-500' />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                name='passwordConf'
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                      Password Confirmation
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} type='password' />
-                    </FormControl>
-                    <FormMessage className='text-red-500 dark:text-red-500' />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                name='role'
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel
-                      htmlFor={field.name}
-                      className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'
-                    >
-                      {capitalize(field.name)}
-                    </FormLabel>
-                    <FormControl>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <SelectTrigger id={field.name} className='w-full'>
-                          <SelectValue placeholder='Select a role...' />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {roles.map((role) => (
-                            <SelectItem key={role} value={role}>
-                              {capitalize(role)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
-                    <FormMessage className='text-red-500 dark:text-red-500' />
-                  </FormItem>
-                )}
-              />
-
-              <CardFooter className='justify-end gap-4'>
-                <Button asChild type='button'>
-                  <Link href='/'>Cancel</Link>
-                </Button>
-                <Button>Create</Button>
-              </CardFooter>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    )
-
   return (
-    <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Create New User</DialogTitle>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-4'>
-            <FormField
-              name='name'
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                    {capitalize(field.name)}
-                  </FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage className='text-red-500 dark:text-red-500' />
-                </FormItem>
-              )}
-            />
+    <Card className='w-full max-w-xl'>
+      <CardHeader>
+        <CardTitle>New user</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Form form={form} onSubmit={onSubmit} className='flex flex-col gap-4'>
+          <FormInput
+            control={form.control}
+            name='name'
+            label='Name'
+            autoComplete='off'
+            required
+          />
+          <FormInput
+            control={form.control}
+            name='email'
+            label='Email'
+            type='email'
+            autoComplete='off'
+            required
+          />
+          <FormInput
+            control={form.control}
+            name='password'
+            label='Password'
+            type='password'
+            autoComplete='new-password'
+            required
+          />
+          <FormInput
+            control={form.control}
+            name='passwordConf'
+            label='Repeat password'
+            type='password'
+            autoComplete='new-password'
+            required
+          />
+          <FormSelect
+            control={form.control}
+            name='role'
+            label='Role'
+            description='Admin opens Adminboard. Give it to Virtality staff only.'
+            triggerClassName='w-full'
+            required
+          >
+            <SelectItem value='user'>User</SelectItem>
+            <SelectItem value='admin'>Admin</SelectItem>
+          </FormSelect>
 
-            <FormField
-              name='email'
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                    {capitalize(field.name)}
-                  </FormLabel>
-                  <FormControl>
-                    <Input {...field} type='email' />
-                  </FormControl>
-                  <FormMessage className='text-red-500 dark:text-red-500' />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              name='password'
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                    {capitalize(field.name)}
-                  </FormLabel>
-                  <FormControl>
-                    <Input {...field} type='password' />
-                  </FormControl>
-                  <FormMessage className='text-red-500 dark:text-red-500' />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              name='passwordConf'
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'>
-                    Password Confirmation
-                  </FormLabel>
-                  <FormControl>
-                    <Input {...field} type='password' />
-                  </FormControl>
-                  <FormMessage className='text-red-500 dark:text-red-500' />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              name='role'
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel
-                    htmlFor={field.name}
-                    className='data-[error=true]:text-red-500 dark:data-[error=true]:text-red-500'
-                  >
-                    {capitalize(field.name)}
-                  </FormLabel>
-                  <FormControl>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <SelectTrigger id={field.name} className='w-full'>
-                        <SelectValue placeholder='Select a role...' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {roles.map((role) => (
-                          <SelectItem key={role} value={role}>
-                            {capitalize(role)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
-                  <FormMessage className='text-red-500 dark:text-red-500' />
-                </FormItem>
-              )}
-            />
-
-            <DialogFooter>
-              <Button asChild type='button'>
-                <DialogClose>Cancel</DialogClose>
-              </Button>
-              <Button>Create</Button>
-            </DialogFooter>
-          </form>
+          <CardFooter className='justify-end gap-2 px-0'>
+            <Button asChild type='button' variant='outline'>
+              <Link href='/'>Cancel</Link>
+            </Button>
+            <FormSubmitButton pendingLabel='Creating…'>
+              Create user
+            </FormSubmitButton>
+          </CardFooter>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </CardContent>
+    </Card>
   )
 }
 

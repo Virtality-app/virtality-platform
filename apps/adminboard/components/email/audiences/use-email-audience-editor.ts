@@ -6,7 +6,6 @@ import {
   type EmailAudienceFormSource,
   type EmailAudienceFormState,
 } from '@/lib/email-audience-form'
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   useCreateEmailAudience,
   useDeleteEmailAudience,
@@ -14,7 +13,7 @@ import {
   useUpdateEmailAudience,
 } from '@virtality/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type SavedAudience = EmailAudienceFormSource & {
   id: string
@@ -65,29 +64,26 @@ export const useEmailAudienceEditor = ({
             ...input,
           })
         : await createMutation.mutateAsync(input)
-      toast.success(audience ? 'Audience saved' : 'Audience created')
+      notify.success(audience ? 'Audience saved' : 'Audience created')
       onSaved(result.id)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to save audience'))
+      notify.error('Failed to save audience', error)
     }
   }
 
+  /** Deletes the audience. Rejects on failure, for ConfirmDialog to report. */
   const remove = async () => {
     if (!audience) return
-    try {
-      await deleteMutation.mutateAsync({ audienceId: audience.id })
-      toast.success('Audience deleted')
-      onDeleted()
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to delete audience'))
-    }
+    await deleteMutation.mutateAsync({ audienceId: audience.id })
+    notify.success(`Audience ${audience.name} deleted`)
+    onDeleted()
   }
 
   const preview = async () => {
     try {
       await previewMutation.mutateAsync(toEmailAudienceInput(form))
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to evaluate audience'))
+      notify.error('Failed to evaluate audience', error)
     }
   }
 

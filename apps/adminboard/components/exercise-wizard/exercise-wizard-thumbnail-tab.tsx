@@ -12,11 +12,10 @@ import {
   exerciseThumbnailFile,
   type ExerciseThumbnailVideoSource,
 } from '@/lib/exercise-wizard-thumbnail'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useUploadBucketObjects } from '@virtality/react-query'
 import { Spinner } from '@virtality/ui/components/spinner'
 import { Camera, Check } from 'lucide-react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type ExerciseWizardThumbnailTabProps = {
   source: ExerciseThumbnailVideoSource | null
@@ -35,12 +34,12 @@ export function ExerciseWizardThumbnailTab({
 
   const handleConfirm = async () => {
     if (!generator.generated) {
-      toast.error('Generate a thumbnail first.')
+      notify.error('Generate a thumbnail first.')
       return
     }
 
     if (!displayName.trim()) {
-      toast.error('Enter a display name on Identity before uploading media.')
+      notify.error('Enter a display name on Identity before uploading media.')
       return
     }
 
@@ -57,15 +56,15 @@ export function ExerciseWizardThumbnailTab({
       const upload = outcome.uploads[0]
       if (!upload) {
         const failure = outcome.failures[0]
-        toast.error(failure?.error ?? 'Upload failed.')
+        notify.error('Upload failed.', failure?.error)
         return
       }
 
       onCdnUrlChange(upload.cdnUrl)
       generator.clear()
-      toast.success('Thumbnail uploaded.')
+      notify.success('Thumbnail uploaded.')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Upload failed.'))
+      notify.error('Upload failed.', error)
     }
   }
 

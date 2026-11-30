@@ -70,8 +70,8 @@ vi.mock('@virtality/react-query', () => ({
   useCreateImmersiveVideo: () => ({ mutate: vi.fn() }),
   useDiscardImmersiveVideoIfEmpty: () => ({ mutate: vi.fn() }),
   usePublishImmersiveVideo: () => ({ mutate: vi.fn(), isPending: false }),
-  useUnpublishImmersiveVideo: () => ({ mutate: vi.fn() }),
-  useDeleteImmersiveVideo: () => ({ mutate: vi.fn() }),
+  useUnpublishImmersiveVideo: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useDeleteImmersiveVideo: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateImmersiveVideo: () => ({ mutate: vi.fn() }),
   useSetImmersiveVideoThumbnail: () => ({
     mutate: vi.fn(),

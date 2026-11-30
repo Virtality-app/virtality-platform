@@ -6,7 +6,6 @@ import { ExerciseWizardThumbnailTab } from '@/components/exercise-wizard/exercis
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { objectKeyFromCdnUrl } from '@/lib/cdn-url-object-key'
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   EXERCISE_WIZARD_IMAGE_UPLOAD_PREFIX,
   EXERCISE_WIZARD_VIDEO_UPLOAD_PREFIX,
@@ -18,7 +17,7 @@ import { useUploadBucketObjects } from '@virtality/react-query'
 import { bucketCdnUrl } from '@virtality/shared/utils'
 import { ImageIcon } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type ExerciseWizardMediaSlotProps = {
   label: string
@@ -70,12 +69,12 @@ export function ExerciseWizardMediaSlot({
 
   const handleUpload = async () => {
     if (!selectedFile) {
-      toast.error('Select a file to upload.')
+      notify.error('Select a file to upload.')
       return
     }
 
     if (!displayName.trim()) {
-      toast.error('Enter a display name on Identity before uploading media.')
+      notify.error('Enter a display name on Identity before uploading media.')
       return
     }
 
@@ -89,23 +88,23 @@ export function ExerciseWizardMediaSlot({
       const upload = outcome.uploads[0]
       if (!upload) {
         const failure = outcome.failures[0]
-        toast.error(failure?.error ?? 'Upload failed.')
+        notify.error('Upload failed.', failure?.error)
         return
       }
 
       onCdnUrlChange(upload.cdnUrl)
       selectFile(null)
       setIsReplacing(false)
-      toast.success(`${label} uploaded.`)
+      notify.success(`${label} uploaded.`)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Upload failed.'))
+      notify.error('Upload failed.', error)
     }
   }
 
   const handlePick = (pickedObjectKey: string) => {
     onCdnUrlChange(bucketCdnUrl(pickedObjectKey))
     setPickerOpen(false)
-    toast.success(`${label} selected from bucket.`)
+    notify.success(`${label} selected from bucket.`)
   }
 
   return (

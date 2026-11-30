@@ -16,7 +16,7 @@ import {
 import { getAdminEmailTopicLabel } from '@virtality/shared/utils'
 import { format } from 'date-fns'
 import { Copy } from 'lucide-react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { AdminEmailAttachmentList } from './admin-email-attachment-list'
 
 type AdminEmailSentRecordViewProps = {
@@ -34,12 +34,10 @@ export const AdminEmailSentRecordView = ({
   const handleClone = async () => {
     try {
       const cloned = await cloneMutation.mutateAsync({ sentRecordId })
-      toast.success('Cloned into new draft')
+      notify.success('Cloned into new draft')
       onCloned(cloned.id)
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : 'Failed to clone sent record',
-      )
+      notify.error('Failed to clone sent record', error)
     }
   }
 

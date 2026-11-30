@@ -11,7 +11,6 @@ import {
   type RenewTriggerDialogMode,
 } from '@/components/renew-triggers/renew-trigger-form-dialog'
 import { RenewTriggerList } from '@/components/renew-triggers/renew-trigger-list'
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   RENEW_TRIGGER_CHANNEL_DESCRIPTIONS,
   RENEW_TRIGGER_CHANNEL_LABELS,
@@ -25,7 +24,7 @@ import { useRenewTriggers, useUpdateRenewTrigger } from '@virtality/react-query'
 import { Label } from '@virtality/ui/components/label'
 import { PlusSquare } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type RenewTriggerChannelEditorProps = {
   channel: RenewTriggerChannel
@@ -61,9 +60,7 @@ export function RenewTriggerChannelEditor({
         ),
       )
     } catch (error: unknown) {
-      toast.error(
-        getErrorMessage(error, 'Failed to update renew trigger channel.'),
-      )
+      notify.error('Failed to update renew trigger channel.', error)
     }
   }
 

@@ -4,12 +4,11 @@ import ContentSkeleton from '@/components/shared/content-skeleton'
 import EmptyState from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
 import { RemovePartnerLogoDialog } from '@/components/partner-logos/remove-partner-logo-dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import type { PartnerLogoListItem } from '@virtality/shared/types'
 import { useReorderPartnerLogo } from '@virtality/react-query'
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type PartnerLogoCategoryListProps = {
   title: string
@@ -47,7 +46,7 @@ function PartnerLogoList({ logos, onEdit }: PartnerLogoListProps) {
       { id: logo.id, direction },
       {
         onError: (error: unknown) => {
-          toast.error(getErrorMessage(error, 'Failed to reorder partner logo.'))
+          notify.error('Failed to reorder partner logo.', error)
         },
       },
     )

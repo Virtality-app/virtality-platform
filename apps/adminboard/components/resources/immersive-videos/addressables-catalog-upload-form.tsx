@@ -1,12 +1,11 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useUploadAddressablesCatalog } from '@virtality/react-query'
 import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 /**
  * Takes the `catalog_<ts>.bin` (or `.json`) and `catalog_<ts>.hash` pair from
@@ -24,12 +23,12 @@ export function AddressablesCatalogUploadForm() {
     if (!catalog || !hash) return
     try {
       const release = await upload.mutateAsync({ catalog, hash })
-      toast.success(`Catalog ${release.stem} is live on the CDN.`)
+      notify.success(`Catalog ${release.stem} is live on the CDN.`)
       setCatalog(null)
       setHash(null)
       setResetKey((key) => key + 1)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to upload catalog'))
+      notify.error('Failed to upload catalog', error)
     }
   }
 

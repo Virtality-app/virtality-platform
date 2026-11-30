@@ -1,4 +1,3 @@
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   useAddAdminEmailAttachment,
   useRemoveAdminEmailAttachment,
@@ -7,7 +6,7 @@ import {
   ADMIN_EMAIL_ATTACHMENT_CONTENT_TYPES,
   validateAdminEmailAttachmentAddition,
 } from '@virtality/shared/utils'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import type { DraftAttachment } from './use-admin-email-draft-actions'
 
 type UseAdminEmailAttachmentsInput = {
@@ -41,7 +40,7 @@ export const useAdminEmailAttachments = ({
 
     for (const file of files) {
       if (!isAllowedType(file.type)) {
-        toast.error(`${file.name}: only PDF and image files can be attached`)
+        notify.error(`${file.name}: only PDF and image files can be attached`)
         continue
       }
 
@@ -50,7 +49,7 @@ export const useAdminEmailAttachments = ({
         newSize: file.size,
       })
       if (limitError) {
-        toast.error(`${file.name}: ${limitError}`)
+        notify.error(`${file.name}: ${limitError}`)
         continue
       }
 
@@ -58,7 +57,7 @@ export const useAdminEmailAttachments = ({
         await addMutation.mutateAsync({ draftId, file })
         sizes.push(file.size)
       } catch (error) {
-        toast.error(getErrorMessage(error, `Failed to attach ${file.name}`))
+        notify.error(`Failed to attach ${file.name}`, error)
       }
     }
   }
@@ -71,7 +70,7 @@ export const useAdminEmailAttachments = ({
     try {
       await removeMutation.mutateAsync({ draftId, attachmentId })
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to remove attachment'))
+      notify.error('Failed to remove attachment', error)
     }
   }
 

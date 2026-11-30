@@ -4,6 +4,7 @@ import ContentSkeleton from '@/components/shared/content-skeleton'
 import EmptyState from '@/components/shared/empty-state'
 import ErrorState from '@/components/shared/error-state'
 import { toQueryFailure } from '@/lib/query-failure'
+import { BlogPostEditorActions } from './blog-post-editor-actions'
 import { BlogBodyEditor } from '@/components/blog/blog-body-editor'
 import { BlogBodyPreview } from '@/components/blog/blog-body-preview'
 import { BlogKindFields } from '@/components/blog/blog-kind-fields'
@@ -11,7 +12,6 @@ import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picke
 import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { BLOG_UPLOAD_PREFIX } from '@/lib/blog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { Textarea } from '@virtality/ui/components/textarea'
@@ -29,11 +29,10 @@ import type {
   BlogPostKind,
   BodyBlock,
 } from '@virtality/shared/types'
-import { Loader2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type BlogPostEditorPageProps = {
   postId: string
@@ -105,11 +104,9 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
   const failure = toQueryFailure(postQuery)
   const { data: authors } = useBlogAuthors()
   const { mutateAsync: autosave } = useAutosaveBlogPost()
-  const { mutateAsync: publish, isPending: isPublishing } = usePublishBlogPost()
-  const { mutateAsync: unpublish, isPending: isUnpublishing } =
-    useUnpublishBlogPost()
-  const { mutateAsync: discard, isPending: isDiscarding } =
-    useDiscardBlogPostChanges()
+  const { mutateAsync: publish } = usePublishBlogPost()
+  const { mutateAsync: unpublish } = useUnpublishBlogPost()
+  const { mutateAsync: discard } = useDiscardBlogPostChanges()
 
   const [state, setState] = useState<EditorState | null>(null)
   const [saveState, setSaveState] = useState<
@@ -160,16 +157,19 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
       } catch (err) {
         setSaveState('error')
         if (isConflictError(err)) {
-          toast.error('This post was updated elsewhere. Reload or overwrite.', {
-            action: {
-              label: 'Reload',
-              onClick: () => {
-                hydratedId.current = null
-                void refetch()
+          notify.error(
+            'This post was updated elsewhere. Reload or overwrite.',
+            {
+              action: {
+                label: 'Reload',
+                onClick: () => {
+                  hydratedId.current = null
+                  void refetch()
+                },
               },
             },
-          })
-          toast.message('Or overwrite your version onto the server.', {
+          )
+          notify.info('Or overwrite your version onto the server.', {
             action: {
               label: 'Overwrite',
               onClick: () => {
@@ -183,7 +183,7 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
           })
           return
         }
-        toast.error(getErrorMessage(err, 'Autosave failed.'))
+        notify.error('Autosave failed.', err)
       }
     }, 800)
   }
@@ -230,6 +230,35 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
 
   const slugLocked = post.slugLocked
 
+  const handleDiscard = async () => {
+    const restored = await discard({
+      id: post.id,
+      expectedVersion: state.version,
+    })
+    hydratedId.current = null
+    setState(toEditorState(restored))
+  }
+
+  const handleUnpublish = async () => {
+    await unpublish({ id: post.id, expectedVersion: state.version })
+    hydratedId.current = null
+    await refetch()
+  }
+
+  const handlePublish = async () => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current)
+    }
+    const saved = await autosave({
+      id: postId,
+      expectedVersion: state.version,
+      ...toAutosaveFields(state),
+    })
+    await publish({ id: post.id, expectedVersion: saved.version })
+    hydratedId.current = null
+    await refetch()
+  }
+
   return (
     <div className='flex flex-col gap-6'>
       <PageHeader
@@ -250,82 +279,15 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
           </>
         }
         actions={
-          <>
-            {post.status === 'published' && post.hasUnpublishedChanges ? (
-              <Button
-                type='button'
-                variant='outline'
-                disabled={isDiscarding}
-                onClick={async () => {
-                  try {
-                    const restored = await discard({
-                      id: post.id,
-                      expectedVersion: state.version,
-                    })
-                    hydratedId.current = null
-                    setState(toEditorState(restored))
-                    toast.success('Discarded unpublished edits.')
-                  } catch (err) {
-                    toast.error(getErrorMessage(err, 'Could not discard.'))
-                  }
-                }}
-              >
-                Discard changes
-              </Button>
-            ) : null}
-            {post.status === 'published' ? (
-              <Button
-                type='button'
-                variant='outline'
-                disabled={isUnpublishing}
-                onClick={async () => {
-                  try {
-                    await unpublish({
-                      id: post.id,
-                      expectedVersion: state.version,
-                    })
-                    hydratedId.current = null
-                    await refetch()
-                    toast.success('Unpublished.')
-                  } catch (err) {
-                    toast.error(getErrorMessage(err, 'Could not unpublish.'))
-                  }
-                }}
-              >
-                Unpublish
-              </Button>
-            ) : null}
-            <Button
-              type='button'
-              disabled={isPublishing || post.status === 'archived'}
-              onClick={async () => {
-                try {
-                  if (debounceRef.current) {
-                    clearTimeout(debounceRef.current)
-                  }
-                  const saved = await autosave({
-                    id: postId,
-                    expectedVersion: state.version,
-                    ...toAutosaveFields(state),
-                  })
-                  await publish({
-                    id: post.id,
-                    expectedVersion: saved.version,
-                  })
-                  hydratedId.current = null
-                  await refetch()
-                  toast.success('Published.')
-                } catch (err) {
-                  toast.error(getErrorMessage(err, 'Could not publish.'))
-                }
-              }}
-            >
-              {isPublishing ? (
-                <Loader2 className='size-4 animate-spin' />
-              ) : null}
-              Publish
-            </Button>
-          </>
+          <BlogPostEditorActions
+            title={state.title}
+            slug={state.slug}
+            status={post.status}
+            hasUnpublishedChanges={post.hasUnpublishedChanges}
+            onDiscard={handleDiscard}
+            onUnpublish={handleUnpublish}
+            onPublish={handlePublish}
+          />
         }
       />
 

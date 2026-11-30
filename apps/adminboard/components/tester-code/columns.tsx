@@ -1,20 +1,12 @@
 'use client'
 
 import DateCell from '@/components/tables/date-cell'
+import { TesterCodeRowActions } from '@/components/tester-code/tester-code-row-actions'
 import { ColumnHeader } from '@/components/tables/header-cell'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { useDeleteTesterCode } from '@virtality/react-query'
 import { TesterCode } from '@virtality/db'
 import { ColumnDef } from '@tanstack/react-table'
 import startCase from 'lodash.startcase'
-import { Copy, Ellipsis, Trash2 } from 'lucide-react'
 
 export const columns: ColumnDef<TesterCode>[] = [
   {
@@ -76,42 +68,6 @@ export const columns: ColumnDef<TesterCode>[] = [
   },
   {
     id: 'actions',
-    cell: function ActionCell({ row }) {
-      const { mutate: deleteTesterCodeMutation } = useDeleteTesterCode()
-      const testerCode = row.original
-      const copyId = () => {
-        navigator.clipboard.writeText(String(testerCode.id))
-      }
-      const copyCode = () => {
-        navigator.clipboard.writeText(testerCode.code)
-      }
-
-      const handleDeleteAction = () =>
-        deleteTesterCodeMutation({ id: testerCode.id })
-
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size='icon' variant='ghost' className='size-6'>
-              <Ellipsis />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent id='actions'>
-            <DropdownMenuItem onClick={copyId}>
-              <Copy />
-              Copy ID
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={copyCode}>
-              <Copy />
-              Copy Code
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleDeleteAction}>
-              <Trash2 />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )
-    },
+    cell: ({ row }) => <TesterCodeRowActions testerCode={row.original} />,
   },
 ]

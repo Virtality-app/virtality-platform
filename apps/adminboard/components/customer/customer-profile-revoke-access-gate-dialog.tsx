@@ -13,9 +13,8 @@ import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { useRevokeAccessGate } from '@virtality/react-query'
 import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { formatRevokeAccessGateSuccessMessage } from '@/lib/access-gate-actions'
-import { formatMutationErrorMessage } from '@/lib/admin-customer-actions'
 
 type CustomerProfileRevokeAccessGateDialogProps = {
   userId: string
@@ -42,15 +41,13 @@ export function CustomerProfileRevokeAccessGateDialog({
       { userId, reason: reason.trim() },
       {
         onSuccess: (result) => {
-          toast.success(formatRevokeAccessGateSuccessMessage(result))
+          notify.success(formatRevokeAccessGateSuccessMessage(result))
           setReason('')
           setConfirmed(false)
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(error, 'Failed to revoke Access Gate'),
-          )
+          notify.error('Failed to revoke Access Gate', error)
         },
       },
     )

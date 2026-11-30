@@ -5,7 +5,6 @@ import { ExerciseWizardThumbnailPreview } from '@/components/exercise-wizard/exe
 import { useExerciseThumbnailGenerator } from '@/components/exercise-wizard/use-exercise-thumbnail-generator'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { exerciseThumbnailFile } from '@/lib/exercise-wizard-thumbnail'
 import type { ExerciseThumbnailVideoSource } from '@/lib/exercise-wizard-thumbnail'
 import { cn } from '@/lib/utils'
@@ -13,7 +12,7 @@ import { Input } from '@virtality/ui/components/input'
 import { useSetImmersiveVideoThumbnail } from '@virtality/react-query'
 import { Spinner } from '@virtality/ui/components/spinner'
 import { Camera, Check } from 'lucide-react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 export function ImmersiveVideoThumbnailSection({
   videoId,
@@ -35,7 +34,7 @@ export function ImmersiveVideoThumbnailSection({
     const file = exerciseThumbnailFile(blob, generator.form.format)
     await setThumbnail.mutateAsync({ id: videoId, file })
     generator.clear()
-    toast.success('Thumbnail saved.')
+    notify.success('Thumbnail saved.')
   }
 
   const uploadInput = (
@@ -49,9 +48,8 @@ export function ImmersiveVideoThumbnailSection({
         setThumbnail.mutate(
           { id: videoId, file },
           {
-            onSuccess: () => toast.success('Thumbnail saved.'),
-            onError: (error) =>
-              toast.error(getErrorMessage(error, 'Thumbnail failed.')),
+            onSuccess: () => notify.success('Thumbnail saved.'),
+            onError: (error) => notify.error('Thumbnail failed.', error),
           },
         )
       }}
@@ -107,9 +105,7 @@ export function ImmersiveVideoThumbnailSection({
                     onClick={() => {
                       if (!generator.generated) return
                       void saveBlob(generator.generated.blob).catch((error) =>
-                        toast.error(
-                          getErrorMessage(error, 'Thumbnail failed.'),
-                        ),
+                        notify.error('Thumbnail failed.', error),
                       )
                     }}
                   >

@@ -16,12 +16,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { useNotifyPromotionCodeInApp, useUsers } from '@virtality/react-query'
 import type { PromotionCodeRecord } from '@virtality/shared/utils'
 import { Label } from '@virtality/ui/components/label'
 import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type NotifyPromotionCodeDialogProps = {
   open: boolean
@@ -49,7 +48,7 @@ export function NotifyPromotionCodeDialog({
     event.preventDefault()
 
     if (!userId) {
-      toast.error('Select a Console user')
+      notify.error('Select a Console user')
       return
     }
 
@@ -60,13 +59,11 @@ export function NotifyPromotionCodeDialog({
       },
       {
         onSuccess: () => {
-          toast.success('Promotion Code Delivery upserted')
+          notify.success('Promotion Code Delivery upserted')
           onOpenChange(false)
         },
         onError: (error) =>
-          toast.error(
-            getErrorMessage(error, 'Failed to upsert Promotion Code Delivery'),
-          ),
+          notify.error('Failed to upsert Promotion Code Delivery', error),
       },
     )
   }

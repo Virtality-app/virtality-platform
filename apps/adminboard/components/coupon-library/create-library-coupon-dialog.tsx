@@ -9,201 +9,127 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
+import { Form, FormInput, FormSelect } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { getErrorMessage } from '@/lib/get-error-message'
+  CREATE_LIBRARY_COUPON_DEFAULTS,
+  createLibraryCouponFormSchema,
+} from '@/lib/create-library-coupon-form'
+import { notify } from '@/lib/notify'
 import { useCreateLibraryCoupon } from '@virtality/react-query'
 import {
   COUPON_LIBRARY_CURRENCY,
-  majorToMinorUnits,
-  type CouponDuration,
   type CreateLibraryCouponInput,
 } from '@virtality/shared/utils'
-import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useEffect } from 'react'
 
 type CreateLibraryCouponDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-type DiscountKind = 'percent' | 'amount'
+const CURRENCY = COUPON_LIBRARY_CURRENCY.toUpperCase()
 
 export function CreateLibraryCouponDialog({
   open,
   onOpenChange,
 }: CreateLibraryCouponDialogProps) {
-  const [name, setName] = useState('')
-  const [discountKind, setDiscountKind] = useState<DiscountKind>('percent')
-  const [percentOff, setPercentOff] = useState('')
-  const [amountMajor, setAmountMajor] = useState('')
-  const [duration, setDuration] = useState<CouponDuration>('once')
-  const [durationInMonths, setDurationInMonths] = useState('')
-  const { mutate: createLibraryCoupon, isPending } = useCreateLibraryCoupon()
+  const { mutateAsync: createLibraryCoupon } = useCreateLibraryCoupon()
+  const form = useZodForm(createLibraryCouponFormSchema, {
+    defaultValues: CREATE_LIBRARY_COUPON_DEFAULTS,
+  })
+  const discountKind = form.watch('discountKind')
+  const duration = form.watch('duration')
 
   useEffect(() => {
-    if (open) return
-    setName('')
-    setDiscountKind('percent')
-    setPercentOff('')
-    setAmountMajor('')
-    setDuration('once')
-    setDurationInMonths('')
-  }, [open])
+    if (!open) form.reset(CREATE_LIBRARY_COUPON_DEFAULTS)
+  }, [open, form])
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-
-    const payload: CreateLibraryCouponInput = {
-      name: name.trim(),
-      duration,
+  const onSubmit = async (input: CreateLibraryCouponInput) => {
+    try {
+      const created = await createLibraryCoupon(input)
+      notify.success(`Created ${created.name ?? created.id}`)
+      onOpenChange(false)
+    } catch (error) {
+      notify.error('Failed to create Coupon', error)
     }
-
-    if (discountKind === 'percent') {
-      const parsed = Number(percentOff)
-      if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 100) {
-        toast.error('Percent off must be greater than 0 and at most 100')
-        return
-      }
-      payload.percentOff = parsed
-    } else {
-      const parsed = Number(amountMajor)
-      try {
-        payload.amountOff = majorToMinorUnits(parsed)
-      } catch {
-        toast.error(
-          `Amount off must be a positive ${COUPON_LIBRARY_CURRENCY.toUpperCase()} amount`,
-        )
-        return
-      }
-    }
-
-    if (duration === 'repeating') {
-      const months = Number(durationInMonths)
-      if (!Number.isInteger(months) || months < 1) {
-        toast.error('Repeating duration needs a whole number of months')
-        return
-      }
-      payload.durationInMonths = months
-    }
-
-    createLibraryCoupon(payload, {
-      onSuccess: (created) => {
-        toast.success(`Created ${created.name ?? created.id}`)
-        onOpenChange(false)
-      },
-      onError: (error) => {
-        toast.error(getErrorMessage(error, 'Failed to create Coupon'))
-      },
-    })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-lg'>
-        <form onSubmit={handleSubmit}>
+        <Form form={form} onSubmit={onSubmit}>
           <DialogHeader>
             <DialogTitle>Create Coupon</DialogTitle>
             <DialogDescription>
               Stripe is source of truth. Duration and discount are fixed at
-              create. Amount-off uses catalog currency (
-              {COUPON_LIBRARY_CURRENCY.toUpperCase()}).
+              create. Amount-off uses catalog currency ({CURRENCY}).
             </DialogDescription>
           </DialogHeader>
           <div className='grid gap-4 py-4'>
-            <div className='grid gap-2'>
-              <Label htmlFor='coupon-name'>Name</Label>
-              <Input
-                id='coupon-name'
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={40}
+            <FormInput
+              control={form.control}
+              name='name'
+              label='Name'
+              maxLength={40}
+              required
+            />
+            <FormSelect
+              control={form.control}
+              name='discountKind'
+              label='Discount type'
+              required
+            >
+              <SelectItem value='percent'>Percent off</SelectItem>
+              <SelectItem value='amount'>Amount off</SelectItem>
+            </FormSelect>
+            {discountKind === 'percent' ? (
+              <FormInput
+                control={form.control}
+                name='percentOff'
+                label='Percent off'
+                type='number'
+                inputMode='decimal'
+                min={0.01}
+                max={100}
+                step='any'
                 required
               />
-            </div>
-            <div className='grid gap-2'>
-              <Label>Discount type</Label>
-              <Select
-                value={discountKind}
-                onValueChange={(value) =>
-                  setDiscountKind(value as DiscountKind)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='percent'>Percent off</SelectItem>
-                  <SelectItem value='amount'>Amount off</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {discountKind === 'percent' ? (
-              <div className='grid gap-2'>
-                <Label htmlFor='coupon-percent'>Percent off</Label>
-                <Input
-                  id='coupon-percent'
-                  type='number'
-                  min={0.01}
-                  max={100}
-                  step='any'
-                  value={percentOff}
-                  onChange={(event) => setPercentOff(event.target.value)}
-                  required
-                />
-              </div>
             ) : (
-              <div className='grid gap-2'>
-                <Label htmlFor='coupon-amount'>
-                  Amount off ({COUPON_LIBRARY_CURRENCY.toUpperCase()})
-                </Label>
-                <Input
-                  id='coupon-amount'
-                  type='number'
-                  min={0.01}
-                  step='0.01'
-                  value={amountMajor}
-                  onChange={(event) => setAmountMajor(event.target.value)}
-                  required
-                />
-              </div>
+              <FormInput
+                control={form.control}
+                name='amountMajor'
+                label={`Amount off (${CURRENCY})`}
+                type='number'
+                inputMode='decimal'
+                min={0.01}
+                step='0.01'
+                required
+              />
             )}
-            <div className='grid gap-2'>
-              <Label>Duration</Label>
-              <Select
-                value={duration}
-                onValueChange={(value) => setDuration(value as CouponDuration)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='once'>Once</SelectItem>
-                  <SelectItem value='repeating'>Repeating</SelectItem>
-                  <SelectItem value='forever'>Forever</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <FormSelect
+              control={form.control}
+              name='duration'
+              label='Duration'
+              required
+            >
+              <SelectItem value='once'>Once</SelectItem>
+              <SelectItem value='repeating'>Repeating</SelectItem>
+              <SelectItem value='forever'>Forever</SelectItem>
+            </FormSelect>
             {duration === 'repeating' ? (
-              <div className='grid gap-2'>
-                <Label htmlFor='coupon-months'>Duration in months</Label>
-                <Input
-                  id='coupon-months'
-                  type='number'
-                  min={1}
-                  step={1}
-                  value={durationInMonths}
-                  onChange={(event) => setDurationInMonths(event.target.value)}
-                  required
-                />
-              </div>
+              <FormInput
+                control={form.control}
+                name='durationInMonths'
+                label='Duration in months'
+                type='number'
+                inputMode='numeric'
+                min={1}
+                step={1}
+                required
+              />
             ) : null}
           </div>
           <DialogFooter>
@@ -211,15 +137,15 @@ export function CreateLibraryCouponDialog({
               type='button'
               variant='outline'
               onClick={() => onOpenChange(false)}
-              disabled={isPending}
+              disabled={form.formState.isSubmitting}
             >
               Cancel
             </Button>
-            <Button type='submit' variant='primary' disabled={isPending}>
-              {isPending ? 'Creating...' : 'Create'}
-            </Button>
+            <FormSubmitButton pendingLabel='Creating…'>
+              Create Coupon
+            </FormSubmitButton>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   )

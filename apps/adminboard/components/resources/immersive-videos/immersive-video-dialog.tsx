@@ -10,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import type { ImmersiveVideoAdminRow } from '@/lib/immersive-video-admin-row'
 import { publishPreconditionLabel } from '@/lib/immersive-video-admin-row'
 import type { ImmersiveVideoUploadController } from '@/hooks/use-immersive-video-upload'
@@ -37,7 +36,7 @@ import {
 import type { ExerciseThumbnailVideoSource } from '@/lib/exercise-wizard-thumbnail'
 import { immersiveVideoFileKindOf } from '@/lib/immersive-video-file-kind'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 export function ImmersiveVideoDialog({
   open,
@@ -90,8 +89,7 @@ export function ImmersiveVideoDialog({
       update.mutate(
         { id: row.id, ...patch },
         {
-          onError: (error) =>
-            toast.error(getErrorMessage(error, 'Failed to save')),
+          onError: (error) => notify.error('Failed to save', error),
         },
       )
     }, 500)
@@ -184,9 +182,7 @@ export function ImmersiveVideoDialog({
                           { id: row.id },
                           {
                             onError: (error) =>
-                              toast.error(
-                                getErrorMessage(error, 'Failed to publish'),
-                              ),
+                              notify.error('Failed to publish', error),
                           },
                         )
                       }

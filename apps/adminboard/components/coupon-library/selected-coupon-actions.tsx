@@ -10,12 +10,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useDropdownMenu } from '@/hooks/use-dropdown-menu-action'
-import { getErrorMessage } from '@/lib/get-error-message'
-import { useArchiveLibraryCoupon } from '@virtality/react-query'
+import { ArchiveLibraryCouponDialog } from './archive-library-coupon-dialog'
 import type { CouponLibraryRecord } from '@virtality/shared/utils'
 import { Archive, Ellipsis, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 
 export function SelectedCouponActions({
   coupon,
@@ -25,17 +23,7 @@ export function SelectedCouponActions({
   const { open, setOpen, runAfterClose } = useDropdownMenu()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const { mutate: archiveLibraryCoupon } = useArchiveLibraryCoupon()
-
-  const handleArchive = () =>
-    archiveLibraryCoupon(
-      { id: coupon.id },
-      {
-        onSuccess: () => toast.success('Coupon archived'),
-        onError: (error) =>
-          toast.error(getErrorMessage(error, 'Failed to archive Coupon')),
-      },
-    )
+  const [archiveOpen, setArchiveOpen] = useState(false)
 
   return (
     <>
@@ -53,12 +41,15 @@ export function SelectedCouponActions({
             Edit name
           </DropdownMenuItem>
           {!coupon.archived ? (
-            <DropdownMenuItem onSelect={handleArchive}>
+            <DropdownMenuItem
+              onSelect={() => runAfterClose(() => setArchiveOpen(true))}
+            >
               <Archive />
               Archive
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
+            variant='destructive'
             onSelect={() => runAfterClose(() => setDeleteOpen(true))}
           >
             <Trash2 />
@@ -66,6 +57,11 @@ export function SelectedCouponActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ArchiveLibraryCouponDialog
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        coupon={coupon}
+      />
       <EditLibraryCouponNameDialog
         open={editOpen}
         onOpenChange={setEditOpen}

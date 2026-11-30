@@ -23,8 +23,7 @@ import {
   useAssignPlanVariant,
 } from '@virtality/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
-import { formatMutationErrorMessage } from '@/lib/admin-customer-actions'
+import { notify } from '@/lib/notify'
 
 type CustomerProfileAssignVariantDialogProps = {
   userId: string
@@ -72,7 +71,7 @@ export function CustomerProfileAssignVariantDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(
+          notify.success(
             `Assigned Plan variant set to ${result.assignedDefaultVariant}.`,
           )
           setReason('')
@@ -80,9 +79,7 @@ export function CustomerProfileAssignVariantDialog({
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(error, 'Failed to assign Plan variant'),
-          )
+          notify.error('Failed to assign Plan variant', error)
         },
       },
     )

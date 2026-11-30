@@ -15,14 +15,13 @@ import { Label } from '@virtality/ui/components/label'
 import { Spinner } from '@virtality/ui/components/spinner'
 import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
 import { PROMO_VIDEO_UPLOAD_PREFIX } from '@/lib/promo-video'
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   useAssignPromoVideo,
   useUploadBucketObjects,
 } from '@virtality/react-query'
 import { Film, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type AssignPromoVideoDialogProps = {
   open: boolean
@@ -65,7 +64,7 @@ export const AssignPromoVideoDialog = ({
 
   const handleSave = () => {
     if (!objectKey) {
-      toast.error('Select or upload an MP4 before saving.')
+      notify.error('Select or upload an MP4 before saving.')
       return
     }
 
@@ -73,11 +72,11 @@ export const AssignPromoVideoDialog = ({
       { objectKey },
       {
         onSuccess: () => {
-          toast.success('Promo video assigned.')
+          notify.success('Promo video assigned.')
           onOpenChange(false)
         },
         onError: (error: unknown) => {
-          toast.error(getErrorMessage(error, 'Failed to assign promo video.'))
+          notify.error('Failed to assign promo video.', error)
         },
       },
     )
@@ -91,7 +90,7 @@ export const AssignPromoVideoDialog = ({
 
   const handleUpload = async () => {
     if (selectedFiles.length === 0) {
-      toast.error('Select an MP4 file to upload.')
+      notify.error('Select an MP4 file to upload.')
       return
     }
 
@@ -103,7 +102,7 @@ export const AssignPromoVideoDialog = ({
 
       if (outcome.uploads.length === 0) {
         const firstFailure = outcome.failures[0]
-        toast.error(firstFailure?.error ?? 'Upload failed.')
+        notify.error('Upload failed.', firstFailure?.error)
         return
       }
 
@@ -111,9 +110,9 @@ export const AssignPromoVideoDialog = ({
       setObjectKey(uploaded.objectKey)
       setSelectedFiles([])
       setSourceMode('pick')
-      toast.success('Video uploaded. Save to assign it to the landing page.')
+      notify.success('Video uploaded. Save to assign it to the landing page.')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Upload failed.'))
+      notify.error('Upload failed.', error)
     }
   }
 

@@ -28,11 +28,8 @@ import {
   DEFAULT_PLAN_MONTHLY_PRICE_ID,
 } from '@virtality/shared/utils'
 import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
-import {
-  formatBillingMutationSuccessMessage,
-  formatMutationErrorMessage,
-} from '@/lib/admin-customer-actions'
+import { notify } from '@/lib/notify'
+import { formatBillingMutationSuccessMessage } from '@/lib/admin-customer-actions'
 
 type SupportedProPlanPriceId = (typeof SUPPORTED_DEFAULT_PLAN_PRICE_IDS)[number]
 
@@ -74,19 +71,17 @@ export function CustomerProfileChangePaidPlanDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(formatBillingMutationSuccessMessage(result))
+          notify.success(formatBillingMutationSuccessMessage(result))
           if (result.checkoutUrl) {
             void navigator.clipboard.writeText(result.checkoutUrl)
-            toast.message('Checkout link copied to clipboard.')
+            notify.info('Checkout link copied to clipboard.')
           }
           setReason('')
           setConfirmed(false)
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(error, 'Failed to change paid plan'),
-          )
+          notify.error('Failed to change paid plan', error)
         },
       },
     )

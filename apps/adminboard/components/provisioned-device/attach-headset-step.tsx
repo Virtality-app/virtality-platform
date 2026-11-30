@@ -5,10 +5,9 @@ import {
   useProvisionedDevices,
   type ProvisionedDeviceListItem,
 } from '@virtality/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { inventoryDevices } from '@/lib/provisioned-device-display'
 import { SpareHeadsetList } from './spare-headset-list'
 
@@ -38,15 +37,14 @@ export function AttachHeadsetStep({
       {
         // Headsets are numbered per code, so attaching can rename it.
         onSuccess: ({ name }) => {
-          toast.success(
+          notify.success(
             name === device.name
               ? `${device.name} attached`
               : `${device.name} attached as ${name}`,
           )
           onAttached({ ...device, name, accessCodeId })
         },
-        onError: (error) =>
-          toast.error(getErrorMessage(error, 'Failed to attach headset')),
+        onError: (error) => notify.error('Failed to attach headset', error),
       },
     )
 

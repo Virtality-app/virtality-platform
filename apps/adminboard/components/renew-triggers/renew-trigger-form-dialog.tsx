@@ -10,7 +10,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
-import { getErrorMessage } from '@/lib/get-error-message'
 import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import {
@@ -23,7 +22,7 @@ import {
   useUpdateRenewTrigger,
 } from '@virtality/react-query'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 export type RenewTriggerDialogMode = 'create' | 'edit' | null
 
@@ -71,7 +70,7 @@ export function RenewTriggerFormDialog({
   const parseDaysBefore = () => {
     const parsed = Number.parseInt(daysBefore, 10)
     if (!Number.isInteger(parsed) || parsed < 1) {
-      toast.error('Days before must be a positive whole number.')
+      notify.error('Days before must be a positive whole number.')
       return null
     }
     return parsed
@@ -92,11 +91,11 @@ export function RenewTriggerFormDialog({
         },
         {
           onSuccess: () => {
-            toast.success('Renew trigger added.')
+            notify.success('Renew trigger added.')
             onClose()
           },
           onError: (error: unknown) => {
-            toast.error(getErrorMessage(error, 'Failed to add renew trigger.'))
+            notify.error('Failed to add renew trigger.', error)
           },
         },
       )
@@ -115,11 +114,11 @@ export function RenewTriggerFormDialog({
       },
       {
         onSuccess: () => {
-          toast.success('Renew trigger updated.')
+          notify.success('Renew trigger updated.')
           onClose()
         },
         onError: (error: unknown) => {
-          toast.error(getErrorMessage(error, 'Failed to update renew trigger.'))
+          notify.error('Failed to update renew trigger.', error)
         },
       },
     )

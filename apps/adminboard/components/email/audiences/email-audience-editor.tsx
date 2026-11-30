@@ -14,7 +14,8 @@ import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { Textarea } from '@virtality/ui/components/textarea'
 import { appendEmailAudiencePin } from '@/lib/email-audience-pin-picker'
-import { Save, Trash2 } from 'lucide-react'
+import { Save } from 'lucide-react'
+import { EmailAudienceDeleteButton } from './email-audience-delete-button'
 import { EmailAudiencePinPicker } from './email-audience-pin-picker'
 import { EmailAudiencePreviewCard } from './email-audience-preview-card'
 import { EmailAudienceRuleFields } from './email-audience-rule-fields'
@@ -149,20 +150,11 @@ export const EmailAudienceEditor = (props: EmailAudienceEditorProps) => {
                   : 'Create audience'}
             </Button>
             {audience ? (
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => void editor.remove()}
-                disabled={!canDelete || editor.isDeleting}
-                title={
-                  canDelete
-                    ? undefined
-                    : 'Detach from active drafts before deleting'
-                }
-              >
-                <Trash2 className='mr-2 size-4' />
-                Delete
-              </Button>
+              <EmailAudienceDeleteButton
+                audienceName={audience.name}
+                canDelete={canDelete}
+                onDelete={editor.remove}
+              />
             ) : null}
           </div>
         </CardContent>

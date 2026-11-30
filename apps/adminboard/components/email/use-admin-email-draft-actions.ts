@@ -1,5 +1,4 @@
 import { formatRecipientsForInput } from '@/lib/admin-email-recipients'
-import { getErrorMessage } from '@/lib/get-error-message'
 import {
   useAdminEmailDraftRecipients,
   useArchiveAdminEmailDraft,
@@ -11,7 +10,7 @@ import {
 } from '@virtality/react-query'
 import type { AdminEmailTopic, EmailBodyBlock } from '@virtality/shared/types'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import type { FinalSendBreakdown } from './final-send-dialog'
 
 export type DraftAttachment = {
@@ -105,10 +104,10 @@ export const useAdminEmailDraftActions = ({
         topic: form.topic,
         audienceId: form.audienceId,
       })
-      toast.success('Draft saved')
+      notify.success('Draft saved')
       return updated
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to save draft'))
+      notify.error('Failed to save draft', error)
       return null
     }
   }
@@ -126,10 +125,10 @@ export const useAdminEmailDraftActions = ({
         draftId: draft.id,
         testRecipientEmail,
       })
-      toast.success(`Test email sent to ${testRecipientEmail}`)
+      notify.success(`Test email sent to ${testRecipientEmail}`)
       return true
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to send test email'))
+      notify.error('Failed to send test email', error)
       return false
     }
   }
@@ -148,49 +147,44 @@ export const useAdminEmailDraftActions = ({
     if (data) {
       setFinalSendBreakdown(data)
     } else {
-      toast.error('Failed to resolve recipients')
+      notify.error('Failed to resolve recipients')
       setFinalSendOpen(false)
     }
   }
 
+  /** Sends the draft. Rejects on failure, for ConfirmDialog to report. */
   const finalSend = async () => {
     if (!finalSendBreakdown) {
       return
     }
 
-    try {
-      const sentRecord = await finalSendMutation.mutateAsync({
-        draftId: draft.id,
-        confirmedSubject: form.subject,
-        confirmedRecipientCount: finalSendBreakdown.totalCount,
-      })
-      toast.success('Email sent')
-      setFinalSendOpen(false)
-      setConfirmedSubject('')
-      onFinalSent(sentRecord.id)
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to send email'))
-    }
+    const sentRecord = await finalSendMutation.mutateAsync({
+      draftId: draft.id,
+      confirmedSubject: form.subject,
+      confirmedRecipientCount: finalSendBreakdown.totalCount,
+    })
+    notify.success(
+      `Email sent to ${finalSendBreakdown.totalCount} recipient${finalSendBreakdown.totalCount === 1 ? '' : 's'}`,
+    )
+    setConfirmedSubject('')
+    onFinalSent(sentRecord.id)
   }
 
   const clone = async () => {
     try {
       const cloned = await cloneDraftMutation.mutateAsync({ draftId: draft.id })
-      toast.success('Draft cloned')
+      notify.success('Draft cloned')
       onCloned(cloned.id)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to clone draft'))
+      notify.error('Failed to clone draft', error)
     }
   }
 
+  /** Archives the draft. Rejects on failure, for ConfirmDialog to report. */
   const archive = async () => {
-    try {
-      await archiveDraftMutation.mutateAsync({ draftId: draft.id })
-      toast.success('Draft archived')
-      onArchived()
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to archive draft'))
-    }
+    await archiveDraftMutation.mutateAsync({ draftId: draft.id })
+    notify.success('Draft archived')
+    onArchived()
   }
 
   const restore = async () => {
@@ -198,10 +192,10 @@ export const useAdminEmailDraftActions = ({
       const restored = await restoreDraftMutation.mutateAsync({
         draftId: draft.id,
       })
-      toast.success('Draft restored')
+      notify.success('Draft restored')
       onRestored(restored.id)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to restore draft'))
+      notify.error('Failed to restore draft', error)
     }
   }
 
@@ -223,7 +217,6 @@ export const useAdminEmailDraftActions = ({
     isTestSendPending: testSendMutation.isPending,
     isFinalSendPending: finalSendMutation.isPending,
     isClonePending: cloneDraftMutation.isPending,
-    isArchivePending: archiveDraftMutation.isPending,
     isRestorePending: restoreDraftMutation.isPending,
   }
 }

@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { Input } from '@virtality/ui/components/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   useEmailTemplate,
   useEmailTemplatePreview,
@@ -48,7 +48,7 @@ export const SystemEmailsPanel = () => {
   const handleSendEmail = (event: React.FormEvent) => {
     event.preventDefault()
     if (!selectedId || !recipientEmail?.includes('@')) {
-      toast.error('Please enter a valid email address')
+      notify.error('Please enter a valid email address')
       return
     }
 
@@ -59,13 +59,11 @@ export const SystemEmailsPanel = () => {
       },
       {
         onSuccess: () => {
-          toast.success(`Email sent to ${recipientEmail.trim()}`)
+          notify.success(`Email sent to ${recipientEmail.trim()}`)
           setRecipientEmail('')
         },
         onError: (error: unknown) => {
-          toast.error(
-            error instanceof Error ? error.message : 'Failed to send email',
-          )
+          notify.error('Failed to send email', error)
         },
       },
     )

@@ -3,7 +3,7 @@ import {
   useUpsertTranslation,
 } from '@virtality/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   missingPlaceholders,
   type TranslationTableRow,
@@ -32,7 +32,7 @@ export function useTranslationEditForm(
 
   const target = { namespace: row.namespace, key: row.key }
   const fail = (message: string) => (error: Error) => {
-    toast.error(`${message}: ${error.message}`)
+    notify.error(`${message}: ${error.message}`)
   }
 
   const save = async () => {
@@ -44,7 +44,7 @@ export function useTranslationEditForm(
       if (greek.trim() !== '' && (greekChanged || englishChanged)) {
         await upsert.mutateAsync({ locale: 'el', ...target, value: greek })
       }
-      toast.success('Translation saved')
+      notify.success('Translation saved')
       onDone()
     } catch (error) {
       fail('Failed to save translation')(error as Error)
@@ -56,7 +56,7 @@ export function useTranslationEditForm(
       { locale: 'en', ...target },
       {
         onSuccess: () => {
-          toast.success('English reset to default')
+          notify.success('English reset to default')
           onDone()
         },
         onError: fail('Failed to reset translation'),

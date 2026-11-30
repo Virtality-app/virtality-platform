@@ -21,10 +21,9 @@ import { Label } from '@virtality/ui/components/label'
 import { useCancelPaidSubscription } from '@virtality/react-query'
 import { buildCancelPaidSubscriptionPreview } from '@virtality/shared/utils'
 import { useMemo, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   formatBillingMutationSuccessMessage,
-  formatMutationErrorMessage,
   getCancelPaidSubscriptionPreviewPeriodEnd,
 } from '@/lib/admin-customer-actions'
 import type { AdminCustomerProfile } from '@virtality/shared/utils'
@@ -70,15 +69,13 @@ export function CustomerProfileCancelSubscriptionDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(formatBillingMutationSuccessMessage(result))
+          notify.success(formatBillingMutationSuccessMessage(result))
           setReason('')
           setConfirmed(false)
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(error, 'Failed to cancel subscription'),
-          )
+          notify.error('Failed to cancel subscription', error)
         },
       },
     )

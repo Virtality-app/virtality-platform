@@ -13,7 +13,6 @@ import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
 import { DEFAULT_PARTNER_LOGO_CATEGORY } from '@/lib/partner-logos'
-import { getErrorMessage } from '@/lib/get-error-message'
 import type {
   PartnerLogoCategory,
   PartnerLogoListItem,
@@ -22,7 +21,7 @@ import { bucketCdnUrl } from '@virtality/shared/utils'
 import { useUpdatePartnerLogo } from '@virtality/react-query'
 import { ImageIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { PartnerLogoCategorySelect } from '@/components/partner-logos/partner-logo-category-select'
 
 type EditPartnerLogoDialogProps = {
@@ -61,12 +60,12 @@ export const EditPartnerLogoDialog = ({
     const trimmedAlt = alt.trim()
 
     if (!objectKey) {
-      toast.error('Select a bucket image before saving.')
+      notify.error('Select a bucket image before saving.')
       return
     }
 
     if (!trimmedAlt) {
-      toast.error('Alt text is required.')
+      notify.error('Alt text is required.')
       return
     }
 
@@ -79,11 +78,11 @@ export const EditPartnerLogoDialog = ({
       },
       {
         onSuccess: () => {
-          toast.success('Partner logo updated.')
+          notify.success('Partner logo updated.')
           onClose()
         },
         onError: (error: unknown) => {
-          toast.error(getErrorMessage(error, 'Failed to update partner logo.'))
+          notify.error('Failed to update partner logo.', error)
         },
       },
     )

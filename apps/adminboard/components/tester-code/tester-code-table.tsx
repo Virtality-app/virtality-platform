@@ -8,7 +8,7 @@ import {
   DataTableHeader,
 } from '@virtality/ui/components/data-table'
 import { PlusSquare } from 'lucide-react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { useCreateTesterCode, useTesterCodes } from '@virtality/react-query'
 import { columns } from '@/components/tester-code/columns'
 import { Button } from '@/components/ui/button'
@@ -29,10 +29,10 @@ const TesterCodeTable = () => {
   const handleGenerate = () => {
     createTesterCode(undefined, {
       onSuccess: () => {
-        toast.success('Tester code generated successfully')
+        notify.success('Tester code generated successfully')
       },
       onError: (error) => {
-        toast.error('Failed to generate tester code')
+        notify.error('Failed to generate tester code')
         console.error(error)
       },
     })

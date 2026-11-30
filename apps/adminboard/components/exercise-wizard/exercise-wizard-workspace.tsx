@@ -1,6 +1,7 @@
 'use client'
 
 import { ExerciseWizardCancelDialog } from '@/components/exercise-wizard/exercise-wizard-cancel-dialog'
+import { ExerciseWizardEnableDialog } from '@/components/exercise-wizard/exercise-wizard-enable-dialog'
 import { ExerciseWizardClassificationStep } from '@/components/exercise-wizard/exercise-wizard-classification-step'
 import { ExerciseWizardFooter } from '@/components/exercise-wizard/exercise-wizard-footer'
 import { ExerciseWizardIdentityStep } from '@/components/exercise-wizard/exercise-wizard-identity-step'
@@ -10,6 +11,7 @@ import { ExerciseWizardReviewStep } from '@/components/exercise-wizard/exercise-
 import { ExerciseWizardStepper } from '@/components/exercise-wizard/exercise-wizard-stepper'
 import { ExerciseWizardSuccessPanel } from '@/components/exercise-wizard/exercise-wizard-success-panel'
 import { useExerciseWizardForm } from '@/components/exercise-wizard/use-exercise-wizard-form'
+import { useExerciseWizardOccupancy } from '@/components/exercise-wizard/use-exercise-wizard-occupancy'
 import { Button } from '@/components/ui/button'
 import {
   EXERCISE_WIZARD_CREATE_PATH,
@@ -23,29 +25,19 @@ import {
   hasExerciseWizardErrors,
 } from '@/lib/exercise-wizard-validation'
 import { isExerciseWizardSittingDirty } from '@/lib/exercise-wizard-dirty'
-import {
-  exerciseDraftToSaveInput,
-  formatExerciseDraftExerciseIdOccupancyError,
-  formatExerciseDraftOccupancyError,
-} from '@/lib/exercise-wizard-save'
-import { getErrorMessage } from '@/lib/get-error-message'
+import { exerciseDraftToSaveInput } from '@/lib/exercise-wizard-save'
 import { useExerciseWizardNavigation } from '@/lib/use-exercise-wizard-navigation'
 import {
-  useCheckExerciseDraftOccupancy,
   useExerciseDraft,
   useExerciseDraftClassificationVocabulary,
   usePromoteExerciseDraft,
   useSaveExerciseDraft,
 } from '@virtality/react-query'
-import {
-  deriveExerciseIdsFromDraft,
-  deriveExerciseNamesFromDraft,
-} from '@virtality/shared/utils'
 import { Spinner } from '@virtality/ui/components/spinner'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type ExerciseWizardWorkspaceProps = {
   draftId: string
@@ -66,17 +58,15 @@ export function ExerciseWizardWorkspace({
     useExerciseWizardForm(serverDraft)
   const navigation = useExerciseWizardNavigation()
   const saveMutation = useSaveExerciseDraft()
-  const occupancyMutation = useCheckExerciseDraftOccupancy()
+  const occupancy = useExerciseWizardOccupancy()
   const promoteMutation = usePromoteExerciseDraft()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
-  const [occupancyError, setOccupancyError] = useState<string | null>(null)
+  const [enableConfirmOpen, setEnableConfirmOpen] = useState(false)
   const [success, setSuccess] = useState<SuccessState | null>(null)
 
   const isBusy =
-    saveMutation.isPending ||
-    occupancyMutation.isPending ||
-    promoteMutation.isPending
+    saveMutation.isPending || occupancy.isChecking || promoteMutation.isPending
 
   const identityErrors = useMemo(
     () => (form ? collectExerciseWizardIdentityErrors(form) : {}),
@@ -112,35 +102,8 @@ export function ExerciseWizardWorkspace({
     await saveMutation.mutateAsync(exerciseDraftToSaveInput(merged))
   }
 
-  const verifyOccupancy = async (): Promise<boolean> => {
-    if (!form) {
-      return false
-    }
-
-    const candidateNames = deriveExerciseNamesFromDraft(form).map(
-      (entry) => entry.name,
-    )
-    const result = await occupancyMutation.mutateAsync({
-      draftId: form.id,
-      candidateNames,
-      candidateExerciseIds: deriveExerciseIdsFromDraft(form),
-    })
-
-    if (result.occupiedNames.length > 0) {
-      setOccupancyError(formatExerciseDraftOccupancyError(result.occupiedNames))
-      return false
-    }
-
-    if (result.occupiedExerciseIds.length > 0) {
-      setOccupancyError(
-        formatExerciseDraftExerciseIdOccupancyError(result.occupiedExerciseIds),
-      )
-      return false
-    }
-
-    setOccupancyError(null)
-    return true
-  }
+  const verifyOccupancy = async (): Promise<boolean> =>
+    form ? occupancy.verifyOccupancy(form) : false
 
   const handleNext = async () => {
     if (!form) {
@@ -164,35 +127,25 @@ export function ExerciseWizardWorkspace({
       setShowErrors(false)
       navigation.goNext()
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not save draft.'))
+      notify.error('Could not save draft.', error)
     }
   }
 
-  const handleEnable = async () => {
-    if (!form) {
-      return
-    }
-
+  const requestEnable = () => {
     if (enableIssues.length > 0) {
       setShowErrors(true)
       return
     }
+    setEnableConfirmOpen(true)
+  }
 
-    try {
-      await persistDraft()
-      const ok = await verifyOccupancy()
-      if (!ok) {
-        return
-      }
-
-      const rows = await promoteMutation.mutateAsync({ draftId: form.id })
-      setSuccess({
-        displayName: form.displayName.trim(),
-        rowCount: rows.length,
-      })
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not enable exercise.'))
-    }
+  /** Saves, checks names and promotes. Rejects on failure. */
+  const enable = async () => {
+    if (!form) return
+    await persistDraft()
+    if (!(await verifyOccupancy())) return
+    const rows = await promoteMutation.mutateAsync({ draftId: form.id })
+    setSuccess({ displayName: form.displayName.trim(), rowCount: rows.length })
   }
 
   const handleSaveDraft = async () => {
@@ -200,7 +153,7 @@ export function ExerciseWizardWorkspace({
       await persistDraft()
       router.push(EXERCISE_WIZARD_EXERCISES_PATH)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not save draft.'))
+      notify.error('Could not save draft.', error)
     }
   }
 
@@ -267,9 +220,9 @@ export function ExerciseWizardWorkspace({
           <ExerciseWizardIdentityStep
             values={form}
             errors={showErrors ? identityErrors : {}}
-            occupancyError={occupancyError}
+            occupancyError={occupancy.occupancyError}
             onChange={(patch) => {
-              setOccupancyError(null)
+              occupancy.clearOccupancyError()
               patchForm(patch)
             }}
             onResetStem={resetStemFromDisplayName}
@@ -295,7 +248,7 @@ export function ExerciseWizardWorkspace({
             onChange={(patch) => {
               patchForm(patch)
               void persistDraft(patch).catch((error) =>
-                toast.error(getErrorMessage(error, 'Could not save media.')),
+                notify.error('Could not save media.', error),
               )
             }}
           />
@@ -318,7 +271,13 @@ export function ExerciseWizardWorkspace({
         }}
         onNext={() => void handleNext()}
         onSaveDraft={() => void handleSaveDraft()}
-        onEnable={() => void handleEnable()}
+        onEnable={requestEnable}
+      />
+      <ExerciseWizardEnableDialog
+        open={enableConfirmOpen}
+        onOpenChange={setEnableConfirmOpen}
+        displayName={form?.displayName ?? ''}
+        onConfirm={enable}
       />
       <ExerciseWizardCancelDialog
         open={cancelOpen}

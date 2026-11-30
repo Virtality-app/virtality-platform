@@ -14,10 +14,9 @@ import { Label } from '@virtality/ui/components/label'
 import { useReactivatePaidSubscription } from '@virtality/react-query'
 import { buildReactivatePaidSubscriptionPreview } from '@virtality/shared/utils'
 import { useMemo, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   formatBillingMutationSuccessMessage,
-  formatMutationErrorMessage,
   getReactivatePaidSubscriptionPreviewPeriodEnd,
 } from '@/lib/admin-customer-actions'
 import type { AdminCustomerProfile } from '@virtality/shared/utils'
@@ -58,18 +57,13 @@ export function CustomerProfileReactivateSubscriptionDialog({
       },
       {
         onSuccess: (result) => {
-          toast.success(formatBillingMutationSuccessMessage(result))
+          notify.success(formatBillingMutationSuccessMessage(result))
           setReason('')
           setConfirmed(false)
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(
-              error,
-              'Failed to reactivate subscription',
-            ),
-          )
+          notify.error('Failed to reactivate subscription', error)
         },
       },
     )

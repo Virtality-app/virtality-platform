@@ -7,7 +7,6 @@ import { ImmersiveVideoDialog } from '@/components/resources/immersive-videos/im
 import type { ImmersiveVideoFileRequest } from '@/components/resources/immersive-videos/immersive-video-file-section'
 import FilterBadge from '@/components/ui/filter-badge'
 import { Button } from '@/components/ui/button'
-import { getErrorMessage } from '@/lib/get-error-message'
 import type { ImmersiveVideoAdminRow } from '@/lib/immersive-video-admin-row'
 import type { ImmersiveVideoCatalogState } from '@/lib/immersive-video-admin-row'
 import { publishPreconditionLabel } from '@/lib/immersive-video-admin-row'
@@ -27,7 +26,7 @@ import {
 } from '@virtality/react-query'
 import { PlusSquare } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 const STATE_FILTERS: ImmersiveVideoCatalogState[] = [
   'Draft',
@@ -93,14 +92,13 @@ export default function ImmersiveVideoTable() {
           onPublish: (row) => {
             const reason = publishPreconditionLabel(row)
             if (reason) {
-              toast.error(reason)
+              notify.error(reason)
               return
             }
             publish.mutate(
               { id: row.id },
               {
-                onError: (error) =>
-                  toast.error(getErrorMessage(error, 'Failed to publish')),
+                onError: (error) => notify.error('Failed to publish', error),
               },
             )
           },
@@ -174,8 +172,7 @@ export default function ImmersiveVideoTable() {
           onClick={() =>
             createVideo.mutate(undefined, {
               onSuccess: (result) => setDialogRowId(result.id),
-              onError: (error) =>
-                toast.error(getErrorMessage(error, 'Failed to create video')),
+              onError: (error) => notify.error('Failed to create video', error),
             })
           }
         >
@@ -229,7 +226,13 @@ export default function ImmersiveVideoTable() {
           setDialogRowId(null)
           setPendingFile(null)
           if (id) {
-            discardIfEmpty.mutate({ id })
+            discardIfEmpty.mutate(
+              { id },
+              {
+                onError: (error) =>
+                  notify.error('Failed to clean up the empty video row', error),
+              },
+            )
           }
         }}
       />

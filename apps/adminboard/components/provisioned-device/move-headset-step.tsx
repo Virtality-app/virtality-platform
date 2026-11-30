@@ -7,7 +7,7 @@ import {
 } from '@virtality/react-query'
 import { Label } from '@virtality/ui/components/label'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import {
@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { getErrorMessage } from '@/lib/get-error-message'
 
 type MoveHeadsetStepProps = {
   device: ProvisionedDeviceListItem
@@ -41,11 +40,10 @@ export function MoveHeadsetStep({ device, onDone }: MoveHeadsetStepProps) {
       {
         // Headsets are numbered per code, so a move can rename it.
         onSuccess: ({ name }) => {
-          toast.success(`${device.name} moved to ${target?.code} as ${name}`)
+          notify.success(`${device.name} moved to ${target?.code} as ${name}`)
           onDone()
         },
-        onError: (error) =>
-          toast.error(getErrorMessage(error, 'Failed to move headset')),
+        onError: (error) => notify.error('Failed to move headset', error),
       },
     )
 

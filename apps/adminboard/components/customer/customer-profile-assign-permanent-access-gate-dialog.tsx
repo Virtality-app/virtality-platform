@@ -13,12 +13,9 @@ import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { useAssignPermanentAccessGate } from '@virtality/react-query'
 import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { formatAssignPermanentAccessGateSuccessMessage } from '@/lib/access-gate-actions'
-import {
-  formatMutationErrorMessage,
-  TESTER_RECIPIENT_DIALOG_NOTE,
-} from '@/lib/admin-customer-actions'
+import { TESTER_RECIPIENT_DIALOG_NOTE } from '@/lib/admin-customer-actions'
 
 type CustomerProfileAssignPermanentAccessGateDialogProps = {
   userId: string
@@ -47,18 +44,13 @@ export function CustomerProfileAssignPermanentAccessGateDialog({
       { userId, reason: reason.trim() },
       {
         onSuccess: (result) => {
-          toast.success(formatAssignPermanentAccessGateSuccessMessage(result))
+          notify.success(formatAssignPermanentAccessGateSuccessMessage(result))
           setReason('')
           setConfirmed(false)
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(
-            formatMutationErrorMessage(
-              error,
-              'Failed to assign permanent Access Gate',
-            ),
-          )
+          notify.error('Failed to assign permanent Access Gate', error)
         },
       },
     )

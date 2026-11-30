@@ -1,6 +1,5 @@
 'use client'
 
-import { getErrorMessage } from '@/lib/get-error-message'
 import type { ImmersiveVideoAdminRow } from '@/lib/immersive-video-admin-row'
 import { formatImmersiveVideoSize } from '@/lib/immersive-video-admin-row'
 import {
@@ -17,7 +16,7 @@ import {
 } from '@/lib/immersive-video-upload-plan'
 import { useORPC } from '@virtality/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 const UNLOAD_MESSAGE =
   "An upload is in progress. Leaving will pause it; you can resume from the video's row."
@@ -108,20 +107,20 @@ export function useImmersiveVideoUpload({ onCatalogChange }: UploadHookArgs) {
     ): Promise<{ id: string } | null> => {
       const mode = options.mode ?? 'start'
       if (activeVideoId && activeVideoId !== videoId) {
-        toast.error('Finish or cancel the current upload first.')
+        notify.error('Finish or cancel the current upload first.')
         return null
       }
       const fileKind = immersiveVideoFileKindOf(file.name)
       const expectedKind = options.kind ?? fileKind
       if (!fileKind || !expectedKind || fileKind !== expectedKind) {
-        toast.error(
+        notify.error(
           immersiveVideoFileKindSpec(expectedKind ?? 'bundle').unsupported,
         )
         return null
       }
       const requestedId = options.requestedId ?? null
       if (requestedId && !isValidImmersiveVideoId(requestedId)) {
-        toast.error(IMMERSIVE_VIDEO_ID_INVALID)
+        notify.error(IMMERSIVE_VIDEO_ID_INVALID)
         return null
       }
 
@@ -131,13 +130,13 @@ export function useImmersiveVideoUpload({ onCatalogChange }: UploadHookArgs) {
             id: videoId,
           })
           if (file.size !== status.sizeBytes) {
-            toast.error(
+            notify.error(
               `Pick the same file you started with (${status.filename}, ${formatImmersiveVideoSize(status.sizeBytes)}), or cancel this upload.`,
             )
             return null
           }
           if (file.name !== status.filename) {
-            toast.warning(
+            notify.warning(
               `Pick the same file you started with (${status.filename}, ${formatImmersiveVideoSize(status.sizeBytes)}), or cancel this upload.`,
             )
           }
@@ -175,7 +174,7 @@ export function useImmersiveVideoUpload({ onCatalogChange }: UploadHookArgs) {
         )
         return { id: started.id }
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Upload failed.'))
+        notify.error('Upload failed.', error)
         setPartInFlight(false)
         return null
       }

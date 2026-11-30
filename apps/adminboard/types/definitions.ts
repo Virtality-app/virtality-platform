@@ -66,15 +66,15 @@ export const PatientSchema = z.object({
 export const PatientArraySchema = z.array(PatientSchema)
 
 export const LoginFormSchema = z.object({
-  email: z.email().trim(),
-  password: z.string().trim().min(1, { error: 'Password cannot be empty' }),
+  email: z.email({ error: 'Enter a valid email address' }).trim(),
+  password: z.string().trim().min(1, { error: 'Enter your password' }),
 })
 
 const NewUserFormBaseSchema = z.object({
-  name: z.string().min(1, { error: 'Field cannot be empty' }),
-  email: z.email().trim(),
-  password: z.string().trim().min(1, { error: 'Field cannot be empty' }),
-  passwordConf: z.string().trim().min(1, { error: 'Field cannot be empty' }),
+  name: z.string().trim().min(1, { error: 'Enter a name' }),
+  email: z.email({ error: 'Enter a valid email address' }).trim(),
+  password: z.string().trim().min(1, { error: 'Enter a password' }),
+  passwordConf: z.string().trim().min(1, { error: 'Repeat the password' }),
   role: z.enum(['user', 'admin']),
 })
 

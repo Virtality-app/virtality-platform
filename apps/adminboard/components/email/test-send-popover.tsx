@@ -10,7 +10,7 @@ import { Input } from '@virtality/ui/components/input'
 import { Label } from '@virtality/ui/components/label'
 import { FlaskConical } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 
 type TestSendPopoverProps = {
   isPending: boolean
@@ -32,7 +32,7 @@ export const TestSendPopover = ({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!email.includes('@')) {
-      toast.error('Enter a valid test recipient email')
+      notify.error('Enter a valid test recipient email')
       return
     }
     const sent = await onSend(email.trim())
