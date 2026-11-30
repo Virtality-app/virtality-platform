@@ -9,18 +9,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Form, FormSelect } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
+import { notifyPromotionCodeFormSchema } from '@/lib/promotion-code-form'
 import { useNotifyPromotionCodeInApp, useUsers } from '@virtality/react-query'
 import type { PromotionCodeRecord } from '@virtality/shared/utils'
-import { Label } from '@virtality/ui/components/label'
-import { useEffect, useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
+import { useEffect } from 'react'
 
 type NotifyPromotionCodeDialogProps = {
   open: boolean
@@ -33,45 +30,31 @@ export function NotifyPromotionCodeDialog({
   onOpenChange,
   promotionCode,
 }: NotifyPromotionCodeDialogProps) {
-  const [userId, setUserId] = useState('')
   const { data, isPending: usersPending } = useUsers()
   const users = data?.data?.users ?? []
-  const { mutate: notifyInApp, isPending } = useNotifyPromotionCodeInApp()
+  const { mutateAsync: notifyInApp } = useNotifyPromotionCodeInApp()
+  const form = useZodForm(notifyPromotionCodeFormSchema, {
+    defaultValues: { userId: '' },
+  })
 
   useEffect(() => {
-    if (!open) {
-      setUserId('')
+    if (!open) form.reset({ userId: '' })
+  }, [open, form])
+
+  const onSubmit = async ({ userId }: { userId: string }) => {
+    try {
+      await notifyInApp({ promotionCodeId: promotionCode.id, userId })
+      notify.success('Promotion Code Delivery upserted')
+      onOpenChange(false)
+    } catch (error) {
+      notify.error('Failed to upsert Promotion Code Delivery', error)
     }
-  }, [open])
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-
-    if (!userId) {
-      notify.error('Select a Console user')
-      return
-    }
-
-    notifyInApp(
-      {
-        promotionCodeId: promotionCode.id,
-        userId,
-      },
-      {
-        onSuccess: () => {
-          notify.success('Promotion Code Delivery upserted')
-          onOpenChange(false)
-        },
-        onError: (error) =>
-          notify.error('Failed to upsert Promotion Code Delivery', error),
-      },
-    )
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <form onSubmit={handleSubmit}>
+        <Form form={form} onSubmit={onSubmit}>
           <DialogHeader>
             <DialogTitle>In-app notify</DialogTitle>
             <DialogDescription>
@@ -81,51 +64,39 @@ export function NotifyPromotionCodeDialog({
             </DialogDescription>
           </DialogHeader>
           <div className='grid gap-4 py-4'>
-            <div className='grid gap-2'>
-              <Label htmlFor='promotion-code-notify-user'>Console user</Label>
-              <Select
-                value={userId || undefined}
-                onValueChange={setUserId}
-                disabled={usersPending || isPending || !promotionCode.active}
-              >
-                <SelectTrigger
-                  id='promotion-code-notify-user'
-                  className='w-full'
-                >
-                  <SelectValue
-                    placeholder={
-                      usersPending ? 'Loading users...' : 'Select a user'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {users.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
-                      {user.email} ({user.name})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <FormSelect
+              control={form.control}
+              name='userId'
+              label='Console user'
+              placeholder={usersPending ? 'Loading users…' : 'Select a user'}
+              disabled={usersPending || !promotionCode.active}
+              triggerClassName='w-full'
+              required
+            >
+              {users.map((user) => (
+                <SelectItem key={user.id} value={user.id}>
+                  {user.email} ({user.name})
+                </SelectItem>
+              ))}
+            </FormSelect>
           </div>
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
               onClick={() => onOpenChange(false)}
-              disabled={isPending}
+              disabled={form.formState.isSubmitting}
             >
               Cancel
             </Button>
-            <Button
-              type='submit'
-              variant='primary'
-              disabled={isPending || !promotionCode.active || !userId}
+            <FormSubmitButton
+              disabled={!promotionCode.active}
+              pendingLabel='Saving…'
             >
-              {isPending ? 'Saving...' : 'Notify'}
-            </Button>
+              Notify
+            </FormSubmitButton>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   )

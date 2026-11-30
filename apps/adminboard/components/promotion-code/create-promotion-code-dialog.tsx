@@ -9,11 +9,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useCreatePromotionCode } from '@virtality/react-query'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Form, FormInput } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { useZodForm } from '@/components/ui/use-zod-form'
 import { notify } from '@/lib/notify'
+import {
+  CREATE_PROMOTION_CODE_DEFAULTS,
+  createPromotionCodeFormSchema,
+} from '@/lib/promotion-code-form'
+import { useCreatePromotionCode } from '@virtality/react-query'
+import { useEffect, useMemo } from 'react'
+import type { z } from 'zod/v4'
 
 type CreatePromotionCodeDialogProps = {
   open: boolean
@@ -23,6 +29,10 @@ type CreatePromotionCodeDialogProps = {
   couponArchived: boolean
 }
 
+type CreatePromotionCodeOutput = z.output<
+  ReturnType<typeof createPromotionCodeFormSchema>
+>
+
 export function CreatePromotionCodeDialog({
   open,
   onOpenChange,
@@ -30,132 +40,81 @@ export function CreatePromotionCodeDialog({
   couponName,
   couponArchived,
 }: CreatePromotionCodeDialogProps) {
-  const [code, setCode] = useState('')
-  const [expiresAtLocal, setExpiresAtLocal] = useState('')
-  const [maxRedemptions, setMaxRedemptions] = useState('')
-  const { mutate: createPromotionCode, isPending } = useCreatePromotionCode()
+  const { mutateAsync: createPromotionCode } = useCreatePromotionCode()
+  const schema = useMemo(() => createPromotionCodeFormSchema(), [])
+  const form = useZodForm(schema, {
+    defaultValues: CREATE_PROMOTION_CODE_DEFAULTS,
+  })
 
   useEffect(() => {
-    if (!open) {
-      setCode('')
-      setExpiresAtLocal('')
-      setMaxRedemptions('')
+    if (!open) form.reset(CREATE_PROMOTION_CODE_DEFAULTS)
+  }, [open, form])
+
+  const onSubmit = async (values: CreatePromotionCodeOutput) => {
+    try {
+      const result = await createPromotionCode({ couponId, ...values })
+      notify.success(`Promotion Code ${result.code} created`)
+      onOpenChange(false)
+    } catch (error) {
+      notify.error('Failed to create Promotion Code', error)
     }
-  }, [open])
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-
-    if (couponArchived) {
-      notify.error('Cannot create Promotion Codes on an archived Coupon')
-      return
-    }
-
-    let expiresAt: number | undefined
-    if (expiresAtLocal.trim()) {
-      const parsed = Date.parse(expiresAtLocal)
-      if (!Number.isFinite(parsed)) {
-        notify.error('Enter a valid expiry date')
-        return
-      }
-      expiresAt = Math.floor(parsed / 1000)
-    }
-
-    let maxRedemptionsValue: number | undefined
-    if (maxRedemptions.trim()) {
-      const parsed = Number(maxRedemptions)
-      if (!Number.isInteger(parsed) || parsed < 1) {
-        notify.error('Max redemptions must be a positive whole number')
-        return
-      }
-      maxRedemptionsValue = parsed
-    }
-
-    const trimmedCode = code.trim()
-    createPromotionCode(
-      {
-        couponId,
-        code: trimmedCode || null,
-        expiresAt: expiresAt ?? null,
-        maxRedemptions: maxRedemptionsValue ?? null,
-      },
-      {
-        onSuccess: (result) => {
-          notify.success(`Promotion Code ${result.code} created`)
-          onOpenChange(false)
-        },
-        onError: (error) =>
-          notify.error('Failed to create Promotion Code', error),
-      },
-    )
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <form onSubmit={handleSubmit}>
+        <Form form={form} onSubmit={onSubmit}>
           <DialogHeader>
             <DialogTitle>Create Promotion Code</DialogTitle>
             <DialogDescription>
-              Nested under Coupon {couponName ?? couponId}. Leave code blank for
-              Stripe auto-generate. TE- and GO- prefixes are rejected.
+              Nested under Coupon {couponName ?? couponId}.
+              {couponArchived
+                ? ' This Coupon is archived, so it takes no new codes.'
+                : null}
             </DialogDescription>
           </DialogHeader>
           <div className='grid gap-4 py-4'>
-            <div className='grid gap-2'>
-              <Label htmlFor='promotion-code-code'>Code (optional)</Label>
-              <Input
-                id='promotion-code-code'
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                placeholder='SAVE20'
-                autoComplete='off'
-              />
-            </div>
-            <div className='grid gap-2'>
-              <Label htmlFor='promotion-code-expires'>
-                Expires at (optional)
-              </Label>
-              <Input
-                id='promotion-code-expires'
-                type='datetime-local'
-                value={expiresAtLocal}
-                onChange={(event) => setExpiresAtLocal(event.target.value)}
-              />
-            </div>
-            <div className='grid gap-2'>
-              <Label htmlFor='promotion-code-max'>
-                Max redemptions (optional)
-              </Label>
-              <Input
-                id='promotion-code-max'
-                type='number'
-                min={1}
-                step={1}
-                value={maxRedemptions}
-                onChange={(event) => setMaxRedemptions(event.target.value)}
-                placeholder='Unlimited'
-              />
-            </div>
+            <FormInput
+              control={form.control}
+              name='code'
+              label='Code'
+              description='Optional. Leave blank and Stripe generates one.'
+              placeholder='SAVE20'
+              autoComplete='off'
+            />
+            <FormInput
+              control={form.control}
+              name='expiresAt'
+              label='Expires at'
+              description='Optional. Leave blank for no expiry.'
+              type='datetime-local'
+            />
+            <FormInput
+              control={form.control}
+              name='maxRedemptions'
+              label='Max redemptions'
+              description='Optional. Leave blank for unlimited.'
+              inputMode='numeric'
+              placeholder='Unlimited'
+            />
           </div>
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
               onClick={() => onOpenChange(false)}
-              disabled={isPending}
+              disabled={form.formState.isSubmitting}
             >
               Cancel
             </Button>
-            <Button
-              type='submit'
-              variant='primary'
-              disabled={isPending || couponArchived}
+            <FormSubmitButton
+              disabled={couponArchived}
+              pendingLabel='Creating…'
             >
-              {isPending ? 'Creating...' : 'Create'}
-            </Button>
+              Create
+            </FormSubmitButton>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   )

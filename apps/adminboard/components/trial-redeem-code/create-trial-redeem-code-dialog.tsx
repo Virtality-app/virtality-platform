@@ -9,102 +9,71 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Form, FormInput, FormSelect, FormTextarea } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { Textarea } from '@virtality/ui/components/textarea'
-import {
-  DEFAULT_TRIAL_REDEEM_DAYS,
-  TRIAL_REDEEM_CODE_MODES,
-  TRIAL_REDEEM_CODE_MODE_LABELS,
-  type CreateTrialRedeemCodeInput,
-  type TrialRedeemCodeMode,
-} from '@virtality/shared/utils'
+  CREATE_TRIAL_REDEEM_CODE_DEFAULTS,
+  createTrialRedeemCodeFormSchema,
+  NO_VARIANT_VALUE,
+} from '@/lib/trial-redeem-code-form'
 import {
   useAssignablePlanVariants,
   useCreateTrialRedeemCode,
 } from '@virtality/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
+import {
+  DEFAULT_TRIAL_REDEEM_DAYS,
+  TRIAL_REDEEM_CODE_MODES,
+  TRIAL_REDEEM_CODE_MODE_LABELS,
+} from '@virtality/shared/utils'
+import { useEffect } from 'react'
+import { useWatch } from 'react-hook-form'
+import type { z } from 'zod/v4'
 
 type CreateTrialRedeemCodeDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-const NO_VARIANT_VALUE = '__none__'
-
 export function CreateTrialRedeemCodeDialog({
   open,
   onOpenChange,
 }: CreateTrialRedeemCodeDialogProps) {
-  const [mode, setMode] = useState<TrialRedeemCodeMode>('trial_grant')
-  const [trialDays, setTrialDays] = useState('')
-  const [note, setNote] = useState('')
-  const [variantName, setVariantName] = useState(NO_VARIANT_VALUE)
-  const { mutate: createTrialRedeemCode, isPending } =
-    useCreateTrialRedeemCode()
+  const { mutateAsync: createTrialRedeemCode } = useCreateTrialRedeemCode()
   const variantsQuery = useAssignablePlanVariants(open)
   const variants = variantsQuery.data?.variants ?? []
+  const form = useZodForm(createTrialRedeemCodeFormSchema, {
+    defaultValues: CREATE_TRIAL_REDEEM_CODE_DEFAULTS,
+  })
+  const mode = useWatch({ control: form.control, name: 'mode' })
 
   useEffect(() => {
-    if (!open) {
-      setMode('trial_grant')
-      setTrialDays('')
-      setNote('')
-      setVariantName(NO_VARIANT_VALUE)
+    if (!open) form.reset(CREATE_TRIAL_REDEEM_CODE_DEFAULTS)
+  }, [open, form])
+
+  // Trial days are hidden for Free codes, so they must not block the submit.
+  useEffect(() => {
+    if (mode !== 'trial_grant') form.resetField('trialDays')
+  }, [mode, form])
+
+  const onSubmit = async (
+    input: z.output<typeof createTrialRedeemCodeFormSchema>,
+  ) => {
+    try {
+      const created = await createTrialRedeemCode(input)
+      notify.success(`Created ${created.code}`)
+      onOpenChange(false)
+    } catch (error) {
+      notify.error('Failed to create Access Code', error)
     }
-  }, [open])
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-
-    const payload: CreateTrialRedeemCodeInput & { variantName?: string } = {
-      mode,
-    }
-
-    if (mode === 'trial_grant') {
-      const trimmedDays = trialDays.trim()
-      if (trimmedDays !== '') {
-        const parsedDays = Number(trimmedDays)
-        if (!Number.isInteger(parsedDays) || parsedDays < 1) {
-          notify.error('Trial days must be a positive whole number')
-          return
-        }
-        payload.trialDays = parsedDays
-      }
-    }
-
-    const trimmedNote = note.trim()
-    if (trimmedNote !== '') {
-      payload.note = trimmedNote
-    }
-
-    if (variantName !== NO_VARIANT_VALUE) {
-      payload.variantName = variantName
-    }
-
-    createTrialRedeemCode(payload, {
-      onSuccess: (created) => {
-        notify.success(`Created ${created.code}`)
-        onOpenChange(false)
-      },
-      onError: () => {
-        notify.error('Failed to create Access Code')
-      },
-    })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <form onSubmit={handleSubmit}>
+        <Form form={form} onSubmit={onSubmit}>
           <DialogHeader>
             <DialogTitle>Create Access Code</DialogTitle>
             <DialogDescription>
@@ -114,85 +83,63 @@ export function CreateTrialRedeemCodeDialog({
             </DialogDescription>
           </DialogHeader>
           <div className='grid gap-4 py-4'>
-            <div className='grid gap-2'>
-              <Label htmlFor='access-code-mode'>Mode</Label>
-              <Select
-                value={mode}
-                onValueChange={(value) => setMode(value as TrialRedeemCodeMode)}
-              >
-                <SelectTrigger id='access-code-mode'>
-                  <SelectValue placeholder='Select mode' />
-                </SelectTrigger>
-                <SelectContent>
-                  {TRIAL_REDEEM_CODE_MODES.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {TRIAL_REDEEM_CODE_MODE_LABELS[option]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <FormSelect
+              control={form.control}
+              name='mode'
+              label='Mode'
+              required
+            >
+              {TRIAL_REDEEM_CODE_MODES.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {TRIAL_REDEEM_CODE_MODE_LABELS[option]}
+                </SelectItem>
+              ))}
+            </FormSelect>
             {mode === 'trial_grant' ? (
-              <div className='grid gap-2'>
-                <Label htmlFor='trial-days'>Trial days (optional)</Label>
-                <Input
-                  id='trial-days'
-                  type='number'
-                  min={1}
-                  step={1}
-                  placeholder={String(DEFAULT_TRIAL_REDEEM_DAYS)}
-                  value={trialDays}
-                  onChange={(event) => setTrialDays(event.target.value)}
-                />
-              </div>
-            ) : null}
-            <div className='grid gap-2'>
-              <Label htmlFor='access-code-variant'>
-                Plan variant (optional)
-              </Label>
-              <Select
-                value={variantName}
-                onValueChange={setVariantName}
-                disabled={variantsQuery.isPending}
-              >
-                <SelectTrigger id='access-code-variant'>
-                  <SelectValue placeholder='No variant' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_VARIANT_VALUE}>No variant</SelectItem>
-                  {variants.map((variant) => (
-                    <SelectItem key={variant.name} value={variant.name}>
-                      {variant.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className='grid gap-2'>
-              <Label htmlFor='trial-note'>Note (optional)</Label>
-              <Textarea
-                id='trial-note'
-                placeholder='Why this code was issued'
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                rows={3}
+              <FormInput
+                control={form.control}
+                name='trialDays'
+                label='Trial days'
+                description={`Optional. Leave blank for ${DEFAULT_TRIAL_REDEEM_DAYS} days.`}
+                inputMode='numeric'
+                placeholder={String(DEFAULT_TRIAL_REDEEM_DAYS)}
               />
-            </div>
+            ) : null}
+            <FormSelect
+              control={form.control}
+              name='variantName'
+              label='Plan variant'
+              description='Optional.'
+              disabled={variantsQuery.isPending}
+            >
+              <SelectItem value={NO_VARIANT_VALUE}>No variant</SelectItem>
+              {variants.map((variant) => (
+                <SelectItem key={variant.name} value={variant.name}>
+                  {variant.label}
+                </SelectItem>
+              ))}
+            </FormSelect>
+            <FormTextarea
+              control={form.control}
+              name='note'
+              label='Note'
+              description='Optional. Why this code was issued.'
+              placeholder='Why this code was issued'
+              rows={3}
+            />
           </div>
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
               onClick={() => onOpenChange(false)}
-              disabled={isPending}
+              disabled={form.formState.isSubmitting}
             >
               Cancel
             </Button>
-            <Button type='submit' variant='primary' disabled={isPending}>
-              {isPending ? 'Creating...' : 'Create'}
-            </Button>
+            <FormSubmitButton pendingLabel='Creating…'>Create</FormSubmitButton>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   )
