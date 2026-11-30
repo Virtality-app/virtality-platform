@@ -1,11 +1,20 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import { useUploadAddressablesCatalog } from '@virtality/react-query'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { useState } from 'react'
+import { Form, FormFileInput } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import {
+  addressablesCatalogFormSchema,
+  type AddressablesCatalogFormValues,
+} from '@/lib/immersive-video-forms'
 import { notify } from '@/lib/notify'
+import { useUploadAddressablesCatalog } from '@virtality/react-query'
+import { useState } from 'react'
+
+const EMPTY: AddressablesCatalogFormValues = {
+  catalog: undefined,
+  hash: undefined,
+}
 
 /**
  * Takes the `catalog_<ts>.bin` (or `.json`) and `catalog_<ts>.hash` pair from
@@ -14,18 +23,19 @@ import { notify } from '@/lib/notify'
  * be published.
  */
 export function AddressablesCatalogUploadForm() {
-  const upload = useUploadAddressablesCatalog()
-  const [catalog, setCatalog] = useState<File | null>(null)
-  const [hash, setHash] = useState<File | null>(null)
+  const { mutateAsync: uploadCatalog } = useUploadAddressablesCatalog()
+  const form = useZodForm(addressablesCatalogFormSchema, {
+    defaultValues: EMPTY,
+  })
+  // Bumped after an upload so the browser's file inputs clear.
   const [resetKey, setResetKey] = useState(0)
 
-  const submit = async () => {
+  const onSubmit = async ({ catalog, hash }: AddressablesCatalogFormValues) => {
     if (!catalog || !hash) return
     try {
-      const release = await upload.mutateAsync({ catalog, hash })
-      notify.success(`Catalog ${release.stem} is live on the CDN.`)
-      setCatalog(null)
-      setHash(null)
+      const release = await uploadCatalog({ catalog, hash })
+      notify.success(`Catalog ${release.stem} is live on the CDN`)
+      form.reset(EMPTY)
       setResetKey((key) => key + 1)
     } catch (error) {
       notify.error('Failed to upload catalog', error)
@@ -33,35 +43,26 @@ export function AddressablesCatalogUploadForm() {
   }
 
   return (
-    <div key={resetKey} className='space-y-3'>
-      <div className='space-y-2'>
-        <Label htmlFor='addressables-catalog-file'>
-          Catalog (.bin / .json)
-        </Label>
-        <Input
-          id='addressables-catalog-file'
-          type='file'
-          accept='.bin,.json'
-          onChange={(event) => setCatalog(event.target.files?.[0] ?? null)}
-        />
-      </div>
-      <div className='space-y-2'>
-        <Label htmlFor='addressables-catalog-hash'>Hash (.hash)</Label>
-        <Input
-          id='addressables-catalog-hash'
-          type='file'
-          accept='.hash'
-          onChange={(event) => setHash(event.target.files?.[0] ?? null)}
-        />
-      </div>
-      <Button
-        type='button'
-        variant='primary'
-        disabled={!catalog || !hash || upload.isPending}
-        onClick={() => void submit()}
-      >
-        {upload.isPending ? 'Uploading…' : 'Upload catalog'}
-      </Button>
-    </div>
+    <Form form={form} onSubmit={onSubmit} className='space-y-3'>
+      <FormFileInput
+        key={`catalog-${resetKey}`}
+        control={form.control}
+        name='catalog'
+        label='Catalog (.bin / .json)'
+        accept='.bin,.json'
+        required
+      />
+      <FormFileInput
+        key={`hash-${resetKey}`}
+        control={form.control}
+        name='hash'
+        label='Hash (.hash)'
+        accept='.hash'
+        required
+      />
+      <FormSubmitButton pendingLabel='Uploading…'>
+        Upload catalog
+      </FormSubmitButton>
+    </Form>
   )
 }

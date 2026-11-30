@@ -2,6 +2,7 @@
 
 import { ImmersiveVideoFileSection } from '@/components/resources/immersive-videos/immersive-video-file-section'
 import type { ImmersiveVideoFileRequest } from '@/components/resources/immersive-videos/immersive-video-file-section'
+import { ImmersiveVideoDetailsFields } from '@/components/resources/immersive-videos/immersive-video-details-fields'
 import { ImmersiveVideoThumbnailSection } from '@/components/resources/immersive-videos/immersive-video-thumbnail-section'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,20 +14,7 @@ import {
 import type { ImmersiveVideoAdminRow } from '@/lib/immersive-video-admin-row'
 import { publishPreconditionLabel } from '@/lib/immersive-video-admin-row'
 import type { ImmersiveVideoUploadController } from '@/hooks/use-immersive-video-upload'
-import {
-  usePublishImmersiveVideo,
-  useUpdateImmersiveVideo,
-} from '@virtality/react-query'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { Textarea } from '@virtality/ui/components/textarea'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { usePublishImmersiveVideo } from '@virtality/react-query'
 import {
   Tooltip,
   TooltipContent,
@@ -35,7 +23,6 @@ import {
 } from '@virtality/ui/components/tooltip'
 import type { ExerciseThumbnailVideoSource } from '@/lib/exercise-wizard-thumbnail'
 import { immersiveVideoFileKindOf } from '@/lib/immersive-video-file-kind'
-import { useEffect, useRef, useState } from 'react'
 import { notify } from '@/lib/notify'
 
 export function ImmersiveVideoDialog({
@@ -53,19 +40,7 @@ export function ImmersiveVideoDialog({
   onOpenChange: (open: boolean) => void
   onFile: (request: ImmersiveVideoFileRequest) => void
 }) {
-  const update = useUpdateImmersiveVideo()
   const publish = usePublishImmersiveVideo()
-  const [title, setTitle] = useState('')
-  const [activity, setActivity] = useState<'CYCLING' | 'WALKING'>('CYCLING')
-  const [description, setDescription] = useState('')
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    if (!row) return
-    setTitle(row.title)
-    setActivity(row.activity)
-    setDescription(row.description ?? '')
-  }, [row?.id, row?.title, row?.activity, row?.description])
 
   // Bundles are opaque to the browser: no frame can be grabbed from them, so
   // the thumbnail can only be an uploaded image. The row's stored filename
@@ -77,23 +52,6 @@ export function ImmersiveVideoDialog({
     pendingFile && fileKind === 'video'
       ? { kind: 'file', file: pendingFile }
       : null
-
-  const scheduleSave = (patch: {
-    title?: string
-    activity?: 'CYCLING' | 'WALKING'
-    description?: string
-  }) => {
-    if (!row) return
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => {
-      update.mutate(
-        { id: row.id, ...patch },
-        {
-          onError: (error) => notify.error('Failed to save', error),
-        },
-      )
-    }, 500)
-  }
 
   const precondition = row
     ? publishPreconditionLabel(row)
@@ -118,47 +76,7 @@ export function ImmersiveVideoDialog({
                 The uploaded file failed verification. Upload it again.
               </p>
             ) : null}
-            <div className='space-y-2'>
-              <Label htmlFor='immersive-video-title'>Title</Label>
-              <Input
-                id='immersive-video-title'
-                value={title}
-                onChange={(event) => {
-                  setTitle(event.target.value)
-                  scheduleSave({ title: event.target.value })
-                }}
-              />
-            </div>
-            <div className='space-y-2'>
-              <Label>Activity</Label>
-              <Select
-                value={activity}
-                onValueChange={(value) => {
-                  const next = value as 'CYCLING' | 'WALKING'
-                  setActivity(next)
-                  scheduleSave({ activity: next })
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='CYCLING'>Cycling</SelectItem>
-                  <SelectItem value='WALKING'>Walking</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className='space-y-2'>
-              <Label htmlFor='immersive-video-description'>Description</Label>
-              <Textarea
-                id='immersive-video-description'
-                value={description}
-                onChange={(event) => {
-                  setDescription(event.target.value)
-                  scheduleSave({ description: event.target.value })
-                }}
-              />
-            </div>
+            <ImmersiveVideoDetailsFields key={row.id} row={row} />
             <ImmersiveVideoThumbnailSection
               videoId={row.id}
               thumbnailUrl={row.thumbnailUrl}

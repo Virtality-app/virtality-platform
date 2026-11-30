@@ -15,9 +15,11 @@ import {
   requestedImmersiveVideoId,
 } from '@/lib/immersive-video-file-kind'
 import type { ImmersiveVideoUploadController } from '@/hooks/use-immersive-video-upload'
-import { useState } from 'react'
 
-export type ImmersiveVideoFileRequest = ImmersiveVideoPickedFile & {
+export type ImmersiveVideoFileRequest = Omit<
+  ImmersiveVideoPickedFile,
+  'videoId'
+> & {
   /** Admin-chosen Video ID; null keeps the generated one. */
   requestedId: string | null
 }
@@ -31,7 +33,6 @@ export function ImmersiveVideoFileSection({
   upload: ImmersiveVideoUploadController
   onPickedFile: (request: ImmersiveVideoFileRequest) => void
 }) {
-  const [idInput, setIdInput] = useState('')
   const isThisUpload = upload.activeVideoId === row.id
   const otherUploadActive = upload.isUploading && !isThisUpload
   const verifying = row.state === 'Verifying'
@@ -63,12 +64,6 @@ export function ImmersiveVideoFileSection({
 
   return (
     <div className='space-y-4'>
-      <ImmersiveVideoIdField
-        currentId={row.id}
-        value={idInput}
-        editable={idEditable}
-        onChange={setIdInput}
-      />
       {immersiveVideoHasFile(row) ? (
         // Filenames have no spaces to wrap at; without break-all a long one
         // widens the dialog past the viewport.
@@ -80,11 +75,14 @@ export function ImmersiveVideoFileSection({
         <p className='text-sm'>{upload.otherRowsDisabledMessage}</p>
       ) : (
         <ImmersiveVideoFilePicker
-          onPicked={(picked) =>
+          idField={
+            <ImmersiveVideoIdField currentId={row.id} editable={idEditable} />
+          }
+          onPicked={({ videoId, ...picked }) =>
             onPickedFile({
               ...picked,
               requestedId: idEditable
-                ? requestedImmersiveVideoId(idInput, row.id)
+                ? requestedImmersiveVideoId(videoId, row.id)
                 : null,
             })
           }

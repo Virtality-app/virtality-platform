@@ -23,7 +23,7 @@ export function ImmersiveVideoReplaceFileDialog({
   onOpenChange: (open: boolean) => void
   disabled?: boolean
   disabledReason?: string
-  onFile: (picked: ImmersiveVideoPickedFile) => void
+  onFile: (picked: Omit<ImmersiveVideoPickedFile, 'videoId'>) => void
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -40,8 +40,8 @@ export function ImmersiveVideoReplaceFileDialog({
           <p className='text-sm'>{disabledReason}</p>
         ) : (
           <ImmersiveVideoFilePicker
-            onPicked={(picked) => {
-              onFile(picked)
+            onPicked={({ file, kind }) => {
+              onFile({ file, kind })
               onOpenChange(false)
             }}
           />
