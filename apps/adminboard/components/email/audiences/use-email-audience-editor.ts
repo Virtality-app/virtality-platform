@@ -1,4 +1,6 @@
+import { useZodForm } from '@/components/ui/use-zod-form'
 import {
+  emailAudienceFormSchema,
   EMPTY_EMAIL_AUDIENCE_FORM,
   isEmailAudienceFormDirty,
   toEmailAudienceForm,
@@ -12,7 +14,8 @@ import {
   usePreviewEmailAudience,
   useUpdateEmailAudience,
 } from '@virtality/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
+import { useWatch } from 'react-hook-form'
 import { notify } from '@/lib/notify'
 
 type SavedAudience = EmailAudienceFormSource & {
@@ -38,25 +41,24 @@ export const useEmailAudienceEditor = ({
       audience ? toEmailAudienceForm(audience) : EMPTY_EMAIL_AUDIENCE_FORM,
     [audience],
   )
-  const [form, setForm] = useState<EmailAudienceFormState>(saved)
+  const form = useZodForm(emailAudienceFormSchema, { defaultValues: saved })
+  // The watched values are always complete: every field has a default.
+  const values = useWatch({ control: form.control }) as EmailAudienceFormState
 
   useEffect(() => {
-    setForm(saved)
-  }, [saved])
+    form.reset(saved)
+  }, [saved, form])
 
   const createMutation = useCreateEmailAudience()
   const updateMutation = useUpdateEmailAudience()
   const deleteMutation = useDeleteEmailAudience()
   const previewMutation = usePreviewEmailAudience()
 
-  const isDirty = isEmailAudienceFormDirty(form, saved)
-  const isSaving = createMutation.isPending || updateMutation.isPending
+  const isDirty = isEmailAudienceFormDirty(values, saved)
 
-  const patch = (update: Partial<EmailAudienceFormState>) =>
-    setForm((current) => ({ ...current, ...update }))
-
-  const save = async () => {
-    const input = toEmailAudienceInput(form)
+  /** The form's submit handler. Runs once the schema passes. */
+  const save = async (submitted: EmailAudienceFormState) => {
+    const input = toEmailAudienceInput(submitted)
     try {
       const result = audience
         ? await updateMutation.mutateAsync({
@@ -81,7 +83,7 @@ export const useEmailAudienceEditor = ({
 
   const preview = async () => {
     try {
-      await previewMutation.mutateAsync(toEmailAudienceInput(form))
+      await previewMutation.mutateAsync(toEmailAudienceInput(values))
     } catch (error) {
       notify.error('Failed to evaluate audience', error)
     }
@@ -89,14 +91,13 @@ export const useEmailAudienceEditor = ({
 
   return {
     form,
-    patch,
+    values,
     isDirty,
-    isSaving,
     isDeleting: deleteMutation.isPending,
     save,
     remove,
     preview,
-    previewInput: toEmailAudienceInput(form),
+    previewInput: toEmailAudienceInput(values),
     previewResult: previewMutation.data ?? null,
     isPreviewing: previewMutation.isPending,
   }

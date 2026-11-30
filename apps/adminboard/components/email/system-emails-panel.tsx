@@ -12,22 +12,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@virtality/ui/components/card'
-import { Mail, Send } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { useState } from 'react'
-import { Input } from '@virtality/ui/components/input'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { notify } from '@/lib/notify'
+import { SystemEmailSendForm } from './system-email-send-form'
 import {
   useEmailTemplate,
   useEmailTemplatePreview,
   useEmailTemplates,
-  useSendEmailTemplate,
 } from '@virtality/react-query'
 
 export const SystemEmailsPanel = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [recipientEmail, setRecipientEmail] = useState('')
 
   const templatesQuery = useEmailTemplates()
   const { data: templates, isLoading: templatesLoading } = templatesQuery
@@ -35,7 +31,6 @@ export const SystemEmailsPanel = () => {
   const { data: templateDetail, isLoading: detailLoading } =
     useEmailTemplate(selectedId)
   const { data: preview } = useEmailTemplatePreview(selectedId)
-  const sendEmailMutation = useSendEmailTemplate()
 
   const selectedTemplate = templates?.find(
     (template) => template.id === selectedId,
@@ -43,30 +38,6 @@ export const SystemEmailsPanel = () => {
 
   const handleSelectTemplate = (id: string) => {
     setSelectedId(id)
-  }
-
-  const handleSendEmail = (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!selectedId || !recipientEmail?.includes('@')) {
-      notify.error('Please enter a valid email address')
-      return
-    }
-
-    sendEmailMutation.mutate(
-      {
-        templateId: selectedId,
-        recipientEmail: recipientEmail.trim(),
-      },
-      {
-        onSuccess: () => {
-          notify.success(`Email sent to ${recipientEmail.trim()}`)
-          setRecipientEmail('')
-        },
-        onError: (error: unknown) => {
-          notify.error('Failed to send email', error)
-        },
-      },
-    )
   }
 
   if (templatesLoading) {
@@ -183,34 +154,7 @@ export const SystemEmailsPanel = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form
-                  onSubmit={handleSendEmail}
-                  className='flex flex-col gap-3 sm:flex-row sm:items-end'
-                >
-                  <div className='flex-1'>
-                    <label
-                      htmlFor='system-recipient-email'
-                      className='text-muted-foreground mb-1.5 block text-sm font-medium'
-                    >
-                      Recipient email
-                    </label>
-                    <Input
-                      id='system-recipient-email'
-                      type='text'
-                      placeholder='recipient@example.com'
-                      value={recipientEmail}
-                      onChange={(event) =>
-                        setRecipientEmail(event.target.value)
-                      }
-                      className='w-full'
-                      required
-                    />
-                  </div>
-                  <Button type='submit' disabled={sendEmailMutation.isPending}>
-                    <Send className='mr-2 size-4' />
-                    {sendEmailMutation.isPending ? 'Sending...' : 'Send'}
-                  </Button>
-                </form>
+                <SystemEmailSendForm templateId={selectedId} />
               </CardContent>
             </Card>
           </>

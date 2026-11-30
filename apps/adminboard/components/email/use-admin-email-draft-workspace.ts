@@ -6,6 +6,7 @@ import {
 } from '@/lib/admin-email-draft-actions'
 import { useAdminEmailDraftPreview } from '@virtality/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import { useForm, useWatch, type Path } from 'react-hook-form'
 import {
   toDraftFormState,
   useAdminEmailDraftActions,
@@ -26,7 +27,7 @@ type UseAdminEmailDraftWorkspaceInput = DraftWorkspaceCallbacks & {
 }
 
 /**
- * Form state, dirty tracking, preview/archive dialog state and every draft
+ * Form state (react-hook-form), dirty tracking, preview/archive dialog state and every draft
  * action for one draft — shared by all composer layouts so they only differ
  * in how they arrange the same pieces.
  */
@@ -35,7 +36,11 @@ export const useAdminEmailDraftWorkspace = ({
   isArchived,
   ...callbacks
 }: UseAdminEmailDraftWorkspaceInput) => {
-  const [form, setForm] = useState(() => toDraftFormState(draft))
+  const draftForm = useForm<DraftFormState>({
+    defaultValues: toDraftFormState(draft),
+  })
+  // The watched values are always complete: every field has a default.
+  const form = useWatch({ control: draftForm.control }) as DraftFormState
   const [previewOpen, setPreviewOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
 
@@ -62,7 +67,7 @@ export const useAdminEmailDraftWorkspace = ({
   const savedAt = new Date(draft.updatedAt).getTime()
 
   useEffect(() => {
-    setForm(toDraftFormState(draft))
+    draftForm.reset(toDraftFormState(draft))
     setPreviewOpen(false)
     setArchiveOpen(false)
   }, [draft.id, savedAt])
@@ -92,8 +97,13 @@ export const useAdminEmailDraftWorkspace = ({
     void refetchPreview()
   }
 
-  const patch = (update: Partial<DraftFormState>) =>
-    setForm((current) => ({ ...current, ...update }))
+  const patch = (update: Partial<DraftFormState>) => {
+    for (const [name, value] of Object.entries(update)) {
+      draftForm.setValue(name as Path<DraftFormState>, value, {
+        shouldDirty: true,
+      })
+    }
+  }
 
   const readOnly = isAdminEmailDraftReadOnly({
     isArchived,

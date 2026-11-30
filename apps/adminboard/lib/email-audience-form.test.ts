@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   describeEmailAudienceRule,
+  EMPTY_EMAIL_AUDIENCE_FORM,
+  emailAudienceFormSchema,
   isEmailAudienceFormDirty,
   toEmailAudienceForm,
   toEmailAudienceInput,
@@ -61,5 +63,46 @@ describe('email audience form', () => {
         0,
       ),
     ).toBe('No sources yet')
+  })
+})
+
+describe('emailAudienceFormSchema', () => {
+  const issues = (form: typeof EMPTY_EMAIL_AUDIENCE_FORM) =>
+    emailAudienceFormSchema
+      .safeParse(form)
+      .error?.issues.map((issue) => [issue.path[0], issue.message])
+
+  it('accepts a named audience with valid pins', () => {
+    expect(
+      issues({
+        ...EMPTY_EMAIL_AUDIENCE_FORM,
+        name: 'Clinics',
+        includeText: 'a@b.co\nc@d.co',
+      }),
+    ).toBeUndefined()
+  })
+
+  it('asks for a name and names the bad pin', () => {
+    expect(
+      issues({
+        ...EMPTY_EMAIL_AUDIENCE_FORM,
+        name: '  ',
+        excludeText: 'a@b.co, not-an-email',
+      }),
+    ).toEqual([
+      ['name', 'Enter a name'],
+      ['excludeText', 'not-an-email is not a valid email address'],
+    ])
+  })
+
+  it('caps the pins', () => {
+    const tooMany = Array.from({ length: 201 }, (_, i) => `p${i}@b.co`)
+    expect(
+      issues({
+        ...EMPTY_EMAIL_AUDIENCE_FORM,
+        name: 'Big',
+        includeText: tooMany.join('\n'),
+      }),
+    ).toEqual([['includeText', 'Pin at most 200 emails']])
   })
 })

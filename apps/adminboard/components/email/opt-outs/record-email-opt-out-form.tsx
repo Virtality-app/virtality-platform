@@ -1,21 +1,19 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
+import { Form, FormInput, FormSelect } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+  EMAIL_OPT_OUT_DEFAULTS,
+  emailOptOutFormSchema,
+} from '@/lib/email-recipient-form'
+import { notify } from '@/lib/notify'
 import { useRecordEmailOptOut } from '@virtality/react-query'
 import type { EmailOptOutScope } from '@virtality/shared/types'
 import { listAdminEmailTopics } from '@virtality/shared/utils'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
 import { ShieldOff } from 'lucide-react'
-import { useState } from 'react'
-import { notify } from '@/lib/notify'
+import type { z } from 'zod/v4'
 
 const topics = listAdminEmailTopics()
 
@@ -27,27 +25,20 @@ type RecordEmailOptOutFormProps = {
 export const RecordEmailOptOutForm = ({
   onRecorded,
 }: RecordEmailOptOutFormProps) => {
-  const [email, setEmail] = useState('')
-  const [scope, setScope] = useState<EmailOptOutScope>('all')
-  const [note, setNote] = useState('')
-  const recordMutation = useRecordEmailOptOut()
+  const { mutateAsync: recordOptOut } = useRecordEmailOptOut()
+  const form = useZodForm(emailOptOutFormSchema, {
+    defaultValues: EMAIL_OPT_OUT_DEFAULTS,
+  })
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!email.includes('@')) {
-      notify.error('Enter a valid email')
-      return
-    }
-
+  const onSubmit = async ({
+    email,
+    scope,
+    note,
+  }: z.output<typeof emailOptOutFormSchema>) => {
     try {
-      await recordMutation.mutateAsync({
-        email: email.trim(),
-        scope,
-        note: note.trim() ? note : null,
-      })
-      notify.success('Opt-out recorded')
-      setEmail('')
-      setNote('')
+      await recordOptOut({ email, scope: scope as EmailOptOutScope, note })
+      notify.success(`Opt-out recorded for ${email}`)
+      form.reset(EMAIL_OPT_OUT_DEFAULTS)
       onRecorded?.()
     } catch (error) {
       notify.error('Failed to record opt-out', error)
@@ -55,55 +46,37 @@ export const RecordEmailOptOutForm = ({
   }
 
   return (
-    <form onSubmit={handleSubmit} className='space-y-3'>
-      <div>
-        <Label className='text-muted-foreground text-sm font-medium'>
-          Email
-        </Label>
-        <Input
-          className='mt-1'
-          type='email'
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder='person@example.com'
-        />
-      </div>
-      <div>
-        <Label className='text-muted-foreground text-sm font-medium'>
-          Scope
-        </Label>
-        <Select
-          value={scope}
-          onValueChange={(value) => setScope(value as EmailOptOutScope)}
-        >
-          <SelectTrigger className='mt-1'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value='all'>All admin emails</SelectItem>
-            {topics.map((topic) => (
-              <SelectItem key={topic.id} value={topic.id}>
-                {topic.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <Label className='text-muted-foreground text-sm font-medium'>
-          Note (optional)
-        </Label>
-        <Input
-          className='mt-1'
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder='e.g. asked via support on 12 Sep'
-        />
-      </div>
-      <Button type='submit' disabled={recordMutation.isPending}>
-        <ShieldOff className='mr-2 size-4' />
-        {recordMutation.isPending ? 'Recording...' : 'Record opt-out'}
-      </Button>
-    </form>
+    <Form form={form} onSubmit={onSubmit} className='space-y-4'>
+      <FormInput
+        control={form.control}
+        name='email'
+        label='Email'
+        type='email'
+        placeholder='person@example.com'
+        required
+      />
+      <FormSelect control={form.control} name='scope' label='Scope' required>
+        <SelectItem value='all'>All admin emails</SelectItem>
+        {topics.map((topic) => (
+          <SelectItem key={topic.id} value={topic.id}>
+            {topic.label}
+          </SelectItem>
+        ))}
+      </FormSelect>
+      <FormInput
+        control={form.control}
+        name='note'
+        label='Note'
+        description='Optional. Where the request came from.'
+        placeholder='e.g. asked via support on 12 Sep'
+      />
+      <p className='text-muted-foreground text-sm'>
+        This can&apos;t be undone.
+      </p>
+      <FormSubmitButton variant='destructive' pendingLabel='Recording…'>
+        <ShieldOff className='size-4' />
+        Record opt-out
+      </FormSubmitButton>
+    </Form>
   )
 }

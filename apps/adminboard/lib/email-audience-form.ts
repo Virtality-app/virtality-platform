@@ -1,8 +1,10 @@
 import {
   EMPTY_EMAIL_AUDIENCE_RULE,
+  MAX_EMAIL_AUDIENCE_PINS,
   type EmailAudienceRule,
   type EmailAudienceUserRole,
 } from '@virtality/shared/types'
+import { z } from 'zod/v4'
 import { parseRecipientsFromInput } from './admin-email-recipients'
 
 export type EmailAudienceFormState = {
@@ -12,6 +14,38 @@ export type EmailAudienceFormState = {
   includeText: string
   excludeText: string
 }
+
+const emailCheck = z.email()
+
+/** Pinned emails, one per line: at most the pin limit, every one valid. */
+const pinsField = z.string().superRefine((text, context) => {
+  const emails = parseRecipientsFromInput(text)
+  if (emails.length > MAX_EMAIL_AUDIENCE_PINS) {
+    context.addIssue({
+      code: 'custom',
+      message: `Pin at most ${MAX_EMAIL_AUDIENCE_PINS} emails`,
+    })
+    return
+  }
+  const invalid = emails.find((email) => !emailCheck.safeParse(email).success)
+  if (invalid) {
+    context.addIssue({
+      code: 'custom',
+      message: `${invalid} is not a valid email address`,
+    })
+  }
+})
+
+/** Checks the editor's fields before a save. The values keep their shape. */
+export const emailAudienceFormSchema = z.object({
+  name: z.string().refine((name) => name.trim() !== '', {
+    error: 'Enter a name',
+  }),
+  description: z.string(),
+  rule: z.custom<EmailAudienceRule>(),
+  includeText: pinsField,
+  excludeText: pinsField,
+})
 
 export type EmailAudienceFormSource = {
   name: string

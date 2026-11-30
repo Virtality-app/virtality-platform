@@ -1,19 +1,24 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { Form, FormInput } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import {
+  EMAIL_RECIPIENT_DEFAULTS,
+  emailRecipientFormSchema,
+} from '@/lib/email-recipient-form'
 import { FlaskConical } from 'lucide-react'
 import { useState } from 'react'
-import { notify } from '@/lib/notify'
 
 type TestSendPopoverProps = {
   isPending: boolean
+  /** Sends the test and reports its own toast. Resolves true when it went out. */
   onSend: (testRecipientEmail: string) => Promise<boolean>
   size?: 'sm' | 'default'
   className?: string
@@ -27,17 +32,13 @@ export const TestSendPopover = ({
   className,
 }: TestSendPopoverProps) => {
   const [open, setOpen] = useState(false)
-  const [email, setEmail] = useState('')
+  const form = useZodForm(emailRecipientFormSchema, {
+    defaultValues: EMAIL_RECIPIENT_DEFAULTS,
+  })
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!email.includes('@')) {
-      notify.error('Enter a valid test recipient email')
-      return
-    }
-    const sent = await onSend(email.trim())
-    if (sent) {
-      setEmail('')
+  const onSubmit = async ({ email }: { email: string }) => {
+    if (await onSend(email)) {
+      form.reset(EMAIL_RECIPIENT_DEFAULTS)
       setOpen(false)
     }
   }
@@ -56,26 +57,25 @@ export const TestSendPopover = ({
         </Button>
       </PopoverTrigger>
       <PopoverContent align='end' className='w-80'>
-        <form onSubmit={handleSubmit} className='space-y-3'>
-          <div>
-            <Label className='text-muted-foreground mb-1.5 block text-sm font-medium'>
-              Send a test to
-            </Label>
-            <Input
-              type='email'
-              autoFocus
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder='you@example.com'
-            />
-            <p className='text-muted-foreground mt-1 text-xs'>
-              Saves the draft first. Opt-out footer included.
-            </p>
-          </div>
-          <Button type='submit' size='sm' disabled={isPending}>
-            {isPending ? 'Sending…' : 'Send test'}
-          </Button>
-        </form>
+        <Form form={form} onSubmit={onSubmit} className='space-y-3'>
+          <FormInput
+            control={form.control}
+            name='email'
+            label='Send a test to'
+            description='Saves the draft first. Opt-out footer included.'
+            type='email'
+            autoFocus
+            placeholder='you@example.com'
+            required
+          />
+          <FormSubmitButton
+            size='sm'
+            pending={isPending}
+            pendingLabel='Sending…'
+          >
+            Send test
+          </FormSubmitButton>
+        </Form>
       </PopoverContent>
     </Popover>
   )
