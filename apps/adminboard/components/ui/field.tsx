@@ -45,11 +45,13 @@ function FieldContent({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-/** The field's label. `required` adds a red marker after the text. */
+/**
+ * The field's label. `required` adds a red marker after the text, drawn in
+ * CSS so it stays out of the label's accessible name.
+ */
 function FieldLabel({
   className,
   required,
-  children,
   ...props
 }: React.ComponentProps<typeof Label> & { required?: boolean }) {
   return (
@@ -57,17 +59,11 @@ function FieldLabel({
       data-slot='field-label'
       className={cn(
         'w-fit gap-1 leading-snug group-data-[disabled=true]/field:opacity-50',
+        required && "after:text-destructive after:content-['*']",
         className,
       )}
       {...props}
-    >
-      {children}
-      {required ? (
-        <span aria-hidden='true' className='text-destructive'>
-          *
-        </span>
-      ) : null}
-    </Label>
+    />
   )
 }
 

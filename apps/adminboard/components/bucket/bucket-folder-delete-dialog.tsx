@@ -1,15 +1,14 @@
 'use client'
 
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { bucketFolderOutcomeToast } from '@/lib/bucket-folder-outcome'
-import { notify } from '@/lib/notify'
 import {
   useBucketFolderPreview,
   useDeleteBucketFolder,
 } from '@virtality/react-query'
 import { type BucketFolderRow } from '@virtality/shared/utils'
-import { Spinner } from '@virtality/ui/components/spinner'
+import { BucketFolderObjectCount } from './bucket-folder-object-count'
 import { BucketFolderReferencedObjectsWarning } from './bucket-folder-referenced-objects-warning'
+import { notifyBucketFolderOutcome } from './notify-bucket-folder-outcome'
 
 type BucketFolderDeleteDialogProps = {
   open: boolean
@@ -44,20 +43,15 @@ export function BucketFolderDeleteDialog({
       onConfirm={async () => {
         if (!folder) return
         const outcome = await deleteFolder({ sourcePrefix: folder.prefix })
-        const toast = bucketFolderOutcomeToast('Deleted', outcome)
-        if (toast.kind === 'success') notify.success(toast.message)
-        else notify.warning(toast.message, { description: toast.description })
+        notifyBucketFolderOutcome('Deleted', outcome)
         onDeleted?.()
       }}
     >
-      {previewQuery.isLoading ? (
-        <Spinner />
-      ) : (
-        <p className='text-sm'>
-          {objectCount} Bucket Object{objectCount === 1 ? '' : 's'} will be
-          deleted.
-        </p>
-      )}
+      <BucketFolderObjectCount
+        isLoading={previewQuery.isLoading}
+        count={objectCount}
+        verb='deleted'
+      />
       <BucketFolderReferencedObjectsWarning
         referencedObjects={previewQuery.data?.referencedObjects ?? []}
         operation='delete'

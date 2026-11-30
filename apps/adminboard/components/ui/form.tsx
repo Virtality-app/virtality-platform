@@ -346,3 +346,34 @@ export function FormSwitch<
     </FormField>
   )
 }
+
+/** A file picker. The field holds the chosen `File`, or undefined. */
+export function FormFileInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformed = TFieldValues,
+>({
+  accept,
+  ...props
+}: HelperProps<TFieldValues, TName, TTransformed> & { accept?: string }) {
+  return (
+    <FormField {...props}>
+      {(field) => (
+        <Input
+          id={field.id}
+          name={field.name}
+          ref={field.ref}
+          onBlur={field.onBlur}
+          disabled={field.disabled}
+          aria-invalid={field['aria-invalid']}
+          aria-required={field['aria-required']}
+          type='file'
+          accept={accept}
+          onChange={(event) =>
+            field.onChange(event.target.files?.[0] ?? undefined)
+          }
+        />
+      )}
+    </FormField>
+  )
+}
