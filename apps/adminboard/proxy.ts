@@ -1,15 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { evaluateSessionGate } from '@/lib/session-gate'
 
-const { enabled } = process.env
-
 export async function proxy(request: NextRequest) {
-  const url = new URL(request.url)
-
-  if (url.pathname === '/userCreation' && (enabled === 'false' || true)) {
-    return NextResponse.redirect(new URL('/', request.url))
-  }
-
   const decision = await evaluateSessionGate(request.headers)
 
   if (decision === 'sign-in') {
@@ -25,6 +17,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!^$|api|_next/static|_next/image|favicon.ico|sign-up|userCreation|log-in|no-access|robots\\.txt).*)',
+    '/((?!^$|api|_next/static|_next/image|favicon.ico|sign-up|log-in|no-access|robots\\.txt).*)',
   ],
 }

@@ -3,10 +3,12 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Bell,
   Boxes,
+  Clapperboard,
   Contact,
   CreditCard,
   Dumbbell,
   Film,
+  FolderOpen,
   Grid3x3,
   Images,
   Languages,
@@ -19,7 +21,6 @@ import {
   Newspaper,
   Sparkles,
   TicketPercent,
-  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react'
@@ -48,13 +49,13 @@ export const sidebarNav: SidebarNavGroup[] = [
     ],
   },
   {
-    items: [{ title: 'Bucket', href: '/bucket', icon: Trash2 }],
+    items: [{ title: 'Bucket', href: '/bucket', icon: FolderOpen }],
   },
   {
     label: 'Content',
     items: [
       { title: 'Partner logos', href: '/partner-logos', icon: Images },
-      { title: 'Promo video', href: '/promo-video', icon: Film },
+      { title: 'Promo video', href: '/promo-video', icon: Clapperboard },
       { title: 'Mosaic', href: '/mosaic', icon: Grid3x3 },
       { title: 'Benefits', href: '/benefits', icon: Sparkles },
       { title: 'Features', href: '/features', icon: Layers },
