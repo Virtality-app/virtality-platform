@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentProps, ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import {
   Controller,
   FormProvider,
@@ -116,12 +116,15 @@ export function FormField<
   className,
   children,
 }: FormFieldProps<TFieldValues, TName, TTransformed>) {
+  // Unique per field instance: two forms on one page can share field names.
+  const instanceId = useId()
+
   return (
     <Controller
       control={control}
       name={name}
       render={({ field, fieldState }) => {
-        const id = `field-${field.name}`
+        const id = `${instanceId}-${field.name}`
         // Disabled here, not on the Controller: react-hook-form drops a
         // disabled field's value from the submit, which the schema then sees
         // as missing.

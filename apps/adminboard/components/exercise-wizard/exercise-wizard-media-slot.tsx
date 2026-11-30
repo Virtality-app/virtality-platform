@@ -5,7 +5,9 @@ import { ExerciseWizardMediaUploadTab } from '@/components/exercise-wizard/exerc
 import { ExerciseWizardThumbnailTab } from '@/components/exercise-wizard/exercise-wizard-thumbnail-tab'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useZodForm } from '@/components/ui/use-zod-form'
 import { objectKeyFromCdnUrl } from '@/lib/cdn-url-object-key'
+import { exerciseMediaUploadFormSchema } from '@/lib/exercise-media-upload-form'
 import {
   EXERCISE_WIZARD_IMAGE_UPLOAD_PREFIX,
   EXERCISE_WIZARD_VIDEO_UPLOAD_PREFIX,
@@ -17,6 +19,7 @@ import { useUploadBucketObjects } from '@virtality/react-query'
 import { bucketCdnUrl } from '@virtality/shared/utils'
 import { ImageIcon } from 'lucide-react'
 import { useState } from 'react'
+import type { z } from 'zod/v4'
 import { notify } from '@/lib/notify'
 
 type ExerciseWizardMediaSlotProps = {
@@ -48,31 +51,33 @@ export function ExerciseWizardMediaSlot({
 }: ExerciseWizardMediaSlotProps) {
   const [sourceMode, setSourceMode] = useState<SourceMode>('upload')
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [targetPrefix, setTargetPrefix] = useState(
-    slot === 'image'
-      ? EXERCISE_WIZARD_IMAGE_UPLOAD_PREFIX
-      : EXERCISE_WIZARD_VIDEO_UPLOAD_PREFIX,
-  )
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isReplacing, setIsReplacing] = useState(false)
   const uploadMutation = useUploadBucketObjects()
+  const uploadDefaults = {
+    targetPrefix:
+      slot === 'image'
+        ? EXERCISE_WIZARD_IMAGE_UPLOAD_PREFIX
+        : EXERCISE_WIZARD_VIDEO_UPLOAD_PREFIX,
+    file: undefined,
+  }
+  const uploadForm = useZodForm(exerciseMediaUploadFormSchema, {
+    defaultValues: uploadDefaults,
+  })
 
   const objectKey = cdnUrl ? objectKeyFromCdnUrl(cdnUrl) : null
   const pickerKind = slot === 'image' ? 'image' : 'mp4'
   const showThumbnailTab = slot === 'image'
 
-  const selectFile = (file: File | null) => {
-    setSelectedFile(file)
-    onPendingFileChange?.(file)
-    uploadMutation.reset()
+  const clearFile = () => {
+    uploadForm.reset({ ...uploadForm.getValues(), file: undefined })
+    onPendingFileChange?.(null)
   }
 
-  const handleUpload = async () => {
-    if (!selectedFile) {
-      notify.error('Select a file to upload.')
-      return
-    }
-
+  const upload = async ({
+    targetPrefix,
+    file: selectedFile,
+  }: z.output<typeof exerciseMediaUploadFormSchema>) => {
+    if (!selectedFile) return
     if (!displayName.trim()) {
       notify.error('Enter a display name on Identity before uploading media.')
       return
@@ -88,16 +93,16 @@ export function ExerciseWizardMediaSlot({
       const upload = outcome.uploads[0]
       if (!upload) {
         const failure = outcome.failures[0]
-        notify.error('Upload failed.', failure?.error)
+        notify.error('Upload failed', failure?.error)
         return
       }
 
       onCdnUrlChange(upload.cdnUrl)
-      selectFile(null)
+      clearFile()
       setIsReplacing(false)
       notify.success(`${label} uploaded.`)
     } catch (error) {
-      notify.error('Upload failed.', error)
+      notify.error('Upload failed', error)
     }
   }
 
@@ -118,7 +123,7 @@ export function ExerciseWizardMediaSlot({
               variant='outline'
               size='sm'
               onClick={() => {
-                selectFile(null)
+                clearFile()
                 setSourceMode('upload')
                 setIsReplacing(true)
               }}
@@ -185,12 +190,10 @@ export function ExerciseWizardMediaSlot({
           <TabsContent value='upload' className='pt-2'>
             <ExerciseWizardMediaUploadTab
               slot={slot}
-              targetPrefix={targetPrefix}
-              selectedFile={selectedFile}
+              control={uploadForm.control}
               isPending={uploadMutation.isPending}
-              onTargetPrefixChange={setTargetPrefix}
-              onSelectedFileChange={selectFile}
-              onUpload={() => void handleUpload()}
+              onFileChange={(file) => onPendingFileChange?.(file)}
+              onUpload={() => void uploadForm.handleSubmit(upload)()}
             />
           </TabsContent>
           <TabsContent value='pick' className='pt-2'>

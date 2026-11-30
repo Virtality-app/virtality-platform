@@ -1,65 +1,66 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { formatBucketUploadFileCount } from '@/lib/bucket-upload-display'
+import { FormField, FormInput } from '@/components/ui/form'
+import type { ExerciseMediaUploadFormValues } from '@/lib/exercise-media-upload-form'
 import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
 import { Spinner } from '@virtality/ui/components/spinner'
 import { Upload } from 'lucide-react'
+import type { Control } from 'react-hook-form'
 
 type ExerciseWizardMediaUploadTabProps = {
   slot: 'image' | 'video'
-  targetPrefix: string
-  selectedFile: File | null
+  control: Control<ExerciseMediaUploadFormValues>
   isPending: boolean
-  onTargetPrefixChange: (value: string) => void
-  onSelectedFileChange: (file: File | null) => void
+  onFileChange: (file: File | null) => void
   onUpload: () => void
 }
 
+/**
+ * Target folder and file for one media slot. It sits inside the wizard's
+ * own form, so Upload validates and runs instead of submitting.
+ */
 export function ExerciseWizardMediaUploadTab({
   slot,
-  targetPrefix,
-  selectedFile,
+  control,
   isPending,
-  onTargetPrefixChange,
-  onSelectedFileChange,
+  onFileChange,
   onUpload,
 }: ExerciseWizardMediaUploadTabProps) {
   const accept = slot === 'image' ? 'image/*' : 'video/mp4,video/*'
 
   return (
     <div className='space-y-3'>
-      <div className='flex flex-col gap-2'>
-        <Label htmlFor={`${slot}-upload-prefix`}>Target folder</Label>
-        <Input
-          id={`${slot}-upload-prefix`}
-          value={targetPrefix}
-          onChange={(event) => onTargetPrefixChange(event.target.value)}
-        />
-      </div>
-      <div className='flex flex-col gap-2'>
-        <Label htmlFor={`${slot}-upload-file`}>File</Label>
-        <Input
-          id={`${slot}-upload-file`}
-          type='file'
-          accept={accept}
-          className='file:text-foreground text-transparent'
-          onChange={(event) =>
-            onSelectedFileChange(event.target.files?.[0] ?? null)
-          }
-        />
-        {selectedFile ? (
-          <p className='text-muted-foreground text-xs'>
-            {formatBucketUploadFileCount(1)}: {selectedFile.name}
-          </p>
-        ) : null}
-      </div>
+      <FormInput
+        control={control}
+        name='targetPrefix'
+        label='Target folder'
+        autoComplete='off'
+      />
+      <FormField control={control} name='file' label='File' required>
+        {(field) => (
+          <Input
+            id={field.id}
+            name={field.name}
+            ref={field.ref}
+            onBlur={field.onBlur}
+            disabled={field.disabled}
+            aria-invalid={field['aria-invalid']}
+            type='file'
+            accept={accept}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              field.onChange(file)
+              onFileChange(file ?? null)
+            }}
+          />
+        )}
+      </FormField>
       <Button type='button' disabled={isPending} onClick={onUpload}>
         {isPending ? (
-          <Spinner className='mr-2 size-4' />
+          <Spinner className='size-4' />
         ) : (
-          <Upload className='mr-2 size-4' />
+          <Upload className='size-4' />
         )}
         Upload
       </Button>

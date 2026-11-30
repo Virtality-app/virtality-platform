@@ -45,7 +45,7 @@ export function ExerciseWizardThumbnailTab({
 
     try {
       const file = renameFileForExerciseDraftUpload(
-        exerciseThumbnailFile(generator.generated.blob, generator.form.format),
+        exerciseThumbnailFile(generator.generated.blob, generator.format),
         displayName,
       )
       const outcome = await uploadMutation.mutateAsync({
@@ -81,8 +81,6 @@ export function ExerciseWizardThumbnailTab({
       <ExerciseWizardThumbnailControls
         form={generator.form}
         disabled={isBusy}
-        onChange={generator.updateField}
-        onOrientation={generator.applyOrientation}
       />
       <div className='flex flex-wrap items-center gap-2'>
         <Button

@@ -31,7 +31,7 @@ export function ImmersiveVideoThumbnailSection({
   const isBusy = generator.isBusy || setThumbnail.isPending
 
   const saveBlob = async (blob: Blob) => {
-    const file = exerciseThumbnailFile(blob, generator.form.format)
+    const file = exerciseThumbnailFile(blob, generator.format)
     await setThumbnail.mutateAsync({ id: videoId, file })
     generator.clear()
     notify.success('Thumbnail saved.')
@@ -82,8 +82,6 @@ export function ImmersiveVideoThumbnailSection({
                 <ExerciseWizardThumbnailControls
                   form={generator.form}
                   disabled={isBusy}
-                  onChange={generator.updateField}
-                  onOrientation={generator.applyOrientation}
                 />
                 <div className='flex flex-wrap items-center gap-2'>
                   <Button

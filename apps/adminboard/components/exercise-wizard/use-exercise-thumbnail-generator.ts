@@ -1,27 +1,34 @@
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { exerciseThumbnailFormSchema } from '@/lib/exercise-thumbnail-form'
 import {
   EXERCISE_THUMBNAIL_DEFAULT_FORM,
-  EXERCISE_THUMBNAIL_ORIENTATION_PRESETS,
   captureExerciseThumbnail,
   formatExerciseThumbnailBytes,
-  parseExerciseThumbnailForm,
-  type ExerciseThumbnailFormState,
-  type ExerciseThumbnailOrientation,
+  type ExerciseThumbnailCaptureInput,
   type ExerciseThumbnailVideoSource,
 } from '@/lib/exercise-wizard-thumbnail'
 import { getErrorMessage } from '@/lib/get-error-message'
 import { useCallback, useEffect, useState } from 'react'
+import { useWatch } from 'react-hook-form'
 
 type GeneratedThumbnail = {
   blob: Blob
   previewUrl: string
 }
 
+/**
+ * Capture settings (a react-hook-form form, errors under each field) and
+ * the frame grabbed from the video with them. The settings render inside
+ * other forms, so they have no `<form>` of their own: `generate` validates
+ * and captures.
+ */
 export function useExerciseThumbnailGenerator(
   source: ExerciseThumbnailVideoSource | null,
 ) {
-  const [form, setForm] = useState<ExerciseThumbnailFormState>(
-    EXERCISE_THUMBNAIL_DEFAULT_FORM,
-  )
+  const form = useZodForm(exerciseThumbnailFormSchema, {
+    defaultValues: EXERCISE_THUMBNAIL_DEFAULT_FORM,
+  })
+  const format = useWatch({ control: form.control, name: 'format' })
   const [generated, setGenerated] = useState<GeneratedThumbnail | null>(null)
   const [status, setStatus] = useState('Ready')
   const [error, setError] = useState<string | null>(null)
@@ -46,27 +53,7 @@ export function useExerciseThumbnailGenerator(
     return () => URL.revokeObjectURL(generated.previewUrl)
   }, [generated])
 
-  const updateField = useCallback(
-    <K extends keyof ExerciseThumbnailFormState>(
-      field: K,
-      value: ExerciseThumbnailFormState[K],
-    ) => {
-      setForm((prev) => ({ ...prev, [field]: value }))
-    },
-    [],
-  )
-
-  const applyOrientation = useCallback(
-    (orientation: ExerciseThumbnailOrientation) => {
-      setForm((prev) => ({
-        ...prev,
-        ...EXERCISE_THUMBNAIL_ORIENTATION_PRESETS[orientation],
-      }))
-    },
-    [],
-  )
-
-  const generate = useCallback(async () => {
+  const capture = async (input: ExerciseThumbnailCaptureInput) => {
     if (!source) {
       setError('Pick or select a video first.')
       return
@@ -77,7 +64,6 @@ export function useExerciseThumbnailGenerator(
     setIsBusy(true)
 
     try {
-      const input = parseExerciseThumbnailForm(form)
       const blob = await captureExerciseThumbnail(source, input)
       setGenerated({ blob, previewUrl: URL.createObjectURL(blob) })
       setStatus(`Thumbnail ready (${formatExerciseThumbnailBytes(blob.size)}).`)
@@ -93,7 +79,9 @@ export function useExerciseThumbnailGenerator(
     } finally {
       setIsBusy(false)
     }
-  }, [form, source])
+  }
+
+  const generate = () => form.handleSubmit(capture)()
 
   const clear = useCallback(() => {
     setGenerated(null)
@@ -102,8 +90,7 @@ export function useExerciseThumbnailGenerator(
 
   return {
     form,
-    updateField,
-    applyOrientation,
+    format,
     generated,
     status,
     error,
