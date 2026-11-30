@@ -1,7 +1,13 @@
 import { formatBucketUploadFileCount } from '@/lib/bucket-upload-display'
 
 /** The files picked for upload, one truncated line each. */
-export function BucketUploadSelectedFiles({ files }: { files: File[] }) {
+export function BucketUploadSelectedFiles({
+  files,
+  testId = 'bucket-upload-selected-file',
+}: {
+  files: File[]
+  testId?: string
+}) {
   if (files.length === 0) return null
 
   return (
@@ -13,7 +19,7 @@ export function BucketUploadSelectedFiles({ files }: { files: File[] }) {
         {files.map((file, index) => (
           <li
             key={`${index}-${file.name}`}
-            data-testid='bucket-upload-selected-file'
+            data-testid={testId}
             className='text-muted-foreground truncate text-xs'
             title={file.name}
           >

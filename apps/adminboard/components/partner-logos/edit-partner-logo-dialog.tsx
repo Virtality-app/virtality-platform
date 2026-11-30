@@ -1,5 +1,6 @@
 'use client'
 
+import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -9,83 +10,58 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
+import { Form } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
+import { partnerLogoFormSchema } from '@/lib/partner-logo-form'
 import { DEFAULT_PARTNER_LOGO_CATEGORY } from '@/lib/partner-logos'
-import type {
-  PartnerLogoCategory,
-  PartnerLogoListItem,
-} from '@virtality/shared/types'
-import { bucketCdnUrl } from '@virtality/shared/utils'
 import { useUpdatePartnerLogo } from '@virtality/react-query'
+import type { PartnerLogoListItem } from '@virtality/shared/types'
 import { ImageIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { notify } from '@/lib/notify'
-import { PartnerLogoCategorySelect } from '@/components/partner-logos/partner-logo-category-select'
+import type { z } from 'zod/v4'
+import { PartnerLogoDetailsFields } from './partner-logo-details-fields'
+import { PartnerLogoImageField } from './partner-logo-image-field'
 
 type EditPartnerLogoDialogProps = {
   logo: PartnerLogoListItem | null
   onClose: () => void
 }
 
+const EMPTY_LOGO = {
+  objectKey: '',
+  alt: '',
+  category: DEFAULT_PARTNER_LOGO_CATEGORY,
+}
+
 export const EditPartnerLogoDialog = ({
   logo,
   onClose,
 }: EditPartnerLogoDialogProps) => {
-  const [objectKey, setObjectKey] = useState('')
-  const [alt, setAlt] = useState('')
-  const [category, setCategory] = useState<PartnerLogoCategory>(
-    DEFAULT_PARTNER_LOGO_CATEGORY,
-  )
   const [pickerOpen, setPickerOpen] = useState(false)
-  const { mutate: updatePartnerLogo, isPending } = useUpdatePartnerLogo()
+  const { mutateAsync: updatePartnerLogo } = useUpdatePartnerLogo()
+  const form = useZodForm(partnerLogoFormSchema, { defaultValues: EMPTY_LOGO })
 
   useEffect(() => {
-    if (!logo) {
-      return
-    }
-
-    setObjectKey(logo.objectKey)
-    setAlt(logo.alt)
-    setCategory(logo.category)
+    if (!logo) return
+    form.reset({
+      objectKey: logo.objectKey,
+      alt: logo.alt,
+      category: logo.category,
+    })
     setPickerOpen(false)
-  }, [logo])
+  }, [logo, form])
 
-  const handleSave = () => {
-    if (!logo) {
-      return
+  const onSubmit = async (values: z.output<typeof partnerLogoFormSchema>) => {
+    if (!logo) return
+    try {
+      await updatePartnerLogo({ id: logo.id, ...values })
+      notify.success('Partner logo updated')
+      onClose()
+    } catch (error) {
+      notify.error('Failed to update partner logo', error)
     }
-
-    const trimmedAlt = alt.trim()
-
-    if (!objectKey) {
-      notify.error('Select a bucket image before saving.')
-      return
-    }
-
-    if (!trimmedAlt) {
-      notify.error('Alt text is required.')
-      return
-    }
-
-    updatePartnerLogo(
-      {
-        id: logo.id,
-        objectKey,
-        alt: trimmedAlt,
-        category,
-      },
-      {
-        onSuccess: () => {
-          notify.success('Partner logo updated.')
-          onClose()
-        },
-        onError: (error: unknown) => {
-          notify.error('Failed to update partner logo.', error)
-        },
-      },
-    )
   }
 
   return (
@@ -93,9 +69,7 @@ export const EditPartnerLogoDialog = ({
       <Dialog
         open={logo !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            onClose()
-          }
+          if (!open) onClose()
         }}
       >
         <DialogContent className='max-w-lg overflow-hidden'>
@@ -108,82 +82,42 @@ export const EditPartnerLogoDialog = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className='flex min-w-0 flex-col gap-4'>
-            <div className='flex min-w-0 flex-col gap-2'>
-              <p className='text-sm font-medium'>Bucket Object</p>
-              <div className='flex items-center gap-3'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  disabled={isPending}
-                  onClick={() => setPickerOpen(true)}
-                >
-                  <ImageIcon className='mr-2 size-4' />
-                  Change image
-                </Button>
-                {objectKey ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={bucketCdnUrl(objectKey)}
-                    alt={alt || 'Selected logo'}
-                    className='block h-12 w-auto max-w-28 rounded'
-                  />
-                ) : null}
-              </div>
-              {objectKey ? (
-                <p
-                  className='text-muted-foreground truncate font-mono text-xs'
-                  title={objectKey}
-                >
-                  {objectKey}
-                </p>
-              ) : null}
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='edit-partner-logo-alt'>Alt text</Label>
-              <Input
-                id='edit-partner-logo-alt'
-                value={alt}
-                disabled={isPending}
-                onChange={(event) => setAlt(event.target.value)}
-                placeholder='Accessible description of the logo'
-              />
-            </div>
-
-            <PartnerLogoCategorySelect
-              id='edit-partner-logo-category'
-              value={category}
-              disabled={isPending}
-              onChange={setCategory}
-            />
-          </div>
-
-          <DialogFooter className='gap-2 sm:justify-end'>
+          <Form
+            form={form}
+            onSubmit={onSubmit}
+            className='flex min-w-0 flex-col gap-4'
+          >
             <Button
               type='button'
               variant='outline'
-              disabled={isPending}
-              onClick={onClose}
+              className='w-fit'
+              onClick={() => setPickerOpen(true)}
             >
-              Cancel
+              <ImageIcon className='size-4' />
+              Change image
             </Button>
-            <Button
-              type='button'
-              variant='primary'
-              disabled={isPending}
-              onClick={handleSave}
-            >
-              {isPending ? 'Saving...' : 'Save'}
-            </Button>
-          </DialogFooter>
+            <PartnerLogoImageField />
+            <PartnerLogoDetailsFields />
+
+            <DialogFooter className='gap-2 sm:justify-end'>
+              <Button type='button' variant='outline' onClick={onClose}>
+                Cancel
+              </Button>
+              <FormSubmitButton pendingLabel='Saving…'>Save</FormSubmitButton>
+            </DialogFooter>
+          </Form>
         </DialogContent>
       </Dialog>
 
       <BucketObjectPickerDialog
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        onSelect={setObjectKey}
+        onSelect={(objectKey) =>
+          form.setValue('objectKey', objectKey, {
+            shouldDirty: true,
+            shouldValidate: true,
+          })
+        }
       />
     </>
   )

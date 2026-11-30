@@ -71,6 +71,7 @@ type FieldBaseProps<
   description?: ReactNode
   /** Shows the required marker. The schema still decides what is valid. */
   required?: boolean
+  /** Disables the control. The value is still validated and submitted. */
   disabled?: boolean
   className?: string
 }
@@ -119,11 +120,15 @@ export function FormField<
     <Controller
       control={control}
       name={name}
-      disabled={disabled}
       render={({ field, fieldState }) => {
         const id = `field-${field.name}`
+        // Disabled here, not on the Controller: react-hook-form drops a
+        // disabled field's value from the submit, which the schema then sees
+        // as missing.
+        const fieldDisabled = disabled || field.disabled
         const controlElement = children({
           ...field,
+          disabled: fieldDisabled,
           id,
           'aria-invalid': fieldState.invalid,
           'aria-required': required || undefined,
@@ -143,7 +148,7 @@ export function FormField<
         return (
           <Field
             data-invalid={fieldState.invalid}
-            data-disabled={field.disabled}
+            data-disabled={fieldDisabled}
             orientation={inline ? 'horizontal' : 'vertical'}
             className={className}
           >

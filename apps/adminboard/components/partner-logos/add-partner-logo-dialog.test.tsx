@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
@@ -90,7 +96,7 @@ describe('AddPartnerLogoDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockUseCreatePartnerLogo.mockReturnValue({
-      mutate: vi.fn(),
+      mutateAsync: vi.fn(),
       isPending: false,
     })
     mockUseUploadBucketObjects.mockReturnValue({
@@ -136,14 +142,10 @@ describe('AddPartnerLogoDialog', () => {
     )
   })
 
-  it('queues multi-picked images and advances to the next assignment after save', () => {
-    const mutate = vi.fn(
-      (_input: unknown, options?: { onSuccess?: () => void }) => {
-        options?.onSuccess?.()
-      },
-    )
+  it('queues multi-picked images and advances to the next assignment after save', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
     mockUseCreatePartnerLogo.mockReturnValue({
-      mutate,
+      mutateAsync,
       isPending: false,
     })
 
@@ -160,16 +162,62 @@ describe('AddPartnerLogoDialog', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(mutate).toHaveBeenCalledWith(
-      {
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
         objectKey: 'logos/first.png',
         alt: 'First logo',
         category: 'strategic',
-      },
-      expect.any(Object),
+      }),
     )
-    expect(screen.getByText('logos/second.png')).toBeInTheDocument()
+    expect(await screen.findByText('logos/second.png')).toBeInTheDocument()
     expect(screen.getByText('Assigning logo 2 of 3.')).toBeInTheDocument()
     expect(screen.getByLabelText('Alt text')).toHaveValue('')
+  })
+})
+
+describe('AddPartnerLogoDialog validation', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('says what is missing instead of saving', async () => {
+    const mutateAsync = vi.fn()
+    mockUseCreatePartnerLogo.mockReturnValue({ mutateAsync, isPending: false })
+    mockUseUploadBucketObjects.mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+      reset: vi.fn(),
+    })
+    mockUsePartnerLogos.mockReturnValue({ data: [] })
+
+    render(<AddPartnerLogoDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await screen.findByText('Pick or upload an image'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Describe the logo for screen readers'),
+    ).toBeInTheDocument()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('asks for files before uploading', async () => {
+    const upload = vi.fn()
+    mockUseUploadBucketObjects.mockReturnValue({
+      isPending: false,
+      mutateAsync: upload,
+      reset: vi.fn(),
+    })
+
+    render(<AddPartnerLogoDialog open onOpenChange={vi.fn()} />)
+    // The first "Upload" is the (mocked) tab; the last is the panel's button.
+    const uploadButtons = screen.getAllByRole('button', { name: 'Upload' })
+    fireEvent.click(uploadButtons[uploadButtons.length - 1]!)
+
+    expect(
+      await screen.findByText('Choose at least one image'),
+    ).toBeInTheDocument()
+    expect(upload).not.toHaveBeenCalled()
   })
 })

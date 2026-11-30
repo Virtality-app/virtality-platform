@@ -1,5 +1,6 @@
 'use client'
 
+import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -9,19 +10,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Form, FormFileInput } from '@/components/ui/form'
+import { FormSubmitButton } from '@/components/ui/form-submit-button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { Spinner } from '@virtality/ui/components/spinner'
-import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { notify } from '@/lib/notify'
 import { PROMO_VIDEO_UPLOAD_PREFIX } from '@/lib/promo-video'
+import {
+  ASSIGN_PROMO_VIDEO_DEFAULTS,
+  assignPromoVideoFormSchema,
+} from '@/lib/promo-video-form'
 import {
   useAssignPromoVideo,
   useUploadBucketObjects,
 } from '@virtality/react-query'
+import { Spinner } from '@virtality/ui/components/spinner'
+import { cn } from '@/lib/utils'
 import { Film, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { notify } from '@/lib/notify'
+import { PromoVideoKeyField } from './promo-video-key-field'
 
 type AssignPromoVideoDialogProps = {
   open: boolean
@@ -30,95 +37,77 @@ type AssignPromoVideoDialogProps = {
 
 type SourceMode = 'pick' | 'upload'
 
-function isSourceMode(value: string): value is SourceMode {
-  return value === 'pick' || value === 'upload'
-}
-
 export const AssignPromoVideoDialog = ({
   open,
   onOpenChange,
 }: AssignPromoVideoDialogProps) => {
   const [sourceMode, setSourceMode] = useState<SourceMode>('pick')
-  const [objectKey, setObjectKey] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
-  const { mutate: assignPromoVideo, isPending: isSaving } =
-    useAssignPromoVideo()
+  const { mutateAsync: assignPromoVideo } = useAssignPromoVideo()
   const uploadMutation = useUploadBucketObjects()
+  const form = useZodForm(assignPromoVideoFormSchema, {
+    defaultValues: ASSIGN_PROMO_VIDEO_DEFAULTS,
+  })
 
-  const isPending = isSaving || uploadMutation.isPending
-
-  const resetForm = () => {
-    setObjectKey('')
-    setPickerOpen(false)
-    setSelectedFiles([])
-    setSourceMode('pick')
-    uploadMutation.reset()
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      form.reset(ASSIGN_PROMO_VIDEO_DEFAULTS)
+      setSourceMode('pick')
+      uploadMutation.reset()
+    }
+    onOpenChange(next)
   }
 
   useEffect(() => {
-    if (!open) {
-      resetForm()
+    if (!open) form.reset(ASSIGN_PROMO_VIDEO_DEFAULTS)
+  }, [open, form])
+
+  const chooseVideo = (objectKey: string) =>
+    form.setValue('objectKey', objectKey, {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+
+  const onSubmit = async ({ objectKey }: { objectKey: string }) => {
+    try {
+      await assignPromoVideo({ objectKey })
+      notify.success('Promo video assigned')
+      handleOpenChange(false)
+    } catch (error) {
+      notify.error('Failed to assign promo video', error)
     }
-  }, [open])
-
-  const handleSave = () => {
-    if (!objectKey) {
-      notify.error('Select or upload an MP4 before saving.')
-      return
-    }
-
-    assignPromoVideo(
-      { objectKey },
-      {
-        onSuccess: () => {
-          notify.success('Promo video assigned.')
-          onOpenChange(false)
-        },
-        onError: (error: unknown) => {
-          notify.error('Failed to assign promo video.', error)
-        },
-      },
-    )
-  }
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? [])
-    setSelectedFiles(files)
-    uploadMutation.reset()
   }
 
   const handleUpload = async () => {
-    if (selectedFiles.length === 0) {
-      notify.error('Select an MP4 file to upload.')
+    const file = form.getValues('file')
+    if (!file) {
+      form.setError('file', { message: 'Choose an MP4 file' })
       return
     }
 
     try {
       const outcome = await uploadMutation.mutateAsync({
         targetPrefix: PROMO_VIDEO_UPLOAD_PREFIX,
-        files: selectedFiles,
+        files: [file],
       })
-
-      if (outcome.uploads.length === 0) {
-        const firstFailure = outcome.failures[0]
-        notify.error('Upload failed.', firstFailure?.error)
+      const uploaded = outcome.uploads[0]
+      if (!uploaded) {
+        notify.error('Upload failed', outcome.failures[0]?.error)
         return
       }
 
-      const uploaded = outcome.uploads[0]
-      setObjectKey(uploaded.objectKey)
-      setSelectedFiles([])
+      chooseVideo(uploaded.objectKey)
+      form.setValue('file', undefined)
       setSourceMode('pick')
       notify.success('Video uploaded. Save to assign it to the landing page.')
     } catch (error) {
-      notify.error('Upload failed.', error)
+      notify.error('Upload failed', error)
     }
   }
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className='max-w-lg overflow-hidden'>
           <DialogHeader>
             <DialogTitle>Assign promo video</DialogTitle>
@@ -129,112 +118,73 @@ export const AssignPromoVideoDialog = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className='flex min-w-0 flex-col gap-4'>
+          <Form
+            form={form}
+            onSubmit={onSubmit}
+            className='flex min-w-0 flex-col gap-4'
+          >
             <Tabs
               value={sourceMode}
-              onValueChange={(value) => {
-                if (isSourceMode(value)) {
-                  setSourceMode(value)
-                }
-              }}
+              onValueChange={(value) => setSourceMode(value as SourceMode)}
             >
               <TabsList className='grid w-full grid-cols-2'>
-                <TabsTrigger value='pick' disabled={isPending}>
-                  Pick existing
-                </TabsTrigger>
-                <TabsTrigger value='upload' disabled={isPending}>
-                  Upload
-                </TabsTrigger>
+                <TabsTrigger value='pick'>Pick existing</TabsTrigger>
+                <TabsTrigger value='upload'>Upload</TabsTrigger>
               </TabsList>
-
-              <TabsContent value='pick' className='space-y-2'>
-                <p className='text-sm font-medium'>Bucket Object</p>
+              <TabsContent value='pick'>
                 <Button
                   type='button'
                   variant='outline'
-                  disabled={isPending}
                   onClick={() => setPickerOpen(true)}
                 >
-                  <Film className='mr-2 size-4' />
-                  {objectKey ? 'Change video' : 'Select MP4'}
+                  <Film className='size-4' />
+                  Select MP4
                 </Button>
               </TabsContent>
-
-              <TabsContent
-                value='upload'
-                className='flex min-w-0 flex-col gap-3'
-              >
-                <div className='flex min-w-0 flex-col gap-2'>
-                  <Label htmlFor='promo-video-upload-file'>MP4 video</Label>
-                  <Input
-                    id='promo-video-upload-file'
-                    type='file'
-                    accept='video/mp4,.mp4'
-                    className='file:text-foreground text-transparent'
-                    disabled={isPending}
-                    onChange={handleFileChange}
-                  />
-                  {selectedFiles[0] ? (
-                    <p
-                      className='text-muted-foreground truncate text-xs'
-                      title={selectedFiles[0].name}
-                    >
-                      {selectedFiles[0].name}
-                    </p>
-                  ) : null}
-                </div>
-
+              <TabsContent value='upload' className='flex flex-col gap-3'>
+                <FormFileInput
+                  control={form.control}
+                  name='file'
+                  label='MP4 video'
+                  accept='video/mp4,.mp4'
+                  className={cn(uploadMutation.isPending && 'opacity-60')}
+                />
                 <Button
                   type='button'
                   variant='outline'
-                  disabled={isPending || selectedFiles.length === 0}
-                  onClick={handleUpload}
+                  disabled={uploadMutation.isPending}
+                  onClick={() => void handleUpload()}
                 >
                   {uploadMutation.isPending ? (
                     <Spinner />
                   ) : (
-                    <Upload className='mr-2 size-4' />
+                    <Upload className='size-4' />
                   )}
                   Upload
                 </Button>
               </TabsContent>
             </Tabs>
 
-            {objectKey ? (
-              <p
-                className='text-muted-foreground truncate font-mono text-xs'
-                title={objectKey}
-              >
-                {objectKey}
-              </p>
-            ) : null}
-          </div>
+            <PromoVideoKeyField />
 
-          <DialogFooter className='flex justify-end gap-2'>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={isPending}
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type='button'
-              variant='primary'
-              disabled={isPending}
-              onClick={handleSave}
-            >
-              {isSaving ? 'Saving...' : 'Save'}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className='flex justify-end gap-2'>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => handleOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <FormSubmitButton pendingLabel='Saving…'>Save</FormSubmitButton>
+            </DialogFooter>
+          </Form>
         </DialogContent>
       </Dialog>
 
       <BucketObjectPickerDialog
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        onSelect={setObjectKey}
+        onSelect={chooseVideo}
         objectKind='mp4'
       />
     </>
