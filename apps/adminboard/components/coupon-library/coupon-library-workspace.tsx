@@ -114,15 +114,11 @@ export function CouponLibraryWorkspace({
   }
 
   if (couponsPending) {
-    return (
-      <div className='p-8'>
-        <p className='text-muted-foreground'>Loading Coupons...</p>
-      </div>
-    )
+    return <p className='text-muted-foreground'>Loading Coupons...</p>
   }
 
   return (
-    <div className='min-h-screen-with-header space-y-6 p-8'>
+    <div className='flex flex-col gap-6'>
       {couponList.length === 0 ? (
         <div className='rounded-xl border border-dashed p-8 text-center'>
           <p className='text-muted-foreground mb-4 text-sm'>

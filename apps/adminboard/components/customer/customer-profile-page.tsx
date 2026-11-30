@@ -6,10 +6,8 @@ import { CustomerProfileAuditTrail } from '@/components/customer/customer-profil
 import { CustomerProfileBillingActions } from '@/components/customer/customer-profile-billing-actions'
 import { CustomerProfileRail } from '@/components/customer/customer-profile-rail'
 import { CustomerProfileSubscriptions } from '@/components/customer/customer-profile-subscriptions'
-import { Button } from '@/components/ui/button'
+import PageHeader from '@/components/layout/page-header'
 import { useAdminCustomerProfile } from '@virtality/react-query'
-import { ArrowLeft } from 'lucide-react'
-import Link from 'next/link'
 
 type CustomerProfilePageProps = {
   userId: string
@@ -18,23 +16,23 @@ type CustomerProfilePageProps = {
 export function CustomerProfilePage({ userId }: CustomerProfilePageProps) {
   const { data: profile, isPending, isError } = useAdminCustomerProfile(userId)
 
+  const breadcrumbs = [{ label: 'Customers', href: '/customers' }]
+
   if (isPending) {
     return (
-      <div className='text-muted-foreground p-8 text-sm'>
-        Loading customer profile...
+      <div className='flex flex-col gap-6'>
+        <PageHeader breadcrumbs={breadcrumbs} title='Customer' />
+        <p className='text-muted-foreground text-sm'>
+          Loading customer profile...
+        </p>
       </div>
     )
   }
 
   if (isError || !profile) {
     return (
-      <div className='space-y-4 p-8'>
-        <Button asChild variant='ghost' size='sm' className='-ml-2 w-fit'>
-          <Link href='/customers'>
-            <ArrowLeft className='size-4' />
-            Customers
-          </Link>
-        </Button>
+      <div className='flex flex-col gap-6'>
+        <PageHeader breadcrumbs={breadcrumbs} title='Customer' />
         <p className='text-destructive text-sm'>
           Failed to load customer profile.
         </p>
@@ -43,15 +41,22 @@ export function CustomerProfilePage({ userId }: CustomerProfilePageProps) {
   }
 
   return (
-    <div className='flex min-h-[calc(100svh-4rem)] flex-col lg:flex-row'>
-      <CustomerProfileRail profile={profile} />
-      <main className='min-w-0 flex-1 space-y-10 p-6 lg:p-10'>
-        <CustomerProfileAccessGate profile={profile} />
-        <CustomerProfileAssignedVariant profile={profile} />
-        <CustomerProfileBillingActions profile={profile} />
-        <CustomerProfileSubscriptions profile={profile} />
-        <CustomerProfileAuditTrail profile={profile} />
-      </main>
+    <div className='flex flex-col gap-6'>
+      <PageHeader
+        breadcrumbs={breadcrumbs}
+        title={profile.name}
+        description={profile.email}
+      />
+      <div className='flex flex-col gap-8 lg:flex-row lg:items-start'>
+        <CustomerProfileRail profile={profile} />
+        <div className='min-w-0 flex-1 space-y-10'>
+          <CustomerProfileAccessGate profile={profile} />
+          <CustomerProfileAssignedVariant profile={profile} />
+          <CustomerProfileBillingActions profile={profile} />
+          <CustomerProfileSubscriptions profile={profile} />
+          <CustomerProfileAuditTrail profile={profile} />
+        </div>
+      </div>
     </div>
   )
 }

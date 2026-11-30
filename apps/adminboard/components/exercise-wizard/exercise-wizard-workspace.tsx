@@ -229,7 +229,7 @@ export function ExerciseWizardWorkspace({
 
   if (isError) {
     return (
-      <div className='p-8'>
+      <div>
         <p className='text-destructive'>Exercise draft could not be loaded.</p>
         <Button asChild variant='outline' className='mt-4'>
           <Link href={EXERCISE_WIZARD_EXERCISES_PATH}>Back to exercises</Link>
@@ -240,7 +240,7 @@ export function ExerciseWizardWorkspace({
 
   if (success) {
     return (
-      <div className='p-8'>
+      <div>
         <ExerciseWizardSuccessPanel
           displayName={success.displayName}
           rowCount={success.rowCount}
@@ -252,22 +252,17 @@ export function ExerciseWizardWorkspace({
   }
 
   return (
-    <div className='min-h-screen-with-header flex flex-col'>
-      <ExerciseWizardPageHeading title={EXERCISE_WIZARD_PAGE_TITLE} />
-      <div className='flex items-center justify-between gap-4 px-8 pt-4'>
-        <Button type='button' variant='ghost' asChild>
-          <Link href={EXERCISE_WIZARD_EXERCISES_PATH}>← Exercises</Link>
-        </Button>
-        <Button type='button' variant='outline' onClick={handleCancel}>
-          Cancel
-        </Button>
-      </div>
+    <div className='flex flex-col gap-6'>
+      <ExerciseWizardPageHeading
+        title={EXERCISE_WIZARD_PAGE_TITLE}
+        onCancel={handleCancel}
+      />
       <ExerciseWizardStepper
         currentStep={navigation.currentStep}
         canJumpToStep={navigation.canJumpToStep}
         onStepClick={goToStep}
       />
-      <div className='flex-1 px-8 py-8'>
+      <div className='flex-1'>
         {navigation.currentStep === 'identity' ? (
           <ExerciseWizardIdentityStep
             values={form}

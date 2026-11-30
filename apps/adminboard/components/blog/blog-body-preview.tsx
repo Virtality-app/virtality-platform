@@ -57,9 +57,9 @@ export function BlogBodyPreview({
         </div>
       )}
       <div className='space-y-2'>
-        <h1 className='text-3xl font-semibold tracking-tight'>
+        <h2 className='text-3xl font-semibold tracking-tight'>
           {title || 'Untitled'}
-        </h1>
+        </h2>
         {excerpt ? <p className='text-lg text-slate-600'>{excerpt}</p> : null}
       </div>
       <div className='space-y-4'>

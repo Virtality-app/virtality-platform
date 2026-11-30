@@ -4,6 +4,7 @@ import { BlogBodyEditor } from '@/components/blog/blog-body-editor'
 import { BlogBodyPreview } from '@/components/blog/blog-body-preview'
 import { BlogKindFields } from '@/components/blog/blog-kind-fields'
 import { BucketObjectPickerDialog } from '@/components/email/bucket-object-picker-dialog'
+import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { BLOG_UPLOAD_PREFIX } from '@/lib/blog'
 import { getErrorMessage } from '@/lib/get-error-message'
@@ -24,7 +25,7 @@ import type {
   BlogPostKind,
   BodyBlock,
 } from '@virtality/shared/types'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
@@ -194,7 +195,7 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
 
   if (isLoading || !state) {
     return (
-      <div className='text-muted-foreground min-h-screen-with-header flex items-center justify-center gap-2'>
+      <div className='text-muted-foreground flex items-center gap-2'>
         <Loader2 className='size-4 animate-spin' />
         Loading editor…
       </div>
@@ -203,7 +204,7 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
 
   if (error || !post) {
     return (
-      <div className='mx-auto max-w-3xl px-4 py-10'>
+      <div>
         <p className='text-destructive'>
           {getErrorMessage(error, 'Post not found.')}
         </p>
@@ -217,19 +218,12 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
   const slugLocked = post.slugLocked
 
   return (
-    <div className='min-h-screen-with-header mx-auto max-w-7xl px-4 py-6'>
-      <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
-        <div className='space-y-1'>
-          <Button asChild variant='ghost' size='sm' className='-ml-2'>
-            <Link href='/blog'>
-              <ArrowLeft className='size-4' />
-              Blog & News
-            </Link>
-          </Button>
-          <h1 className='text-3xl font-bold tracking-tight'>
-            {state.kind === 'news' ? 'Edit news item' : 'Edit post'}
-          </h1>
-          <p className='text-muted-foreground text-sm'>
+    <div className='flex flex-col gap-6'>
+      <PageHeader
+        breadcrumbs={[{ label: 'Blog & News', href: '/blog' }]}
+        title={state.kind === 'news' ? 'Edit news item' : 'Edit post'}
+        description={
+          <>
             Status: {post.status}
             {post.hasUnpublishedChanges ? ' · unpublished edits' : ''}
             {' · '}
@@ -240,83 +234,87 @@ export function BlogPostEditorPage({ postId }: BlogPostEditorPageProps) {
                 : saveState === 'error'
                   ? 'Save error'
                   : 'Autosave on'}
-          </p>
-        </div>
-        <div className='flex flex-wrap gap-2'>
-          {post.status === 'published' && post.hasUnpublishedChanges ? (
+          </>
+        }
+        actions={
+          <>
+            {post.status === 'published' && post.hasUnpublishedChanges ? (
+              <Button
+                type='button'
+                variant='outline'
+                disabled={isDiscarding}
+                onClick={async () => {
+                  try {
+                    const restored = await discard({
+                      id: post.id,
+                      expectedVersion: state.version,
+                    })
+                    hydratedId.current = null
+                    setState(toEditorState(restored))
+                    toast.success('Discarded unpublished edits.')
+                  } catch (err) {
+                    toast.error(getErrorMessage(err, 'Could not discard.'))
+                  }
+                }}
+              >
+                Discard changes
+              </Button>
+            ) : null}
+            {post.status === 'published' ? (
+              <Button
+                type='button'
+                variant='outline'
+                disabled={isUnpublishing}
+                onClick={async () => {
+                  try {
+                    await unpublish({
+                      id: post.id,
+                      expectedVersion: state.version,
+                    })
+                    hydratedId.current = null
+                    await refetch()
+                    toast.success('Unpublished.')
+                  } catch (err) {
+                    toast.error(getErrorMessage(err, 'Could not unpublish.'))
+                  }
+                }}
+              >
+                Unpublish
+              </Button>
+            ) : null}
             <Button
               type='button'
-              variant='outline'
-              disabled={isDiscarding}
+              disabled={isPublishing || post.status === 'archived'}
               onClick={async () => {
                 try {
-                  const restored = await discard({
-                    id: post.id,
+                  if (debounceRef.current) {
+                    clearTimeout(debounceRef.current)
+                  }
+                  const saved = await autosave({
+                    id: postId,
                     expectedVersion: state.version,
+                    ...toAutosaveFields(state),
                   })
-                  hydratedId.current = null
-                  setState(toEditorState(restored))
-                  toast.success('Discarded unpublished edits.')
-                } catch (err) {
-                  toast.error(getErrorMessage(err, 'Could not discard.'))
-                }
-              }}
-            >
-              Discard changes
-            </Button>
-          ) : null}
-          {post.status === 'published' ? (
-            <Button
-              type='button'
-              variant='outline'
-              disabled={isUnpublishing}
-              onClick={async () => {
-                try {
-                  await unpublish({
+                  await publish({
                     id: post.id,
-                    expectedVersion: state.version,
+                    expectedVersion: saved.version,
                   })
                   hydratedId.current = null
                   await refetch()
-                  toast.success('Unpublished.')
+                  toast.success('Published.')
                 } catch (err) {
-                  toast.error(getErrorMessage(err, 'Could not unpublish.'))
+                  toast.error(getErrorMessage(err, 'Could not publish.'))
                 }
               }}
             >
-              Unpublish
+              {isPublishing ? (
+                <Loader2 className='size-4 animate-spin' />
+              ) : null}
+              Publish
             </Button>
-          ) : null}
-          <Button
-            type='button'
-            disabled={isPublishing || post.status === 'archived'}
-            onClick={async () => {
-              try {
-                if (debounceRef.current) {
-                  clearTimeout(debounceRef.current)
-                }
-                const saved = await autosave({
-                  id: postId,
-                  expectedVersion: state.version,
-                  ...toAutosaveFields(state),
-                })
-                await publish({
-                  id: post.id,
-                  expectedVersion: saved.version,
-                })
-                hydratedId.current = null
-                await refetch()
-                toast.success('Published.')
-              } catch (err) {
-                toast.error(getErrorMessage(err, 'Could not publish.'))
-              }
-            }}
-          >
-            {isPublishing ? <Loader2 className='size-4 animate-spin' /> : null}
-            Publish
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <div className='grid gap-8 lg:grid-cols-2'>
         <div className='space-y-5'>

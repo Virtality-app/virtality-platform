@@ -52,7 +52,7 @@ const TrialRedeemCodeTable = ({ initialSearch }: TrialRedeemCodeTableProps) => {
   }
 
   return (
-    <div className='p-8'>
+    <div>
       <DataTableHeader
         table={table}
         globalFilter={globalFilter}

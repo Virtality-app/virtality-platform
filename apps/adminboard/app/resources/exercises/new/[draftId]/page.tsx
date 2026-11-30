@@ -1,3 +1,4 @@
+import PageContainer from '@/components/layout/page-container'
 import { ExerciseWizardWorkspace } from '@/components/exercise-wizard/exercise-wizard-workspace'
 
 export const dynamic = 'force-dynamic'
@@ -10,5 +11,9 @@ export default async function ExerciseWizardPage({
   params,
 }: ExerciseWizardPageProps) {
   const { draftId } = await params
-  return <ExerciseWizardWorkspace draftId={draftId} />
+  return (
+    <PageContainer>
+      <ExerciseWizardWorkspace draftId={draftId} />
+    </PageContainer>
+  )
 }

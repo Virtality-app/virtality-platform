@@ -143,7 +143,7 @@ const BucketBrowser = () => {
   }
 
   return (
-    <div className='flex min-w-0 flex-col gap-4 p-4 sm:p-8'>
+    <div className='flex min-w-0 flex-col gap-4'>
       <nav
         aria-label='Bucket breadcrumbs'
         className='flex min-w-0 flex-wrap items-center gap-1 text-sm'
