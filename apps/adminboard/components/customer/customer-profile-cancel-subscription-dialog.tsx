@@ -1,32 +1,23 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { useCancelPaidSubscription } from '@virtality/react-query'
-import { buildCancelPaidSubscriptionPreview } from '@virtality/shared/utils'
-import { useMemo, useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
+import { FormSelect } from '@/components/ui/form'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
 import {
   formatBillingMutationSuccessMessage,
   getCancelPaidSubscriptionPreviewPeriodEnd,
 } from '@/lib/admin-customer-actions'
-import type { AdminCustomerProfile } from '@virtality/shared/utils'
+import { BILLING_ACTION_DEFAULTS } from '@/lib/billing-action-form'
+import { cancelSubscriptionFormSchema } from '@/lib/customer-billing-forms'
+import { notify } from '@/lib/notify'
+import { useCancelPaidSubscription } from '@virtality/react-query'
+import {
+  buildCancelPaidSubscriptionPreview,
+  type AdminCustomerProfile,
+} from '@virtality/shared/utils'
+import { useWatch } from 'react-hook-form'
+import { BillingActionDialog } from './billing-action-dialog'
+import { BillingActionPreview } from './billing-action-preview'
 
 type CustomerProfileCancelSubscriptionDialogProps = {
   profile: AdminCustomerProfile
@@ -39,129 +30,54 @@ export function CustomerProfileCancelSubscriptionDialog({
   open,
   onOpenChange,
 }: CustomerProfileCancelSubscriptionDialogProps) {
-  const { mutate, isPending } = useCancelPaidSubscription()
-  const [reason, setReason] = useState('')
-  const [mode, setMode] = useState<'immediate' | 'period_end'>('period_end')
-  const [confirmed, setConfirmed] = useState(false)
-
-  const primaryPeriodEnd = getCancelPaidSubscriptionPreviewPeriodEnd(profile)
-
-  const preview = useMemo(
-    () =>
-      buildCancelPaidSubscriptionPreview({
-        mode,
-        periodEnd: primaryPeriodEnd,
-      }),
-    [mode, primaryPeriodEnd],
-  )
-
-  const canSubmit = reason.trim().length >= 3 && confirmed && !isPending
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!canSubmit) return
-
-    mutate(
-      {
-        userId: profile.userId,
-        reason: reason.trim(),
-        mode,
-      },
-      {
-        onSuccess: (result) => {
-          notify.success(formatBillingMutationSuccessMessage(result))
-          setReason('')
-          setConfirmed(false)
-          onOpenChange(false)
-        },
-        onError: (error) => {
-          notify.error('Failed to cancel subscription', error)
-        },
-      },
-    )
-  }
+  const { mutateAsync } = useCancelPaidSubscription()
+  const form = useZodForm(cancelSubscriptionFormSchema, {
+    defaultValues: { ...BILLING_ACTION_DEFAULTS, mode: 'period_end' },
+  })
+  const mode = useWatch({ control: form.control, name: 'mode' })
+  const preview = buildCancelPaidSubscriptionPreview({
+    mode,
+    periodEnd: getCancelPaidSubscriptionPreviewPeriodEnd(profile),
+  })
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>Cancel paid subscription</DialogTitle>
-            <DialogDescription>
-              Choose immediate cancellation or schedule cancellation at the
-              current period end.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className='space-y-4 py-4'>
-            <div>
-              <Label>Cancellation timing</Label>
-              <Select
-                value={mode}
-                onValueChange={(value) => {
-                  if (value === 'immediate' || value === 'period_end') {
-                    setMode(value)
-                  }
-                }}
-              >
-                <SelectTrigger className='mt-1'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='period_end'>At period end</SelectItem>
-                  <SelectItem value='immediate'>Immediately</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className='bg-muted rounded-lg p-3 text-sm'>
-              <p>{preview.confirmationMessage}</p>
-              {preview.prorationSummary ? (
-                <p className='text-muted-foreground mt-2'>
-                  {preview.prorationSummary}
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <Label htmlFor='cancel-subscription-reason'>Reason</Label>
-              <Input
-                id='cancel-subscription-reason'
-                className='mt-1'
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder='Support note for the audit trail'
-              />
-            </div>
-
-            <label className='flex items-start gap-2 text-sm'>
-              <input
-                type='checkbox'
-                className='mt-1'
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              <span>
-                I confirm the cancellation timing and consequences described
-                above.
-              </span>
-            </label>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type='submit' disabled={!canSubmit} variant='destructive'>
-              {isPending ? 'Canceling...' : 'Confirm cancellation'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <BillingActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Cancel paid subscription'
+      description='Cancel now, or schedule the cancellation for the end of the current period.'
+      form={form}
+      onSubmit={async ({ reason, mode }) => {
+        try {
+          const result = await mutateAsync({
+            userId: profile.userId,
+            reason,
+            mode,
+          })
+          notify.success(formatBillingMutationSuccessMessage(result))
+          onOpenChange(false)
+        } catch (error) {
+          notify.error('Failed to cancel subscription', error)
+        }
+      }}
+      confirmText='I confirm the cancellation timing and consequences described above.'
+      submitLabel='Confirm cancellation'
+      pendingLabel='Canceling…'
+      destructive
+    >
+      <FormSelect
+        control={form.control}
+        name='mode'
+        label='Cancellation timing'
+        required
+      >
+        <SelectItem value='period_end'>At period end</SelectItem>
+        <SelectItem value='immediate'>Immediately</SelectItem>
+      </FormSelect>
+      <BillingActionPreview
+        message={preview.confirmationMessage}
+        detail={preview.prorationSummary}
+      />
+    </BillingActionDialog>
   )
 }

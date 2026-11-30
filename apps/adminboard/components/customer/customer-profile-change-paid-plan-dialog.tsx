@@ -1,37 +1,24 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
+import { FormSelect } from '@/components/ui/form'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { formatBillingMutationSuccessMessage } from '@/lib/admin-customer-actions'
+import { BILLING_ACTION_DEFAULTS } from '@/lib/billing-action-form'
+import { changePaidPlanFormSchema } from '@/lib/customer-billing-forms'
+import { notify } from '@/lib/notify'
 import {
   useChangePaidPlan,
   usePreviewChangePaidPlan,
 } from '@virtality/react-query'
 import {
+  DEFAULT_PLAN_MONTHLY_PRICE_ID,
   SUPPORTED_DEFAULT_PLAN_PRICE_IDS,
   formatDefaultPlanPriceLabel,
-  DEFAULT_PLAN_MONTHLY_PRICE_ID,
 } from '@virtality/shared/utils'
-import { useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
-import { formatBillingMutationSuccessMessage } from '@/lib/admin-customer-actions'
-
-type SupportedProPlanPriceId = (typeof SUPPORTED_DEFAULT_PLAN_PRICE_IDS)[number]
+import { useWatch } from 'react-hook-form'
+import { BillingActionDialog } from './billing-action-dialog'
+import { BillingActionPreview } from './billing-action-preview'
 
 type CustomerProfileChangePaidPlanDialogProps = {
   userId: string
@@ -44,134 +31,66 @@ export function CustomerProfileChangePaidPlanDialog({
   open,
   onOpenChange,
 }: CustomerProfileChangePaidPlanDialogProps) {
-  const { mutate, isPending } = useChangePaidPlan()
-  const [reason, setReason] = useState('')
-  const [targetPriceId, setTargetPriceId] = useState<SupportedProPlanPriceId>(
-    DEFAULT_PLAN_MONTHLY_PRICE_ID,
-  )
-  const [confirmed, setConfirmed] = useState(false)
+  const { mutateAsync } = useChangePaidPlan()
+  const form = useZodForm(changePaidPlanFormSchema, {
+    defaultValues: {
+      ...BILLING_ACTION_DEFAULTS,
+      targetPriceId: DEFAULT_PLAN_MONTHLY_PRICE_ID,
+    },
+  })
+  const targetPriceId = useWatch({
+    control: form.control,
+    name: 'targetPriceId',
+  })
   const preview = usePreviewChangePaidPlan({
     userId,
     targetPriceId,
-    enabled: open && targetPriceId.length > 0,
+    enabled: open,
   })
 
-  const canSubmit =
-    reason.trim().length >= 3 && confirmed && !isPending && !preview.isLoading
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!canSubmit) return
-
-    mutate(
-      {
-        userId,
-        reason: reason.trim(),
-        targetPriceId,
-      },
-      {
-        onSuccess: (result) => {
+  return (
+    <BillingActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Change paid plan'
+      description="Pick Monthly or Yearly. The server maps it to this customer's Assigned Variant prices. A live paid plan switches at the next billing cycle. A customer with no payment method gets a Checkout link and stays on Free until they buy."
+      form={form}
+      onSubmit={async ({ reason, targetPriceId }) => {
+        try {
+          const result = await mutateAsync({ userId, reason, targetPriceId })
           notify.success(formatBillingMutationSuccessMessage(result))
           if (result.checkoutUrl) {
             void navigator.clipboard.writeText(result.checkoutUrl)
             notify.info('Checkout link copied to clipboard.')
           }
-          setReason('')
-          setConfirmed(false)
           onOpenChange(false)
-        },
-        onError: (error) => {
+        } catch (error) {
           notify.error('Failed to change paid plan', error)
-        },
-      },
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>Change paid plan</DialogTitle>
-            <DialogDescription>
-              Select Monthly or Yearly using the supported Default interval
-              tokens. The server remaps those tokens to this customer&apos;s
-              Assigned Variant Price ids when applying the change. Live paid
-              interval changes apply at the next billing cycle. Customers
-              without a payment method receive a Checkout link and stay on Free
-              until purchase completes.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className='space-y-4 py-4'>
-            <div>
-              <Label>Paid Default interval</Label>
-              <Select
-                value={targetPriceId}
-                onValueChange={(value) =>
-                  setTargetPriceId(value as SupportedProPlanPriceId)
-                }
-              >
-                <SelectTrigger className='mt-1'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SUPPORTED_DEFAULT_PLAN_PRICE_IDS.map((priceId) => (
-                    <SelectItem key={priceId} value={priceId}>
-                      {formatDefaultPlanPriceLabel(priceId)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {preview.data ? (
-              <div className='bg-muted rounded-lg p-3 text-sm'>
-                <p>{preview.data.confirmationMessage}</p>
-                {preview.data.prorationSummary ? (
-                  <p className='text-muted-foreground mt-2'>
-                    {preview.data.prorationSummary}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div>
-              <Label htmlFor='change-paid-plan-reason'>Reason</Label>
-              <Input
-                id='change-paid-plan-reason'
-                className='mt-1'
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder='Support note for the audit trail'
-              />
-            </div>
-
-            <label className='flex items-start gap-2 text-sm'>
-              <input
-                type='checkbox'
-                className='mt-1'
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              <span>I confirm the effective timing described above.</span>
-            </label>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type='submit' disabled={!canSubmit}>
-              {isPending ? 'Saving...' : 'Confirm change'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        }
+      }}
+      confirmText='I confirm the effective timing described above.'
+      submitLabel='Confirm change'
+      pendingLabel='Saving…'
+      submitDisabled={preview.isLoading}
+    >
+      <FormSelect
+        control={form.control}
+        name='targetPriceId'
+        label='Paid Default interval'
+        required
+      >
+        {SUPPORTED_DEFAULT_PLAN_PRICE_IDS.map((priceId) => (
+          <SelectItem key={priceId} value={priceId}>
+            {formatDefaultPlanPriceLabel(priceId)}
+          </SelectItem>
+        ))}
+      </FormSelect>
+      {preview.data ? (
+        <BillingActionPreview
+          message={preview.data.confirmationMessage}
+          detail={preview.data.prorationSummary}
+        />
+      ) : null}
+    </BillingActionDialog>
   )
 }

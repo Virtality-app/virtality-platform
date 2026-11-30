@@ -1,41 +1,24 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { useSetAccessGateTrial } from '@virtality/react-query'
-import {
-  isAccessGateOpenStatus,
-  isEntitlementExtensionDirection,
-  isEntitlementExtensionDurationUnit,
-  type AdminCustomerProfile,
-  type EntitlementExtensionDirection,
-  type EntitlementExtensionDurationUnit,
-} from '@virtality/shared/utils'
-import { useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
+import { FormInput, FormSelect } from '@/components/ui/form'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
 import { formatSetAccessGateTrialSuccessMessage } from '@/lib/access-gate-actions'
+import { BILLING_ACTION_DEFAULTS } from '@/lib/billing-action-form'
+import { setAccessGateTrialFormSchema } from '@/lib/customer-billing-forms'
 import {
   EXTENSION_DIRECTION_LABELS,
   EXTENSION_DIRECTIONS,
   EXTENSION_DURATION_UNIT_LABELS,
   EXTENSION_DURATION_UNITS,
 } from '@/lib/entitlement-extension'
+import { notify } from '@/lib/notify'
+import { useSetAccessGateTrial } from '@virtality/react-query'
+import {
+  isAccessGateOpenStatus,
+  type AdminCustomerProfile,
+} from '@virtality/shared/utils'
+import { BillingActionDialog } from './billing-action-dialog'
 
 type CustomerProfileSetAccessGateTrialDialogProps = {
   userId: string
@@ -50,165 +33,78 @@ export function CustomerProfileSetAccessGateTrialDialog({
   open,
   onOpenChange,
 }: CustomerProfileSetAccessGateTrialDialogProps) {
-  const { mutate, isPending } = useSetAccessGateTrial()
-  const [reason, setReason] = useState('')
-  const [amount, setAmount] = useState('14')
-  const [unit, setUnit] = useState<EntitlementExtensionDurationUnit>('days')
-  const [direction, setDirection] =
-    useState<EntitlementExtensionDirection>('extend')
-  const [confirmed, setConfirmed] = useState(false)
-
+  const { mutateAsync } = useSetAccessGateTrial()
+  const form = useZodForm(setAccessGateTrialFormSchema, {
+    defaultValues: {
+      ...BILLING_ACTION_DEFAULTS,
+      direction: 'extend',
+      amount: '14',
+      unit: 'days',
+    },
+  })
   const openGate =
     profile.accessGrant && isAccessGateOpenStatus(profile.accessGrant.status)
       ? profile.accessGrant
       : null
   const canReduce = openGate?.trialEnd != null
-  const title =
-    openGate?.trialEnd != null ? 'Extend trial access' : 'Issue trial access'
-
-  const parsedAmount = Number(amount)
-  const validAmount = Number.isInteger(parsedAmount) && parsedAmount > 0
-  const canSubmit =
-    reason.trim().length >= 3 && validAmount && confirmed && !isPending
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!canSubmit) return
-
-    mutate(
-      {
-        userId,
-        reason: reason.trim(),
-        amount: parsedAmount,
-        unit,
-        direction: canReduce ? direction : 'extend',
-      },
-      {
-        onSuccess: (result) => {
-          notify.success(formatSetAccessGateTrialSuccessMessage(result))
-          setReason('')
-          setAmount('14')
-          setUnit('days')
-          setDirection('extend')
-          setConfirmed(false)
-          onOpenChange(false)
-        },
-        onError: (error) => {
-          notify.error('Failed to update trial access', error)
-        },
-      },
-    )
-  }
+  const title = canReduce ? 'Extend trial access' : 'Issue trial access'
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>
-              Sets or adjusts the Access Gate trial clock directly in the
-              database. No Stripe call is made.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className='space-y-4 py-4'>
-            {canReduce ? (
-              <div>
-                <Label>Direction</Label>
-                <Select
-                  value={direction}
-                  onValueChange={(value) => {
-                    if (isEntitlementExtensionDirection(value)) {
-                      setDirection(value)
-                    }
-                  }}
-                >
-                  <SelectTrigger className='mt-1'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {EXTENSION_DIRECTIONS.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {EXTENSION_DIRECTION_LABELS[option]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <div>
-                <Label htmlFor='set-access-gate-trial-amount'>Duration</Label>
-                <Input
-                  id='set-access-gate-trial-amount'
-                  className='mt-1'
-                  value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
-                  inputMode='numeric'
-                />
-              </div>
-              <div>
-                <Label>Unit</Label>
-                <Select
-                  value={unit}
-                  onValueChange={(value) => {
-                    if (isEntitlementExtensionDurationUnit(value)) {
-                      setUnit(value)
-                    }
-                  }}
-                >
-                  <SelectTrigger className='mt-1'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {EXTENSION_DURATION_UNITS.map((durationUnit) => (
-                      <SelectItem key={durationUnit} value={durationUnit}>
-                        {EXTENSION_DURATION_UNIT_LABELS[durationUnit]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div>
-              <Label htmlFor='set-access-gate-trial-reason'>Reason</Label>
-              <Input
-                id='set-access-gate-trial-reason'
-                className='mt-1'
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder='Support note for the audit trail'
-              />
-            </div>
-            <label className='flex items-start gap-2 text-sm'>
-              <input
-                type='checkbox'
-                className='mt-1'
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              <span>
-                I confirm this customer should receive the selected trial access
-                change now.
-              </span>
-            </label>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type='submit' disabled={!canSubmit}>
-              {isPending ? 'Saving...' : title}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <BillingActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description='Sets or adjusts the Access Gate trial clock directly in the database. No Stripe call is made.'
+      form={form}
+      onSubmit={async ({ reason, amount, unit, direction }) => {
+        try {
+          const result = await mutateAsync({
+            userId,
+            reason,
+            amount,
+            unit,
+            direction: canReduce ? direction : 'extend',
+          })
+          notify.success(formatSetAccessGateTrialSuccessMessage(result))
+          onOpenChange(false)
+        } catch (error) {
+          notify.error('Failed to update trial access', error)
+        }
+      }}
+      confirmText='I confirm this customer should receive the selected trial access change now.'
+      submitLabel={title}
+      pendingLabel='Saving…'
+    >
+      {canReduce ? (
+        <FormSelect
+          control={form.control}
+          name='direction'
+          label='Direction'
+          required
+        >
+          {EXTENSION_DIRECTIONS.map((option) => (
+            <SelectItem key={option} value={option}>
+              {EXTENSION_DIRECTION_LABELS[option]}
+            </SelectItem>
+          ))}
+        </FormSelect>
+      ) : null}
+      <div className='grid gap-4 sm:grid-cols-2'>
+        <FormInput
+          control={form.control}
+          name='amount'
+          label='Duration'
+          inputMode='numeric'
+          required
+        />
+        <FormSelect control={form.control} name='unit' label='Unit' required>
+          {EXTENSION_DURATION_UNITS.map((durationUnit) => (
+            <SelectItem key={durationUnit} value={durationUnit}>
+              {EXTENSION_DURATION_UNIT_LABELS[durationUnit]}
+            </SelectItem>
+          ))}
+        </FormSelect>
+      </div>
+    </BillingActionDialog>
   )
 }

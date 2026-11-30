@@ -1,29 +1,17 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
+import { FormSelect } from '@/components/ui/form'
+import { SelectItem } from '@/components/ui/select'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { BILLING_ACTION_DEFAULTS } from '@/lib/billing-action-form'
+import { assignPlanVariantFormSchema } from '@/lib/customer-billing-forms'
+import { notify } from '@/lib/notify'
 import {
   useAssignablePlanVariants,
   useAssignPlanVariant,
 } from '@virtality/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
+import { useEffect } from 'react'
+import { BillingActionDialog } from './billing-action-dialog'
 
 type CustomerProfileAssignVariantDialogProps = {
   userId: string
@@ -38,141 +26,74 @@ export function CustomerProfileAssignVariantDialog({
   open,
   onOpenChange,
 }: CustomerProfileAssignVariantDialogProps) {
-  const { mutate, isPending } = useAssignPlanVariant()
+  const { mutateAsync } = useAssignPlanVariant()
   const variantsQuery = useAssignablePlanVariants(open)
-  const [variantName, setVariantName] = useState(currentVariant)
-  const [reason, setReason] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
+  const variants = variantsQuery.data?.variants ?? []
+  const form = useZodForm(assignPlanVariantFormSchema, {
+    defaultValues: { ...BILLING_ACTION_DEFAULTS, variantName: currentVariant },
+  })
 
   useEffect(() => {
-    if (!open) return
-    setVariantName(currentVariant)
-    setReason('')
-    setConfirmed(false)
-  }, [open, currentVariant])
+    if (open) {
+      form.reset({ ...BILLING_ACTION_DEFAULTS, variantName: currentVariant })
+    }
+  }, [open, currentVariant, form])
 
-  const variants = variantsQuery.data?.variants ?? []
-  const canSubmit =
-    variantName.trim().length > 0 &&
-    reason.trim().length >= 3 &&
-    confirmed &&
-    !isPending &&
-    !variantsQuery.isPending
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!canSubmit) return
-
-    mutate(
-      {
-        userId,
-        reason: reason.trim(),
-        variantName: variantName.trim(),
-      },
-      {
-        onSuccess: (result) => {
+  return (
+    <BillingActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Assign Plan variant'
+      description='Pick the Price pair this clinician is charged on Checkout and cycle plan changes.'
+      form={form}
+      onSubmit={async ({ reason, variantName }) => {
+        try {
+          const result = await mutateAsync({ userId, reason, variantName })
           notify.success(
             `Assigned Plan variant set to ${result.assignedDefaultVariant}.`,
           )
-          setReason('')
-          setConfirmed(false)
           onOpenChange(false)
-        },
-        onError: (error) => {
+        } catch (error) {
           notify.error('Failed to assign Plan variant', error)
-        },
-      },
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>Assign Plan variant</DialogTitle>
-            <DialogDescription>
-              Pick the Price pair this clinician should charge on Checkout and
-              cycle plan changes. Requires a reason and confirmation.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className='space-y-4 py-4'>
-            <div>
-              <Label>Variant</Label>
-              <Select
-                value={variantName}
-                onValueChange={setVariantName}
-                disabled={variantsQuery.isPending}
-              >
-                <SelectTrigger className='mt-1'>
-                  <SelectValue placeholder='Select a variant' />
-                </SelectTrigger>
-                <SelectContent>
-                  {variants.map((variant) => (
-                    <SelectItem key={variant.name} value={variant.name}>
-                      <span className='flex flex-col items-start gap-0.5'>
-                        <span>{variant.label}</span>
-                        <span className='text-muted-foreground text-xs'>
-                          {variant.secondaryLabel}
-                        </span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {variantsQuery.isError ? (
-                <p className='text-destructive mt-2 text-sm'>
-                  Failed to load assignable variants.
-                </p>
-              ) : null}
-              {variantsQuery.data && !variantsQuery.data.basicPresent ? (
-                <p className='text-muted-foreground mt-2 text-sm'>
-                  Catalog is missing the basic pair. Sandbox or Stripe catalog
-                  may be incomplete.
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <Label htmlFor='assign-plan-variant-reason'>Reason</Label>
-              <Input
-                id='assign-plan-variant-reason'
-                className='mt-1'
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder='Support note for the audit trail'
-              />
-            </div>
-
-            <label className='flex items-start gap-2 text-sm'>
-              <input
-                type='checkbox'
-                className='mt-1'
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              <span>
-                I confirm this Assigned Variant should apply to future Default
-                charges for this customer.
+        }
+      }}
+      confirmText='I confirm this Assigned Variant should apply to future Default charges for this customer.'
+      submitLabel='Assign variant'
+      pendingLabel='Assigning…'
+      submitDisabled={variantsQuery.isPending}
+    >
+      <div className='space-y-2'>
+        <FormSelect
+          control={form.control}
+          name='variantName'
+          label='Variant'
+          placeholder='Select a variant'
+          disabled={variantsQuery.isPending}
+          required
+        >
+          {variants.map((variant) => (
+            <SelectItem key={variant.name} value={variant.name}>
+              <span className='flex flex-col items-start gap-0.5'>
+                <span>{variant.label}</span>
+                <span className='text-muted-foreground text-xs'>
+                  {variant.secondaryLabel}
+                </span>
               </span>
-            </label>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type='submit' disabled={!canSubmit}>
-              {isPending ? 'Assigning...' : 'Assign variant'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            </SelectItem>
+          ))}
+        </FormSelect>
+        {variantsQuery.isError ? (
+          <p className='text-destructive text-sm'>
+            Failed to load assignable variants.
+          </p>
+        ) : null}
+        {variantsQuery.data && !variantsQuery.data.basicPresent ? (
+          <p className='text-muted-foreground text-sm'>
+            Catalog is missing the basic pair. Sandbox or Stripe catalog may be
+            incomplete.
+          </p>
+        ) : null}
+      </div>
+    </BillingActionDialog>
   )
 }

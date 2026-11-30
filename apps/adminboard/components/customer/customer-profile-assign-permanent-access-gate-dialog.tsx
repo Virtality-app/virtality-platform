@@ -1,21 +1,15 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
-import { useAssignPermanentAccessGate } from '@virtality/react-query'
-import { useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
+import { useZodForm } from '@/components/ui/use-zod-form'
 import { formatAssignPermanentAccessGateSuccessMessage } from '@/lib/access-gate-actions'
 import { TESTER_RECIPIENT_DIALOG_NOTE } from '@/lib/admin-customer-actions'
+import {
+  BILLING_ACTION_DEFAULTS,
+  billingActionFormSchema,
+} from '@/lib/billing-action-form'
+import { notify } from '@/lib/notify'
+import { useAssignPermanentAccessGate } from '@virtality/react-query'
+import { BillingActionDialog } from './billing-action-dialog'
 
 type CustomerProfileAssignPermanentAccessGateDialogProps = {
   userId: string
@@ -30,84 +24,36 @@ export function CustomerProfileAssignPermanentAccessGateDialog({
   onOpenChange,
   testerRecipient,
 }: CustomerProfileAssignPermanentAccessGateDialogProps) {
-  const { mutate, isPending } = useAssignPermanentAccessGate()
-  const [reason, setReason] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
-
-  const canSubmit = reason.trim().length >= 3 && confirmed && !isPending
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!canSubmit) return
-
-    mutate(
-      { userId, reason: reason.trim() },
-      {
-        onSuccess: (result) => {
-          notify.success(formatAssignPermanentAccessGateSuccessMessage(result))
-          setReason('')
-          setConfirmed(false)
-          onOpenChange(false)
-        },
-        onError: (error) => {
-          notify.error('Failed to assign permanent Access Gate', error)
-        },
-      },
-    )
-  }
+  const { mutateAsync } = useAssignPermanentAccessGate()
+  const form = useZodForm(billingActionFormSchema, {
+    defaultValues: BILLING_ACTION_DEFAULTS,
+  })
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>Assign permanent Access Gate</DialogTitle>
-            <DialogDescription>
-              Sets or creates a permanent Access Gate row with no trial clock.
-              This is bookkeeping only and does not unlock VR program launch.
-              {testerRecipient ? TESTER_RECIPIENT_DIALOG_NOTE : null}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className='space-y-4 py-4'>
-            <div>
-              <Label htmlFor='assign-access-gate-reason'>Reason</Label>
-              <Input
-                id='assign-access-gate-reason'
-                className='mt-1'
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder='Support note for the audit trail'
-              />
-            </div>
-            <label className='flex items-start gap-2 text-sm'>
-              <input
-                type='checkbox'
-                className='mt-1'
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              <span>
-                I confirm this customer should receive a permanent Access Gate
-                and understand this does not grant VR access.
-              </span>
-            </label>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type='submit' disabled={!canSubmit}>
-              {isPending ? 'Assigning...' : 'Assign permanent gate'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <BillingActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Assign permanent Access Gate'
+      description={
+        <>
+          Sets or creates a permanent Access Gate row with no trial clock. This
+          is bookkeeping only and does not unlock VR program launch.
+          {testerRecipient ? TESTER_RECIPIENT_DIALOG_NOTE : null}
+        </>
+      }
+      form={form}
+      onSubmit={async ({ reason }) => {
+        try {
+          const result = await mutateAsync({ userId, reason })
+          notify.success(formatAssignPermanentAccessGateSuccessMessage(result))
+          onOpenChange(false)
+        } catch (error) {
+          notify.error('Failed to assign permanent Access Gate', error)
+        }
+      }}
+      confirmText='I confirm this customer should receive a permanent Access Gate and understand this does not grant VR access.'
+      submitLabel='Assign permanent gate'
+      pendingLabel='Assigning…'
+    />
   )
 }

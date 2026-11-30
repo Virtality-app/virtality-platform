@@ -1,21 +1,16 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
+import { useZodForm } from '@/components/ui/use-zod-form'
+import { formatBillingMutationSuccessMessage } from '@/lib/admin-customer-actions'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@virtality/ui/components/input'
-import { Label } from '@virtality/ui/components/label'
+  BILLING_ACTION_DEFAULTS,
+  billingActionFormSchema,
+} from '@/lib/billing-action-form'
+import { notify } from '@/lib/notify'
 import { useAssignFreeAfterCancellation } from '@virtality/react-query'
 import { buildAssignFreeAfterCancellationPreview } from '@virtality/shared/utils'
-import { useState, type FormEvent } from 'react'
-import { notify } from '@/lib/notify'
-import { formatBillingMutationSuccessMessage } from '@/lib/admin-customer-actions'
+import { BillingActionDialog } from './billing-action-dialog'
+import { BillingActionPreview } from './billing-action-preview'
 
 const ASSIGN_FREE_AFTER_CANCELLATION_PREVIEW =
   buildAssignFreeAfterCancellationPreview()
@@ -31,93 +26,35 @@ export function CustomerProfileAssignFreeBillingDialog({
   open,
   onOpenChange,
 }: CustomerProfileAssignFreeBillingDialogProps) {
-  const { mutate, isPending } = useAssignFreeAfterCancellation()
-  const [reason, setReason] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
-
-  const canSubmit = reason.trim().length >= 3 && confirmed && !isPending
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!canSubmit) return
-
-    mutate(
-      {
-        userId,
-        reason: reason.trim(),
-      },
-      {
-        onSuccess: (result) => {
-          notify.success(formatBillingMutationSuccessMessage(result))
-          setReason('')
-          setConfirmed(false)
-          onOpenChange(false)
-        },
-        onError: (error) => {
-          notify.error('Failed to assign Free after cancellation', error)
-        },
-      },
-    )
-  }
+  const { mutateAsync } = useAssignFreeAfterCancellation()
+  const form = useZodForm(billingActionFormSchema, {
+    defaultValues: BILLING_ACTION_DEFAULTS,
+  })
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>Assign Free after cancellation</DialogTitle>
-            <DialogDescription>
-              Move the customer to permanent Free without granting another
-              trial. Live paid subscriptions are canceled immediately first.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className='space-y-4 py-4'>
-            <div className='bg-muted rounded-lg p-3 text-sm'>
-              <p>
-                {ASSIGN_FREE_AFTER_CANCELLATION_PREVIEW.confirmationMessage}
-              </p>
-            </div>
-
-            <div>
-              <Label htmlFor='assign-free-billing-reason'>Reason</Label>
-              <Input
-                id='assign-free-billing-reason'
-                className='mt-1'
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder='Support note for the audit trail'
-              />
-            </div>
-
-            <label className='flex items-start gap-2 text-sm'>
-              <input
-                type='checkbox'
-                className='mt-1'
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              <span>
-                I confirm this customer should receive permanent Free without a
-                trial period.
-              </span>
-            </label>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type='submit' disabled={!canSubmit}>
-              {isPending ? 'Assigning...' : 'Assign Free'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <BillingActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title='Assign Free after cancellation'
+      description='Move the customer to permanent Free without granting another trial. Live paid subscriptions are canceled immediately first.'
+      form={form}
+      onSubmit={async ({ reason }) => {
+        try {
+          const result = await mutateAsync({ userId, reason })
+          notify.success(formatBillingMutationSuccessMessage(result))
+          onOpenChange(false)
+        } catch (error) {
+          notify.error('Failed to assign Free after cancellation', error)
+        }
+      }}
+      confirmText='I confirm this customer should receive permanent Free without a trial period.'
+      submitLabel='Assign Free'
+      pendingLabel='Assigning…'
+      destructive
+    >
+      <BillingActionPreview
+        message={ASSIGN_FREE_AFTER_CANCELLATION_PREVIEW.confirmationMessage}
+      />
+    </BillingActionDialog>
   )
 }
