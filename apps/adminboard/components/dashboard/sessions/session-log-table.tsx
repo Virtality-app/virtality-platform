@@ -1,71 +1,80 @@
-import EmptyState from '@/components/shared/empty-state'
-import { cn } from '@/lib/utils'
-import type { SessionLogData } from '@/lib/dashboard-types'
-import { SessionLogPagination } from './session-log-pagination'
-import { SessionLogRow } from './session-log-row'
+'use client'
 
-const COLUMNS = [
-  'Started',
-  'Clinician',
-  'Patient',
-  'Type',
-  'What ran',
-  'Duration',
-  'Pain (NPRS)',
-]
+import EmptyState from '@/components/shared/empty-state'
+import ErrorState from '@/components/shared/error-state'
+import type { SessionLogRow } from '@/lib/dashboard-types'
+import { cn } from '@/lib/utils'
+import type { OnChangeFn, PaginationState } from '@tanstack/react-table'
+import {
+  DataTableBody,
+  DataTableFooter,
+} from '@virtality/ui/components/data-table'
+import { useResourceTable } from '@virtality/ui/lib/use-resource-table'
+import { sessionLogColumns } from './session-log-columns'
 
 type SessionLogTableProps = {
-  log: SessionLogData
+  /** One page of sessions; `total` counts every session that matches. */
+  rows: SessionLogRow[]
+  total: number
+  pagination: PaginationState
+  onPaginationChange: OnChangeFn<PaginationState>
+  isLoading: boolean
+  /** A new page or filter is loading; the old page stays, dimmed. */
   isFetching: boolean
-  onPageChange: (page: number) => void
+  error: unknown
+  onRetry: () => void
+  isRetrying: boolean
 }
 
 export function SessionLogTable({
-  log,
+  rows,
+  total,
+  pagination,
+  onPaginationChange,
+  isLoading,
   isFetching,
-  onPageChange,
+  error,
+  onRetry,
+  isRetrying,
 }: SessionLogTableProps) {
+  const { table } = useResourceTable({
+    tableId: 'session-log',
+    data: rows,
+    columns: sessionLogColumns,
+    getRowId: (row) => row.id,
+    serverPagination: { pagination, onPaginationChange, rowCount: total },
+  })
+
   return (
-    <div
-      className={cn(
-        'bg-card rounded-xl border transition-opacity',
-        isFetching && 'opacity-60',
-      )}
-    >
-      <div className='overflow-x-auto'>
-        <table className='w-full min-w-[960px] text-sm'>
-          <thead>
-            <tr className='bg-muted/50 text-muted-foreground border-b text-left text-xs uppercase'>
-              {COLUMNS.map((column) => (
-                <th key={column} scope='col' className='px-4 py-3 font-medium'>
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {log.rows.length === 0 ? (
-              <tr>
-                <td colSpan={COLUMNS.length}>
-                  <EmptyState
-                    className='border-0'
-                    title='No sessions match these filters.'
-                    description='Widen the date range or clear a filter.'
-                  />
-                </td>
-              </tr>
-            ) : (
-              log.rows.map((row) => <SessionLogRow key={row.id} row={row} />)
-            )}
-          </tbody>
-        </table>
-      </div>
-      <SessionLogPagination
-        page={log.page}
-        pageSize={log.pageSize}
-        total={log.total}
-        onPageChange={onPageChange}
+    <div>
+      <DataTableBody
+        table={table}
+        columns={sessionLogColumns}
+        className={cn(
+          'transition-opacity',
+          isFetching && !isLoading && 'opacity-60',
+        )}
+        isLoading={isLoading}
+        errorState={
+          error ? (
+            <ErrorState
+              className='rounded-none border-0'
+              title="Couldn't load session data."
+              error={error}
+              onRetry={onRetry}
+              isRetrying={isRetrying}
+            />
+          ) : undefined
+        }
+        emptyState={
+          <EmptyState
+            className='rounded-none border-0'
+            title='No sessions match these filters.'
+            description='Widen the date range or clear a filter.'
+          />
+        }
       />
+      <DataTableFooter table={table} />
     </div>
   )
 }

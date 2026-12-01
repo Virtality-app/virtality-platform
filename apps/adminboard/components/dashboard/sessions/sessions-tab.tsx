@@ -3,14 +3,11 @@
 import { useSessionLog } from '@virtality/react-query'
 import type { DashboardRange } from '@/lib/dashboard-range'
 import type { ClinicianActivity } from '@/lib/dashboard-types'
-import { DashboardQueryState } from '../dashboard-query-state'
 import { SessionTypeLegend } from '../session-type-legend'
 import { SessionLogFilters } from './session-log-filters'
 import { SessionLogTable } from './session-log-table'
-import {
-  SESSION_LOG_PAGE_SIZE,
-  useSessionLogFilters,
-} from './use-session-log-filters'
+import { useSessionLogFilters } from './use-session-log-filters'
+import { useSessionLogPagination } from './use-session-log-pagination'
 
 type SessionsTabProps = {
   range: DashboardRange
@@ -20,6 +17,7 @@ type SessionsTabProps = {
 
 export function SessionsTab({ range, allTime, clinicians }: SessionsTabProps) {
   const filters = useSessionLogFilters()
+  const pages = useSessionLogPagination(filters.page, filters.setPage)
   const log = useSessionLog({
     ...range,
     allTime,
@@ -28,7 +26,7 @@ export function SessionsTab({ range, allTime, clinicians }: SessionsTabProps) {
     saved: filters.saved,
     search: filters.debouncedSearch,
     page: filters.page,
-    pageSize: SESSION_LOG_PAGE_SIZE,
+    pageSize: pages.pageSize,
   })
 
   return (
@@ -54,15 +52,17 @@ export function SessionsTab({ range, allTime, clinicians }: SessionsTabProps) {
         </p>
         <SessionTypeLegend />
       </div>
-      <DashboardQueryState {...log}>
-        {(data) => (
-          <SessionLogTable
-            log={data}
-            isFetching={log.isFetching}
-            onPageChange={filters.setPage}
-          />
-        )}
-      </DashboardQueryState>
+      <SessionLogTable
+        rows={log.data?.rows ?? []}
+        total={log.data?.total ?? 0}
+        pagination={pages.pagination}
+        onPaginationChange={pages.onPaginationChange}
+        isLoading={log.isPending}
+        isFetching={log.isFetching}
+        error={log.isError ? log.error : null}
+        onRetry={() => void log.refetch()}
+        isRetrying={log.isRefetching}
+      />
     </div>
   )
 }

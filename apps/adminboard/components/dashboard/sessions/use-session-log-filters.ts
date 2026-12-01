@@ -2,8 +2,6 @@ import { useCallback, useState } from 'react'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import type { SessionSavedFilter, SessionType } from '@/lib/dashboard-types'
 
-export const SESSION_LOG_PAGE_SIZE = 25
-
 export type SessionTypeFilter = SessionType | 'all'
 
 /** Type, saved, clinician, search and page for the session log; filters reset the page. */

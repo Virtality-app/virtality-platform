@@ -1,79 +1,55 @@
 'use client'
 
 import EmptyState from '@/components/shared/empty-state'
-import type { EmailOptOutScope } from '@virtality/shared/types'
-import { getEmailOptOutScopeLabel } from '@virtality/shared/utils'
-import { Badge } from '@virtality/ui/components/badge'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@virtality/ui/components/table'
-import { format } from 'date-fns'
-
-type OptOutRow = {
-  id: string
-  email: string
-  scope: EmailOptOutScope
-  source: 'recipient_link' | 'admin'
-  note: string | null
-  createdAt: string | Date
-}
+  DataTableBody,
+  DataTableFooter,
+  DataTableHeader,
+} from '@virtality/ui/components/data-table'
+import { useResourceTable } from '@virtality/ui/lib/use-resource-table'
+import {
+  emailOptOutColumns,
+  type EmailOptOutRow,
+} from './email-opt-out-columns'
 
 type EmailOptOutTableProps = {
-  optOuts: OptOutRow[]
+  optOuts: EmailOptOutRow[]
 }
 
-const sourceLabel: Record<OptOutRow['source'], string> = {
-  recipient_link: 'Email link',
-  admin: 'Admin',
-}
+export const EmailOptOutTable = ({ optOuts }: EmailOptOutTableProps) => {
+  const { table, globalFilter, setGlobalFilter } = useResourceTable({
+    tableId: 'email-opt-outs',
+    data: optOuts,
+    columns: emailOptOutColumns,
+    getRowId: (row) => row.id,
+  })
 
-export const EmailOptOutTable = ({ optOuts }: EmailOptOutTableProps) => (
-  <div className='overflow-x-auto rounded-lg border'>
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Email</TableHead>
-          <TableHead>Scope</TableHead>
-          <TableHead>Source</TableHead>
-          <TableHead>Recorded</TableHead>
-          <TableHead>Note</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {optOuts.length === 0 ? (
-          <TableRow className='hover:bg-transparent'>
-            <TableCell colSpan={5} className='p-0'>
-              <EmptyState
-                className='border-0'
-                title='No Opt-outs recorded.'
-                description='When a recipient asks not to receive email, record it here. Final Send skips them.'
-              />
-            </TableCell>
-          </TableRow>
-        ) : null}
-        {optOuts.map((optOut) => (
-          <TableRow key={optOut.id}>
-            <TableCell className='font-medium'>{optOut.email}</TableCell>
-            <TableCell>
-              <Badge variant={optOut.scope === 'all' ? 'default' : 'secondary'}>
-                {getEmailOptOutScopeLabel(optOut.scope)}
-              </Badge>
-            </TableCell>
-            <TableCell>{sourceLabel[optOut.source]}</TableCell>
-            <TableCell className='text-muted-foreground text-xs'>
-              {format(new Date(optOut.createdAt), 'MMM d, yyyy HH:mm')}
-            </TableCell>
-            <TableCell className='text-muted-foreground max-w-60 truncate text-xs'>
-              {optOut.note ?? ''}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  </div>
-)
+  return (
+    <div>
+      <DataTableHeader
+        table={table}
+        globalFilter={globalFilter}
+        setGlobalFilter={setGlobalFilter}
+      />
+      <DataTableBody
+        table={table}
+        columns={emailOptOutColumns}
+        emptyState={
+          optOuts.length === 0 ? (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Opt-outs recorded.'
+              description='When a recipient asks not to receive email, record it here. Final Send skips them.'
+            />
+          ) : (
+            <EmptyState
+              className='rounded-none border-0'
+              title='No Opt-outs match your search.'
+            />
+          )
+        }
+      />
+      <DataTableFooter table={table} />
+    </div>
+  )
+}

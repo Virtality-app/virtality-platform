@@ -48,10 +48,14 @@ export function writePersistedPageSize(
  * The first render uses the default so server and client markup match; the
  * stored value is applied after mount.
  */
-export function usePersistedPageSize(tableId: string) {
+export function usePersistedPageSize(
+  tableId: string,
+  /** Rows per page until the viewer picks another; one of `tablePageSizeOptions`. */
+  defaultPageSize: number = tableDefaults.pageSize,
+) {
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: tableDefaults.pageSize,
+    pageSize: defaultPageSize,
   })
   const hydratedRef = useRef(false)
 

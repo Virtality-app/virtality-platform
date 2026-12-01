@@ -3,6 +3,8 @@
 import {
   type ColumnDef,
   type ColumnFiltersState,
+  type OnChangeFn,
+  type PaginationState,
   type SortingState,
   type TableOptions,
   useReactTable,
@@ -23,6 +25,16 @@ type UseResourceTableOptions<TData> = {
   meta?: TableOptions<TData>['meta']
   /** Search text the table opens with, e.g. from a `?search=` link. */
   initialGlobalFilter?: string
+  /**
+   * The server pages, filters and orders the rows; `data` is one page.
+   * The table shows `rowCount` and reports page changes through
+   * `onPaginationChange` instead of paging `data` itself.
+   */
+  serverPagination?: {
+    pagination: PaginationState
+    onPaginationChange: OnChangeFn<PaginationState>
+    rowCount: number
+  }
 }
 
 export function useResourceTable<TData>({
@@ -33,6 +45,7 @@ export function useResourceTable<TData>({
   getRowId,
   meta,
   initialGlobalFilter = '',
+  serverPagination,
 }: UseResourceTableOptions<TData>) {
   'use no memo'
   const [sorting, setSorting] = useState<SortingState>([])
@@ -40,7 +53,10 @@ export function useResourceTable<TData>({
   const [rowSelection, setRowSelection] = useState({})
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
-  const { pagination, onPaginationChange } = usePersistedPageSize(tableId)
+  const persisted = usePersistedPageSize(tableId)
+  const pagination = serverPagination?.pagination ?? persisted.pagination
+  const onPaginationChange =
+    serverPagination?.onPaginationChange ?? persisted.onPaginationChange
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -61,6 +77,14 @@ export function useResourceTable<TData>({
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange,
     ...(enableColumnFilters ? { onColumnFiltersChange: setColumnFilters } : {}),
+    ...(serverPagination
+      ? {
+          manualPagination: true,
+          manualFiltering: true,
+          manualSorting: true,
+          rowCount: serverPagination.rowCount,
+        }
+      : {}),
     ...(getRowId ? { getRowId } : {}),
     ...(meta ? { meta } : {}),
   })

@@ -2,11 +2,16 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import {
   type ColumnDef,
   getCoreRowModel,
+  getPaginationRowModel,
   useReactTable,
 } from '@tanstack/react-table'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { DATA_TABLE_LOADING_ROW_COUNT, DataTableBody } from './data-table.js'
+import {
+  DATA_TABLE_LOADING_ROW_COUNT,
+  DataTableBody,
+  DataTableFooter,
+} from './data-table.js'
 
 type Row = { id: string; name: string }
 type CustomerRow = { userId: string; name: string }
@@ -134,5 +139,94 @@ describe('DataTableBody', () => {
     fireEvent.click(screen.getByText('Maria Kouros'))
 
     expect(rowNavigation).toHaveBeenCalledWith('usr_maria')
+  })
+
+  it('passes the clicked record to onRowClick, skipping rows it cannot click', () => {
+    const onRowClick = vi.fn()
+
+    function ClickHarness() {
+      const table = useReactTable({
+        data: [
+          { id: 'folder', name: 'Folder' },
+          { id: 'file', name: 'File' },
+        ],
+        columns,
+        getCoreRowModel: getCoreRowModel(),
+      })
+
+      return (
+        <DataTableBody
+          table={table}
+          columns={columns}
+          onRowClick={onRowClick}
+          isRowClickable={(row) => row.id === 'folder'}
+        />
+      )
+    }
+
+    render(<ClickHarness />)
+
+    fireEvent.click(screen.getByText('File'))
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('Folder'))
+    expect(onRowClick).toHaveBeenCalledWith({ id: 'folder', name: 'Folder' })
+    expect(screen.getByText('Folder').closest('tr')).toHaveClass(
+      'cursor-pointer',
+    )
+    expect(screen.getByText('File').closest('tr')).not.toHaveClass(
+      'cursor-pointer',
+    )
+  })
+
+  it('applies column meta classes to header and body cells', () => {
+    const alignedColumns: ColumnDef<Row>[] = [
+      {
+        accessorKey: 'name',
+        header: 'Count',
+        meta: { headerClassName: 'text-right', cellClassName: 'font-mono' },
+      },
+    ]
+
+    function MetaHarness() {
+      const table = useReactTable({
+        data: [{ id: '1', name: '42' }],
+        columns: alignedColumns,
+        getCoreRowModel: getCoreRowModel(),
+      })
+
+      return <DataTableBody table={table} columns={alignedColumns} />
+    }
+
+    render(<MetaHarness />)
+
+    expect(screen.getByRole('columnheader', { name: 'Count' })).toHaveClass(
+      'text-right',
+    )
+    expect(screen.getByRole('cell', { name: '42' })).toHaveClass('font-mono')
+  })
+})
+
+describe('DataTableFooter', () => {
+  it('counts every row on the server when the table pages manually', () => {
+    function ServerPagedHarness() {
+      const table = useReactTable({
+        data: [{ id: '1', name: 'Ada' }],
+        columns,
+        getCoreRowModel: getCoreRowModel(),
+        getPaginationRowModel: getPaginationRowModel(),
+        manualPagination: true,
+        rowCount: 137,
+        state: { pagination: { pageIndex: 0, pageSize: 25 } },
+      })
+
+      return <DataTableFooter table={table} />
+    }
+
+    render(<ServerPagedHarness />)
+
+    expect(screen.getByText('137 row(s)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
   })
 })

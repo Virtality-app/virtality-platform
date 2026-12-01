@@ -117,21 +117,6 @@ export const matchesEmailListFilter = (
   }
 }
 
-export const filterEmailListItems = (
-  items: EmailListItem[],
-  filter: EmailListFilter,
-  query: string,
-): EmailListItem[] => {
-  const needle = query.trim().toLowerCase()
-  return items.filter(
-    (item) =>
-      matchesEmailListFilter(item, filter) &&
-      (needle === '' ||
-        (item.subject.trim() || 'untitled').toLowerCase().includes(needle) ||
-        (item.audienceName ?? '').toLowerCase().includes(needle)),
-  )
-}
-
 export const getEmailListSubject = (item: EmailListItem): string =>
   item.subject.trim() ||
   (item.kind === 'draft' ? 'Untitled draft' : 'Untitled email')

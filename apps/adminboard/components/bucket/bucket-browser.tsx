@@ -11,7 +11,6 @@ import { BucketFolderDeleteDialog } from './bucket-folder-delete-dialog'
 import { BucketFolderMoveDialog } from './bucket-folder-move-dialog'
 import { BucketFolderRenameDialog } from './bucket-folder-rename-dialog'
 import { useBucket } from '@virtality/react-query'
-import { Input } from '@virtality/ui/components/input'
 import { Spinner } from '@virtality/ui/components/spinner'
 import { ChevronRight, Upload } from 'lucide-react'
 import { BucketObjectDeleteDialog } from './bucket-object-delete-dialog'
@@ -41,7 +40,6 @@ const BucketBrowser = () => {
   const [continuationToken, setContinuationToken] = useState<
     string | undefined
   >()
-  const [search, setSearch] = useState('')
   const [rows, setRows] = useState<BucketRowsState>(emptyRows)
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false)
   const [renameObject, setRenameObject] = useState<BucketObjectRow | null>(null)
@@ -57,15 +55,15 @@ const BucketBrowser = () => {
   const [moveFolder, setMoveFolder] = useState<BucketFolderRow | null>(null)
   const [deleteFolder, setDeleteFolder] = useState<BucketFolderRow | null>(null)
 
-  const { data, isLoading, isFetching, error } = useBucket({
-    prefix,
-    continuationToken,
-  })
+  const { data, isLoading, isFetching, error, refetch, isRefetching } =
+    useBucket({
+      prefix,
+      continuationToken,
+    })
 
   useEffect(() => {
     setContinuationToken(undefined)
     setRows(emptyRows)
-    setSearch('')
   }, [prefix])
 
   useEffect(() => {
@@ -109,34 +107,10 @@ const BucketBrowser = () => {
 
   const breadcrumbs = useMemo(() => getBucketBreadcrumbs(prefix), [prefix])
 
-  const filteredFolders = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) {
-      return rows.folders
-    }
-
-    return rows.folders.filter((folder) =>
-      folder.name.toLowerCase().includes(query),
-    )
-  }, [rows.folders, search])
-
   const refreshCurrentFolder = () => {
     setContinuationToken(undefined)
     setRows(emptyRows)
   }
-
-  const filteredObjects = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) {
-      return rows.objects
-    }
-
-    return rows.objects.filter(
-      (object) =>
-        object.name.toLowerCase().includes(query) ||
-        object.objectKey.toLowerCase().includes(query),
-    )
-  }, [rows.objects, search])
 
   if (!mounted) {
     return null
@@ -180,27 +154,14 @@ const BucketBrowser = () => {
         })}
       </nav>
 
-      <div className='flex min-w-0 flex-wrap items-center gap-3'>
-        <Input
-          placeholder='Search in this folder...'
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className='w-full max-w-sm min-w-0'
-        />
-        <Button onClick={() => setIsUploadDialogOpen(true)}>
-          <Upload />
-          Upload
-        </Button>
-      </div>
-
-      {error ? (
-        <p className='text-sm text-red-500'>Failed to load bucket objects.</p>
-      ) : null}
-
       <BucketBrowserTable
+        key={prefix}
         isLoading={isLoading}
-        folders={filteredFolders}
-        objects={filteredObjects}
+        error={error}
+        onRetry={() => void refetch()}
+        isRetrying={isRefetching}
+        folders={rows.folders}
+        objects={rows.objects}
         onOpenFolder={setPrefix}
         onRenameFolder={setRenameFolder}
         onMoveFolder={setMoveFolder}
@@ -210,6 +171,15 @@ const BucketBrowser = () => {
         onMoveObject={setMoveObject}
         onReplaceObject={setReplaceObject}
         onDeleteObject={setDeleteObject}
+        actions={
+          <Button
+            className='ml-auto'
+            onClick={() => setIsUploadDialogOpen(true)}
+          >
+            <Upload />
+            Upload
+          </Button>
+        }
       />
 
       <BucketUploadDialog

@@ -1,7 +1,6 @@
 'use client'
 
 import ContentSkeleton from '@/components/shared/content-skeleton'
-import EmptyState from '@/components/shared/empty-state'
 import ErrorState from '@/components/shared/error-state'
 import { toQueryFailure } from '@/lib/query-failure'
 import { useProvisionedDevices } from '@virtality/react-query'
@@ -62,15 +61,11 @@ export function HeadsetInventory() {
           onRetry={failure.retry}
           isRetrying={failure.isRetrying}
         />
-      ) : !data?.length ? (
-        <EmptyState
-          title='No headsets yet.'
-          description='Add a headset to pair it, then attach it to an Access Code or keep it as a spare.'
-        />
       ) : (
         <ProvisionedDeviceList
           devices={data ?? []}
-          emptyMessage='No headsets yet.'
+          emptyTitle='No headsets yet.'
+          emptyDescription='Add a headset to pair it, then attach it to an Access Code or keep it as a spare.'
           onPair={(device) => setStep({ kind: 'pair', device })}
           onMove={(device) => setStep({ kind: 'move', device })}
         />

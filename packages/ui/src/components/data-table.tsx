@@ -3,6 +3,7 @@
 import {
   ColumnDef,
   flexRender,
+  type RowData,
   type Table as TableType,
 } from '@tanstack/react-table'
 import { Button } from '@virtality/ui/components/button'
@@ -35,6 +36,16 @@ import { AlertCircle } from 'lucide-react'
 import { ReactNode, useEffect } from 'react'
 
 export const DATA_TABLE_LOADING_ROW_COUNT = 8
+
+declare module '@tanstack/react-table' {
+  // Type parameters must match TanStack's declaration to merge.
+  interface ColumnMeta<TData extends RowData, TValue> {
+    /** Classes for the column's header cell, such as `text-right`. */
+    headerClassName?: string
+    /** Classes for each of the column's body cells. */
+    cellClassName?: string
+  }
+}
 
 /** Portaled UI clicks bubble through the React tree into row handlers. */
 export const defaultRowNavigationExceptions = [
@@ -144,6 +155,10 @@ interface DataTableBodyProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   rowNavigation?: (url: string) => void
   rowNavigationExceptions?: string | string[]
+  /** Runs when a row is clicked, with the row's record. Same exceptions as `rowNavigation`. */
+  onRowClick?: (row: TData) => void
+  /** Rows `onRowClick` applies to. Defaults to every row. */
+  isRowClickable?: (row: TData) => boolean
   className?: string
   isLoading?: boolean
   /** Shown when there are no rows. Defaults to "No results." */
@@ -157,6 +172,8 @@ export function DataTableBody<TData, TValue>({
   columns,
   rowNavigation,
   rowNavigationExceptions,
+  onRowClick,
+  isRowClickable,
   className,
   isLoading = false,
   emptyState,
@@ -165,6 +182,8 @@ export function DataTableBody<TData, TValue>({
   'use no memo'
 
   const visibleColumns = table.getVisibleLeafColumns()
+  // Spans every shown column; hidden ones have no cell to span.
+  const columnSpan = Math.max(1, visibleColumns.length || columns.length)
   const rows = table.getRowModel().rows
 
   const pageIndex = table.getState().pagination.pageIndex
@@ -184,7 +203,10 @@ export function DataTableBody<TData, TValue>({
             data-testid='data-table-skeleton-row'
           >
             {visibleColumns.map((column) => (
-              <TableCell key={column.id}>
+              <TableCell
+                key={column.id}
+                className={column.columnDef.meta?.cellClassName}
+              >
                 <Skeleton
                   data-testid='data-table-skeleton-cell'
                   className='h-5 w-full max-w-48'
@@ -199,7 +221,7 @@ export function DataTableBody<TData, TValue>({
     if (errorState) {
       return (
         <TableRow className='hover:bg-transparent'>
-          <TableCell colSpan={columns.length} className='p-0'>
+          <TableCell colSpan={columnSpan} className='p-0'>
             {errorState}
           </TableCell>
         </TableRow>
@@ -210,7 +232,7 @@ export function DataTableBody<TData, TValue>({
       if (emptyState) {
         return (
           <TableRow className='hover:bg-transparent'>
-            <TableCell colSpan={columns.length} className='p-0'>
+            <TableCell colSpan={columnSpan} className='p-0'>
               {emptyState}
             </TableCell>
           </TableRow>
@@ -219,7 +241,7 @@ export function DataTableBody<TData, TValue>({
 
       return (
         <TableRow>
-          <TableCell colSpan={columns.length} className='h-24 text-center'>
+          <TableCell colSpan={columnSpan} className='h-24 text-center'>
             No results.
           </TableCell>
         </TableRow>
@@ -229,6 +251,9 @@ export function DataTableBody<TData, TValue>({
     return rows.map((row) => {
       const { id: presentationId, isDeleted } = getRowPresentation(row.original)
       const navigationId = presentationId ?? row.id
+      const clickable =
+        Boolean(rowNavigation && navigationId) ||
+        Boolean(onRowClick && (isRowClickable?.(row.original) ?? true))
 
       return (
         <TableRow
@@ -237,7 +262,7 @@ export function DataTableBody<TData, TValue>({
           data-state={row.getIsSelected() && 'selected'}
           onClick={(event) => {
             event.stopPropagation()
-            if (!rowNavigation || !navigationId) return
+            if (!clickable) return
 
             const target = event.target as HTMLElement
             const navigationExceptions = getRowNavigationExceptions(
@@ -248,15 +273,22 @@ export function DataTableBody<TData, TValue>({
               if (target.closest(exception)) return
             }
 
-            rowNavigation(navigationId)
+            if (rowNavigation && navigationId) {
+              rowNavigation(navigationId)
+              return
+            }
+            onRowClick?.(row.original)
           }}
           className={cn(
             isDeleted && 'line-through',
-            rowNavigation && 'cursor-pointer',
+            clickable && 'cursor-pointer',
           )}
         >
           {row.getVisibleCells().map((cell) => (
-            <TableCell key={cell.id}>
+            <TableCell
+              key={cell.id}
+              className={cell.column.columnDef.meta?.cellClassName}
+            >
               {flexRender(cell.column.columnDef.cell, cell.getContext())}
             </TableCell>
           ))}
@@ -272,7 +304,10 @@ export function DataTableBody<TData, TValue>({
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
               {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
+                <TableHead
+                  key={header.id}
+                  className={header.column.columnDef.meta?.headerClassName}
+                >
                   {header.isPlaceholder
                     ? null
                     : flexRender(
@@ -332,7 +367,7 @@ export function DataTableFooter<TData>({
               table.getFilteredSelectedRowModel().rows.length,
               table.getFilteredRowModel().rows.length,
             )
-          : labels.rows(table.getFilteredRowModel().rows.length)}
+          : labels.rows(table.getRowCount())}
       </div>
       <div className='flex items-center space-x-2'>
         <p className='text-sm font-medium'>{labels.rowsPerPage}</p>

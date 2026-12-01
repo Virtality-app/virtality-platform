@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildEmailListItems,
-  filterEmailListItems,
   getEmailListSubject,
+  matchesEmailListFilter,
+  type EmailListFilter,
   toDraftListItem,
   toSentListItem,
 } from './email-list-items'
@@ -48,28 +49,21 @@ describe('email list items', () => {
     })
   })
 
-  it('filters by kind and matches subject or audience text', () => {
+  it('filters by kind', () => {
     const items = buildEmailListItems({
       drafts: [draft],
       archivedDrafts: [{ ...draft, id: 'd2', subject: '' }],
       sentRecords: [sent],
     })
+    const ids = (filter: EmailListFilter) =>
+      items
+        .filter((item) => matchesEmailListFilter(item, filter))
+        .map((item) => item.id)
 
-    expect(filterEmailListItems(items, 'all', '').map((i) => i.id)).toEqual([
-      'd1',
-      'd2',
-      's1',
-    ])
-    expect(filterEmailListItems(items, 'drafts', '').map((i) => i.id)).toEqual([
-      'd1',
-    ])
-    expect(
-      filterEmailListItems(items, 'archived', '').map((i) => i.id),
-    ).toEqual(['d2'])
-    expect(
-      filterEmailListItems(items, 'all', 'clinic').map((i) => i.id),
-    ).toEqual(['d1', 'd2'])
-    expect(filterEmailListItems(items, 'all', 'untitled')[0]?.id).toBe('d2')
+    expect(ids('all')).toEqual(['d1', 'd2', 's1'])
+    expect(ids('drafts')).toEqual(['d1'])
+    expect(ids('archived')).toEqual(['d2'])
+    expect(ids('sent')).toEqual(['s1'])
   })
 
   it('labels empty subjects by kind', () => {

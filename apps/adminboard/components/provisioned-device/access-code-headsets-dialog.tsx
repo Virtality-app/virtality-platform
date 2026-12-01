@@ -62,7 +62,7 @@ export function AccessCodeHeadsetsDialog({
           <>
             <ProvisionedDeviceList
               devices={devices}
-              emptyMessage='No headsets on this code yet.'
+              emptyTitle='No headsets on this code yet.'
               onPair={(device) => onStepChange({ kind: 'pair', device })}
               onMove={(device) => onStepChange({ kind: 'move', device })}
               inDialog
