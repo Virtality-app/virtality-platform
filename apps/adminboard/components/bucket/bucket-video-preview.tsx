@@ -70,7 +70,9 @@ export function BucketVideoPreview({
       >
         <Film
           className={cn(
-            fill ? 'text-muted-foreground size-8' : 'size-12 text-zinc-400',
+            fill
+              ? 'text-muted-foreground size-8'
+              : 'text-muted-foreground size-12',
             iconClassName,
           )}
           aria-hidden='true'
@@ -90,9 +92,7 @@ export function BucketVideoPreview({
       preload={autoPlay || playOnHover ? 'auto' : 'metadata'}
       className={cn(
         'object-contain',
-        fill
-          ? 'absolute inset-0 size-full'
-          : 'size-12 rounded-md border border-zinc-600',
+        fill ? 'absolute inset-0 size-full' : 'size-12 rounded-md border',
         className,
       )}
       aria-label={label}

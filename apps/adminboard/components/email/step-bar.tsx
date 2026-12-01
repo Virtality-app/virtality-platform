@@ -55,8 +55,7 @@ export const StepBar = ({
                 'flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px]',
                 isCurrent &&
                   'bg-primary text-primary-foreground border-transparent',
-                isDone &&
-                  'border-transparent bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+                isDone && 'bg-success-soft text-success border-transparent',
               )}
             >
               {isDone ? <Check className='size-3' /> : index + 1}

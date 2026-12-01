@@ -19,14 +19,14 @@ export default function NoAccessPage() {
         aria-hidden
       />
       <div
-        className='to-background dark:to-background pointer-events-none absolute inset-0 bg-linear-to-b from-transparent via-transparent opacity-80 dark:from-zinc-950/50 dark:via-transparent'
+        className='to-background dark:to-background dark:from-background/50 pointer-events-none absolute inset-0 bg-linear-to-b from-transparent via-transparent opacity-80 dark:via-transparent'
         aria-hidden
       />
 
       <div className='no-access-content relative z-10 flex max-w-md flex-col items-center text-center'>
         {/* Icon */}
         <div
-          className='no-access-item border-border bg-card mb-6 flex size-16 items-center justify-center rounded-2xl border shadow-sm dark:border-zinc-700/50'
+          className='no-access-item border-border bg-card mb-6 flex size-16 items-center justify-center rounded-2xl border shadow-sm'
           style={{ animationDelay: '0ms' }}
         >
           <ShieldX className='text-muted-foreground size-8' />

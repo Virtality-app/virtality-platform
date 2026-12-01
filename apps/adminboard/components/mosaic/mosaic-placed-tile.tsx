@@ -36,7 +36,7 @@ export function MosaicPlacedTile({
         event.dataTransfer.effectAllowed = 'move'
       }}
       className={cn(
-        'relative overflow-hidden rounded-md border bg-zinc-100 text-left dark:bg-zinc-900',
+        'bg-muted relative overflow-hidden rounded-md border text-left',
         isSelected
           ? 'ring-primary ring-2 ring-offset-2'
           : 'hover:ring-primary/40 hover:ring-2',

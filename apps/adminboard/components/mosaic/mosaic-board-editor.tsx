@@ -114,7 +114,7 @@ const MosaicBoardEditor = ({
                 'rounded-md border border-dashed',
                 isActive
                   ? 'border-primary bg-primary/5'
-                  : 'border-amber-300/80 bg-amber-50/40 dark:border-amber-700/80 dark:bg-amber-950/20',
+                  : 'border-warning-border bg-warning-soft',
               )}
               onDragOver={(event) => handleDragOver(event, row, col)}
               onDrop={(event) => handleDrop(event, row, col)}

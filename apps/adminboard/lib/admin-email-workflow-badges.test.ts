@@ -11,7 +11,7 @@ describe('getAdminEmailWorkflowBadgeConfig', () => {
     ).toEqual({
       label: 'Not send-ready',
       variant: 'outline',
-      className: expect.stringContaining('amber'),
+      className: expect.stringContaining('bg-warning-soft'),
       minWidthClass: 'min-w-[6.75rem]',
     })
   })
@@ -22,7 +22,7 @@ describe('getAdminEmailWorkflowBadgeConfig', () => {
     ).toEqual({
       label: 'Send-ready',
       variant: 'outline',
-      className: expect.stringContaining('emerald'),
+      className: expect.stringContaining('bg-success-soft'),
       minWidthClass: 'min-w-[6.75rem]',
     })
   })

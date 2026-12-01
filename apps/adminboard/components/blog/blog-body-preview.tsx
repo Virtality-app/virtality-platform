@@ -31,6 +31,11 @@ function youtubeEmbedUrl(watchUrl: string): string | null {
   }
 }
 
+/**
+ * The post as the website shows it: a light page in the website's slate
+ * palette, whatever the Adminboard theme. The only file allowed raw palette
+ * classes (see eslint.config.mjs).
+ */
 export function BlogBodyPreview({
   title,
   excerpt,

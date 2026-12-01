@@ -223,7 +223,7 @@ export const BucketObjectPickerDialog = (
                   className={pickerRowClassName}
                 >
                   <Folder
-                    className='size-12 text-amber-500'
+                    className='text-muted-foreground size-12'
                     aria-hidden='true'
                   />
                   <div className='min-w-0 flex-1'>

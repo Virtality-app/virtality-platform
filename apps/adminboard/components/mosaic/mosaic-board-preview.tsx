@@ -53,7 +53,7 @@ function MosaicTilePreview({ tile }: { tile: MosaicTileListItem }) {
 
   return (
     <div
-      className='relative overflow-hidden rounded-md border bg-zinc-100 dark:bg-zinc-900'
+      className='bg-muted relative overflow-hidden rounded-md border'
       style={getMosaicTileGridStyle(tile)}
     >
       {media}

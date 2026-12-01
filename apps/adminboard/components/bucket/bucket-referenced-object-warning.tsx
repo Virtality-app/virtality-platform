@@ -43,7 +43,7 @@ export function BucketReferencedObjectWarning({
   }
 
   return (
-    <div className='flex flex-col gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100'>
+    <div className='border-warning-border bg-warning-soft text-warning-foreground flex flex-col gap-3 rounded-md border p-3'>
       <div className='flex flex-col gap-1'>
         <p className='text-sm font-medium'>Known references detected</p>
         <p className='text-sm'>

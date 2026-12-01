@@ -16,7 +16,9 @@ export function bucketRowPreviewHref(row: BucketBrowserRow): string | null {
 /** The thumbnail column: a folder icon, or the object's preview. */
 export function BucketRowThumbnail({ row }: { row: BucketBrowserRow }) {
   if (row.kind === 'folder') {
-    return <Folder className='size-8 text-amber-500' aria-hidden='true' />
+    return (
+      <Folder className='text-muted-foreground size-8' aria-hidden='true' />
+    )
   }
 
   const href = bucketRowPreviewHref(row)

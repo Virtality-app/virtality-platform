@@ -63,7 +63,7 @@ export function BucketObjectPreviewMetadata({
   details,
 }: BucketObjectPreviewMetadataProps) {
   return (
-    <dl className='flex w-full shrink-0 flex-col gap-4 border-t border-white/10 bg-zinc-950 p-4 lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l'>
+    <dl className='bg-media flex w-full shrink-0 flex-col gap-4 border-t border-white/10 p-4 lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l'>
       <MetadataRow label='Name' value={name} />
       <MetadataRow label='Object key' value={objectKey} mono />
       <MetadataRow

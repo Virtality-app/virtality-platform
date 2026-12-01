@@ -195,7 +195,7 @@ export const EmailBlockBuilder = ({
                 ) : null}
               </div>
               {block.objectKey ? (
-                <p className='font-mono text-xs text-zinc-500'>
+                <p className='text-muted-foreground font-mono text-xs'>
                   {block.objectKey}
                 </p>
               ) : null}
@@ -370,7 +370,7 @@ export const EmailBlockBuilder = ({
               </div>
               {block.imageObjectKey ? (
                 <>
-                  <p className='font-mono text-xs text-zinc-500'>
+                  <p className='text-muted-foreground font-mono text-xs'>
                     {block.imageObjectKey}
                   </p>
                   <Input

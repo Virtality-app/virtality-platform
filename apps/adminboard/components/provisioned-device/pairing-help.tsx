@@ -60,7 +60,7 @@ export function PairingHelp() {
         <ol className='flex flex-col gap-3'>
           {STEPS.map(({ Illustration, title, body }, index) => (
             <li key={title} className='flex items-center gap-3'>
-              <Illustration className='h-12 w-20 shrink-0 rounded-md bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200' />
+              <Illustration className='bg-muted text-foreground/80 h-12 w-20 shrink-0 rounded-md' />
               <div className='text-sm font-normal'>
                 <p className='font-medium'>
                   {index + 1}. {title}

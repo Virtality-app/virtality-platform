@@ -13,9 +13,9 @@ export function ImmersiveVideoUploadProgress({
   return (
     <div className='space-y-1'>
       <p className='text-muted-foreground text-sm'>{label}</p>
-      <div className='h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+      <div className='bg-muted h-2 overflow-hidden rounded-full'>
         <div
-          className={cn('h-full bg-zinc-900 dark:bg-zinc-50')}
+          className={cn('bg-primary h-full')}
           style={{ width: `${percent}%` }}
         />
       </div>

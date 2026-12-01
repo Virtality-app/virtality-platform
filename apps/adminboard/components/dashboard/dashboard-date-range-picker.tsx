@@ -79,11 +79,9 @@ export function DashboardDateRangePicker({
           numberOfMonths={2}
           disabled={(date) => date > new Date()}
           classNames={{
-            range_start:
-              'bg-neutral-800 rounded-l-md text-white dark:bg-neutral-100 dark:text-black',
-            range_middle: 'bg-neutral-200 rounded-none dark:text-black',
-            range_end:
-              'bg-neutral-800 rounded-r-md text-white dark:bg-neutral-100 dark:text-black',
+            range_start: 'bg-primary rounded-l-md text-primary-foreground',
+            range_middle: 'bg-accent rounded-none text-accent-foreground',
+            range_end: 'bg-primary rounded-r-md text-primary-foreground',
           }}
         />
         <div className='flex items-center justify-between gap-3 border-t p-3'>

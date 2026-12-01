@@ -14,6 +14,11 @@ colors:
   surface: 'oklch(0.99 0.004 255)'
   card: 'oklch(0.995 0.003 255)'
   alert-red: 'oklch(0.637 0.237 25.331)'
+  success: 'oklch(0.508 0.118 165.612)'
+  success-soft: 'oklch(0.979 0.021 166.113)'
+  warning: 'oklch(0.555 0.163 48.998)'
+  warning-soft: 'oklch(0.987 0.022 95.277)'
+  media: 'oklch(0.141 0.005 285.823)'
   chart-cyan: 'oklch(0.62 0.14 195)'
   chart-green: 'oklch(0.64 0.16 155)'
   chart-amber: 'oklch(0.72 0.14 85)'
@@ -178,9 +183,17 @@ A cool blue-grey neutral palette, one Control Blue action colour, a separate Sig
 
 ### Status
 
-- **Alert Red** (alert-red, Tailwind `red-500`): destructive buttons, validation text and failed states.
-- **Amber** (Tailwind `amber-300`–`amber-950`): warnings and pending states, as soft banners with an amber border.
-- **Emerald** (Tailwind `emerald-500`/`emerald-700`): success confirmations.
+- **Alert Red** (alert-red, token `destructive`): destructive buttons, validation text and failed states.
+- **Warning** (warning, tokens `warning`, `warning-soft`, `warning-border`, `warning-foreground`): warnings and pending states. Use `text-warning` for a line of text, or a soft banner with `border-warning-border bg-warning-soft text-warning-foreground`.
+- **Success** (success, tokens `success`, `success-soft`, `success-border`, `success-foreground`): success confirmations and the on state of a switch. The same four roles as Warning.
+
+### Media
+
+- **Media** (media): the dark ground behind image and video previews, the same in both themes. White text at reduced opacity sits on it.
+
+### Using colour in code
+
+Every colour is a token from `app/globals.css`, used as a Tailwind class (`text-muted-foreground`, `bg-muted`, `border-border`, `text-destructive`, `bg-success-soft`). Raw palette classes such as `text-zinc-500` or `bg-amber-50` fail lint. The one exception is `components/blog/blog-body-preview.tsx`, which draws a post the way the website shows it, in the website's slate palette.
 
 ### Named Rules
 
@@ -252,7 +265,7 @@ Labelled and deliberate: every control says what it affects, and risky actions t
 - **Outline:** secondary and navigational actions (Next, Previous, "Adoption & Engagement").
 - **Secondary / Ghost:** Frost fill or none, for toolbar and row actions.
 - **Destructive:** solid Alert Red, used inside the confirmation step of a destructive action.
-- **Focus:** a 3px ring in zinc-950 at 50% (zinc-300 in dark mode) plus a border shift.
+- **Focus:** a 3px Signal Blue ring (`ring-ring/50`) plus a border shift.
 
 ### Tables (signature)
 

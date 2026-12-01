@@ -8,7 +8,7 @@ export function BucketObjectPreviewPageShell({
   objectKey: string
 }) {
   return (
-    <div className='flex min-h-svh flex-col bg-zinc-950 text-white'>
+    <div className='bg-media flex min-h-svh flex-col text-white'>
       <div className='flex items-center gap-2 border-b border-white/10 p-4'>
         <Link
           href='/bucket'

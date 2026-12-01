@@ -62,14 +62,14 @@ function DetailRow({
 }) {
   return (
     <div className='flex flex-col gap-1'>
-      <dt className='text-xs font-medium tracking-wide text-zinc-500 uppercase'>
+      <dt className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
         {label}
       </dt>
       <dd
         className={
           mono
-            ? 'font-mono text-xs break-all text-zinc-700 dark:text-zinc-200'
-            : 'text-sm text-zinc-900 dark:text-zinc-100'
+            ? 'text-foreground/80 font-mono text-xs break-all'
+            : 'text-foreground text-sm'
         }
       >
         {value}
@@ -98,7 +98,7 @@ export function BucketObjectDetailsDialog({
           <div className='flex flex-col gap-4'>
             <div className='flex flex-col gap-1'>
               <p className='text-sm font-medium'>{object.name}</p>
-              <p className='font-mono text-xs text-zinc-500'>
+              <p className='text-muted-foreground font-mono text-xs'>
                 {object.objectKey}
               </p>
             </div>
@@ -110,7 +110,7 @@ export function BucketObjectDetailsDialog({
             ) : null}
 
             {detailsQuery.error ? (
-              <p className='text-sm text-red-500'>
+              <p className='text-destructive text-sm'>
                 Failed to load object details.
               </p>
             ) : null}
@@ -118,7 +118,7 @@ export function BucketObjectDetailsDialog({
             {detailsQuery.data ? (
               <dl className='grid gap-4'>
                 {!detailsQuery.data.found ? (
-                  <p className='text-sm text-amber-700 dark:text-amber-300'>
+                  <p className='text-warning text-sm'>
                     This object was not found in storage. It may have been
                     deleted or moved.
                   </p>

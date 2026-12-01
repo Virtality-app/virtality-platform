@@ -78,8 +78,8 @@ export function PairedIllustration({ className }: IllustrationProps) {
   return (
     <svg {...svgProps} className={className}>
       <path d='M14 18h36a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5H41l-3-4h-12l-3 4h-9a5 5 0 0 1-5-5v-6a5 5 0 0 1 5-5Z' />
-      <circle cx='62' cy='18' r='8' className='text-green-600' />
-      <path d='m58.5 18 2.5 2.5 4.5-5' className='text-green-600' />
+      <circle cx='62' cy='18' r='8' className='text-success' />
+      <path d='m58.5 18 2.5 2.5 4.5-5' className='text-success' />
     </svg>
   )
 }

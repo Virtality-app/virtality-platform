@@ -132,7 +132,7 @@ const BucketBrowser = () => {
             >
               {index > 0 && (
                 <ChevronRight
-                  className='size-4 shrink-0 text-zinc-400'
+                  className='text-muted-foreground size-4 shrink-0'
                   aria-hidden='true'
                 />
               )}
@@ -140,8 +140,8 @@ const BucketBrowser = () => {
                 type='button'
                 className={
                   isLast
-                    ? 'max-w-full truncate font-medium text-zinc-950 dark:text-zinc-50'
-                    : 'max-w-full truncate text-zinc-600 hover:underline dark:text-zinc-300'
+                    ? 'text-foreground max-w-full truncate font-medium'
+                    : 'text-muted-foreground max-w-full truncate hover:underline'
                 }
                 onClick={() => setPrefix(crumb.prefix)}
                 disabled={isLast}

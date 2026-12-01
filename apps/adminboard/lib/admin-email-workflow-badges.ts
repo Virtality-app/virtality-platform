@@ -1,8 +1,8 @@
 const WARNING_BADGE_CLASS =
-  'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100'
+  'border-warning-border bg-warning-soft text-warning-foreground'
 
 const SUCCESS_BADGE_CLASS =
-  'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100'
+  'border-success-border bg-success-soft text-success-foreground'
 
 export type AdminEmailWorkflowBadgeInput = {
   kind: 'send-readiness'

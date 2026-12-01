@@ -46,7 +46,7 @@ export function BlogCoverField() {
         )}
       </FormField>
       {cover ? (
-        <div className='relative aspect-video overflow-hidden rounded-md border bg-slate-100'>
+        <div className='bg-muted relative aspect-video overflow-hidden rounded-md border'>
           <Image
             src={cover}
             alt='Cover preview'

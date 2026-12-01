@@ -103,7 +103,7 @@ const MosaicTray = ({ items, onReturnTile }: MosaicTrayProps) => {
                   className='hover:bg-accent flex w-36 flex-col gap-2 rounded-lg border p-2 text-left'
                   aria-label={`Drag ${item.alt} onto the board`}
                 >
-                  <div className='relative aspect-square overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-900'>
+                  <div className='bg-muted relative aspect-square overflow-hidden rounded-md'>
                     {item.mediaKind === 'image' ? (
                       <Image
                         src={src}

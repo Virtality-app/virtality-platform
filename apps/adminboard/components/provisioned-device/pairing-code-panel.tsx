@@ -18,7 +18,7 @@ export function PairingCodePanel({ deviceRecordId }: PairingCodePanelProps) {
   if (phase === 'paired') {
     return (
       <div className='flex flex-col items-center gap-2 py-6 text-center'>
-        <CheckCircle2 className='size-10 text-green-600' />
+        <CheckCircle2 className='text-success size-10' />
         <p className='font-medium'>Headset paired</p>
         <p className='text-muted-foreground text-sm'>
           It will show as paired for whoever redeems the code.

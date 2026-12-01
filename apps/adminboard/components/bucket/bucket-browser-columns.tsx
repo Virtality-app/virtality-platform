@@ -26,7 +26,7 @@ export type BucketBrowserActions = {
 }
 
 const keyClassName =
-  'max-w-48 truncate font-mono text-xs text-zinc-500 sm:max-w-xs'
+  'text-muted-foreground max-w-48 truncate font-mono text-xs sm:max-w-xs'
 
 export const createBucketBrowserColumns = (
   actions: BucketBrowserActions,

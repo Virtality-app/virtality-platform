@@ -18,7 +18,7 @@ export function ObjectPreview({ object }: { object: BucketObjectRow }) {
         width={48}
         height={48}
         unoptimized={shouldBypassVercelImageOptimization(object.cdnUrl)}
-        className='size-12 rounded-md border border-zinc-600 object-contain'
+        className='size-12 rounded-md border object-contain'
       />
     )
   }
@@ -27,5 +27,7 @@ export function ObjectPreview({ object }: { object: BucketObjectRow }) {
     return <BucketVideoPreview src={object.cdnUrl} label={object.name} />
   }
 
-  return <FileIcon className='size-12 text-zinc-400' aria-hidden='true' />
+  return (
+    <FileIcon className='text-muted-foreground size-12' aria-hidden='true' />
+  )
 }

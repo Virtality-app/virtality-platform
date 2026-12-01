@@ -63,7 +63,7 @@ const Avatar = () => {
           <div className='m-auto max-lg:text-sm'>
             <span className='underline-effect'>{`${user?.name}`}</span>
           </div>
-          <div className='size-12 items-center overflow-hidden rounded-full border-2 border-black hover:scale-105 dark:border-white'>
+          <div className='border-foreground size-12 items-center overflow-hidden rounded-full border-2 hover:scale-105'>
             <Image
               alt='User avatar.'
               src={user?.image ? user.image : placeholder}
@@ -76,7 +76,7 @@ const Avatar = () => {
       )}
       <DropdownMenuContent
         id='dropdown-menu'
-        className='w-56 rounded-t-none dark:border-zinc-600 dark:bg-zinc-950'
+        className='w-56 rounded-t-none'
         align='end'
         alignOffset={-9}
       >
@@ -112,7 +112,7 @@ const Avatar = () => {
               <span>Settings</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuPortal>
-              <DropdownMenuSubContent className='dark:bg-zinc-950'>
+              <DropdownMenuSubContent>
                 <DropdownMenuGroup>
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger className='gap-2'>
@@ -123,7 +123,7 @@ const Avatar = () => {
                       )}
                       Theme
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className='dark:bg-zinc-950'>
+                    <DropdownMenuSubContent>
                       {themes.map((th) => (
                         <DropdownMenuItem
                           key={th}

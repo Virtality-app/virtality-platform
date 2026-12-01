@@ -138,7 +138,7 @@ export function RenewTriggerChannelEditor({
             {RENEW_TRIGGER_CHANNEL_DESCRIPTIONS[channel]}
           </p>
           {silenced ? (
-            <p className='text-sm text-amber-700 dark:text-amber-400'>
+            <p className='text-warning text-sm'>
               Channel silenced: empty list or all rows inactive.
             </p>
           ) : null}

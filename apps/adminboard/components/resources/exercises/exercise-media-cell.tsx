@@ -16,7 +16,7 @@ export function ExerciseMediaCell({ image, video }: ExerciseMediaCellProps) {
         <img
           src={image}
           alt=''
-          className='h-8 w-12 rounded bg-zinc-100 object-cover'
+          className='bg-muted h-8 w-12 rounded object-cover'
         />
       ) : (
         <span className='text-muted-foreground w-12 text-xs'>No image</span>

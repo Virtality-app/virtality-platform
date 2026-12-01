@@ -25,7 +25,7 @@ export function CustomerProfileAuditTrail({
         <ol className='relative space-y-0 border-l pl-6'>
           {profile.auditHistory.map((entry) => (
             <li key={entry.id} className='relative pb-8 last:pb-0'>
-              <span className='absolute top-1.5 -left-[1.55rem] size-2.5 rounded-full bg-zinc-900 dark:bg-zinc-100' />
+              <span className='bg-foreground absolute top-1.5 -left-[1.55rem] size-2.5 rounded-full' />
               <p className='font-medium'>
                 {formatAuditActionLabel(entry.action)}
               </p>

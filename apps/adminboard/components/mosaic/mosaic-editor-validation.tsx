@@ -10,7 +10,7 @@ export function MosaicEditorValidation({
   switch (eligibility.status) {
     case 'live':
       return (
-        <p className='text-sm text-emerald-700 dark:text-emerald-400'>
+        <p className='text-success text-sm'>
           Perfect tiling — ready to publish on save.
         </p>
       )

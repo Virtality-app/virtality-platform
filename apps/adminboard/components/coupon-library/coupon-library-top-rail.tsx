@@ -90,7 +90,7 @@ export function CouponLibraryTopRail({
       </div>
 
       {coupons.length === 0 ? (
-        <div className='rounded-xl border border-dashed p-5 text-sm text-zinc-500'>
+        <div className='text-muted-foreground rounded-xl border border-dashed p-5 text-sm'>
           No Coupons match your search or filters.
         </div>
       ) : (
@@ -102,10 +102,8 @@ export function CouponLibraryTopRail({
               'flex gap-3 overflow-x-auto px-1 pt-2',
               '[scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]',
               '[&::-webkit-scrollbar]:h-2.5',
-              '[&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-zinc-100',
-              'dark:[&::-webkit-scrollbar-track]:bg-zinc-800',
-              '[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-300',
-              'dark:[&::-webkit-scrollbar-thumb]:bg-zinc-600',
+              '[&::-webkit-scrollbar-track]:bg-muted [&::-webkit-scrollbar-track]:rounded-full',
+              '[&::-webkit-scrollbar-thumb]:bg-muted-foreground/40 [&::-webkit-scrollbar-thumb]:rounded-full',
               scrollState.hasOverflow ? 'pb-3' : 'pb-2',
             )}
           >
@@ -119,7 +117,7 @@ export function CouponLibraryTopRail({
                   className={cn(
                     'min-h-18 shrink-0 rounded-xl border px-4 py-3.5 text-left transition-colors',
                     selected
-                      ? 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                      ? 'border-primary bg-primary text-primary-foreground'
                       : 'hover:bg-muted/50 bg-background',
                   )}
                 >
@@ -138,7 +136,7 @@ export function CouponLibraryTopRail({
                     className={cn(
                       'mt-1.5 text-xs leading-relaxed',
                       selected
-                        ? 'text-white/70 dark:text-zinc-700'
+                        ? 'text-primary-foreground/70'
                         : 'text-muted-foreground',
                     )}
                   >

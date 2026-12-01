@@ -159,7 +159,7 @@ export function ExerciseWizardMediaSlot({
             />
           )}
           {objectKey ? (
-            <p className='font-mono text-xs break-all text-zinc-500'>
+            <p className='text-muted-foreground font-mono text-xs break-all'>
               {objectKey}
             </p>
           ) : null}
