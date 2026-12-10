@@ -249,15 +249,18 @@ function runDeps(
 }
 
 describe('recordGameRun', () => {
-  it('takes the session lock before it reads the session', async () => {
+  it('checks ownership, then takes the session lock, then re-reads', async () => {
     const deps = runDeps(foundSession())
 
     await recordGameRun(deps, 'user-1', { sessionId: 'session-1', run })
 
+    const [ownerCheck, reread] =
+      deps.patientSession.findFirst.mock.invocationCallOrder
     expect(deps.lockSession).toHaveBeenCalledWith('session-1')
-    expect(deps.lockSession.mock.invocationCallOrder[0]).toBeLessThan(
-      deps.patientSession.findFirst.mock.invocationCallOrder[0]!,
+    expect(ownerCheck).toBeLessThan(
+      deps.lockSession.mock.invocationCallOrder[0]!,
     )
+    expect(deps.lockSession.mock.invocationCallOrder[0]).toBeLessThan(reread!)
   })
 
   it('upserts the run by session and run number', async () => {
@@ -321,6 +324,7 @@ describe('recordGameRun', () => {
     await expect(
       recordGameRun(deps, 'user-1', { sessionId: 'session-1', run }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(deps.lockSession).not.toHaveBeenCalled()
     expect(deps.gameRun.upsert).not.toHaveBeenCalled()
   })
 
@@ -353,7 +357,7 @@ function endDeps(session: ReturnType<typeof foundSession> | null) {
 }
 
 describe('endGamePatientSession', () => {
-  it('takes the session lock before it reads the session', async () => {
+  it('checks ownership, then takes the session lock, then re-reads', async () => {
     const deps = endDeps(foundSession())
 
     await endGamePatientSession(
@@ -363,10 +367,13 @@ describe('endGamePatientSession', () => {
       now,
     )
 
+    const [ownerCheck, reread] =
+      deps.patientSession.findFirst.mock.invocationCallOrder
     expect(deps.lockSession).toHaveBeenCalledWith('session-1')
-    expect(deps.lockSession.mock.invocationCallOrder[0]).toBeLessThan(
-      deps.patientSession.findFirst.mock.invocationCallOrder[0]!,
+    expect(ownerCheck).toBeLessThan(
+      deps.lockSession.mock.invocationCallOrder[0]!,
     )
+    expect(deps.lockSession.mock.invocationCallOrder[0]).toBeLessThan(reread!)
   })
 
   it('lets only the first of two ends write, as the lock serialises them', async () => {
@@ -501,6 +508,7 @@ describe('endGamePatientSession', () => {
         now,
       ),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(deps.lockSession).not.toHaveBeenCalled()
   })
 
   it.each([

@@ -227,7 +227,7 @@ function assertGameSession(
 /**
  * Recording a run and ending a session both read the session's state and then
  * write. Run inside one transaction, with `lockSession` taking the session
- * row's lock first (`SELECT … FOR UPDATE`), they happen one at a time per
+ * row's lock once ownership is confirmed (`SELECT … FOR UPDATE`), they happen one at a time per
  * session: a run committed before the end is counted in the run count, a run
  * that arrives after the end is refused, and of two ends the first wins.
  */
@@ -257,8 +257,8 @@ type RecordRunDelegates<TRun> = SessionLock & {
 /**
  * Saves one Game Run as the headset reported it. The session and run number
  * make the run unique, so a re-sent `onRoundEnd` updates the row and adds
- * none (`created` is false then; the session lock makes that answer exact). A session that has ended takes no more
- * runs.
+ * none (`created` is false then; the session lock makes that answer exact).
+ * A session that has ended takes no more runs.
  */
 export async function recordGameRun<TRun>(
   deps: RecordRunDelegates<TRun>,
@@ -270,13 +270,21 @@ export async function recordGameRun<TRun>(
   gameKey: string
   sessionGameId: string
 }> {
+  const where = {
+    id: input.sessionId,
+    deletedAt: null,
+    ...ownedSessionWhere(userId),
+  }
+  // Ownership first, without the lock: only the owner may queue on the row.
+  assertGameSession(
+    await deps.patientSession.findFirst({
+      where,
+      include: findGameSessionInclude,
+    }),
+  )
   await deps.lockSession(input.sessionId)
   const session = await deps.patientSession.findFirst({
-    where: {
-      id: input.sessionId,
-      deletedAt: null,
-      ...ownedSessionWhere(userId),
-    },
+    where,
     include: findGameSessionInclude,
   })
   assertGameSession(session)
@@ -349,13 +357,18 @@ export async function endGamePatientSession<TSession extends FoundGameSession>(
   durationSec: number
   alreadyEnded: boolean
 }> {
+  const where = {
+    id: input.sessionId,
+    deletedAt: null,
+    ...ownedSessionWhere(userId),
+  }
+  // Ownership first, without the lock: only the owner may queue on the row.
+  assertGameSession(
+    await deps.patientSession.findFirst({ where, include: endGameInclude }),
+  )
   await deps.lockSession(input.sessionId)
   const session = await deps.patientSession.findFirst({
-    where: {
-      id: input.sessionId,
-      deletedAt: null,
-      ...ownedSessionWhere(userId),
-    },
+    where,
     include: endGameInclude,
   })
   assertGameSession(session)
