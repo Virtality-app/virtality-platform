@@ -1,0 +1,22 @@
+// Game catalog, managed by staff in Adminboard.
+
+/// A scored VR game the headset runs outside an exercise program. `gameKey`
+/// is the Game ID: it must equal the identifier the headset build uses, and is
+/// fixed once the game is first published.
+model Game {
+  id               String    @id @default(cuid())
+  gameKey          String    @unique
+  title            String
+  description      String?
+  thumbnailKey     String?
+  needsRoomScan    Boolean   @default(false)
+  state            GameState @default(Draft)
+  firstPublishedAt DateTime? @db.Timestamp(6)
+  publishedAt      DateTime? @db.Timestamp(6)
+  createdAt        DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamp(6)
+
+  sessions SessionGame[]
+
+  @@index([state])
+}

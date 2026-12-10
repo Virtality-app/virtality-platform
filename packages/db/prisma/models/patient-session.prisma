@@ -20,6 +20,7 @@ model PatientSession {
   sessionData             SessionData[]
   supplementalTherapy     PatientSessionSupplementalTherapyRel[]
   sessionImmersiveVideo   SessionImmersiveVideo?
+  sessionGame             SessionGame?
 }
 
 /// The video played in one immersive video session. Title, activity and
@@ -40,6 +41,52 @@ model SessionImmersiveVideo {
   immersiveVideo ImmersiveVideo? @relation(fields: [immersiveVideoId], references: [id], onDelete: SetNull)
 
   @@index([immersiveVideoId])
+}
+
+/// The game played in one Game Session. Title and Game ID are copied at start
+/// so history survives the game leaving the catalog. Opened by `onGameLoadAck`,
+/// closed by unload (STOPPED) or a lost headset (INTERRUPTED).
+model SessionGame {
+  id               String                @id @default(cuid())
+  patientSessionId String                @unique
+  gameId           String?
+  gameTitle        String
+  gameKey          String
+  startedAt        DateTime              @default(now()) @db.Timestamp(6)
+  endedAt          DateTime?             @db.Timestamp(6)
+  endReason        GameSessionEndReason?
+
+  patientSession PatientSession @relation(fields: [patientSessionId], references: [id], onDelete: Cascade)
+  game           Game?          @relation(fields: [gameId], references: [id], onDelete: SetNull)
+  runs           GameRun[]
+
+  @@index([gameId])
+}
+
+/// One Game Run (the wire's "round") in a Game Session, as the headset
+/// reported it. Unique on (session, runNumber) so a re-sent `onRoundEnd`
+/// updates the row instead of adding one.
+model GameRun {
+  id            String   @id @default(cuid())
+  sessionGameId String
+  runNumber     Int
+  score         Int
+  level         Int
+  bestCombo     Int
+  cubesPlaced   Int
+  bombsDefused  Int
+  bombsExploded Int
+  /// Length of the run on the game's clock.
+  runSec        Float
+  /// Seconds actually spent in the plank (Plank Time). Not the run length.
+  plankSec      Float
+  /// The physio unloaded the game while this run was still going.
+  cutShort      Boolean  @default(false)
+  createdAt     DateTime @default(now()) @db.Timestamp(6)
+
+  sessionGame SessionGame @relation(fields: [sessionGameId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionGameId, runNumber])
 }
 
 model SessionExercise {

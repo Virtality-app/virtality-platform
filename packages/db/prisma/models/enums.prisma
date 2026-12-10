@@ -24,6 +24,7 @@ enum PatientSessionStatus {
 enum PatientSessionKind {
   EXERCISE
   IMMERSIVE_VIDEO
+  GAME
 }
 
 /// Why an immersive video session ended.
@@ -36,6 +37,21 @@ enum ImmersiveSessionEndReason {
   TIME_LIMIT
   /// The headset left the room and did not come back.
   INTERRUPTED
+}
+
+/// Why a Game Session ended.
+enum GameSessionEndReason {
+  /// `onGameEndAck` after the physio unloaded the game.
+  STOPPED
+  /// The headset left the room and did not come back.
+  INTERRUPTED
+}
+
+/// Publication state of a Game in the Adminboard catalog.
+enum GameState {
+  Draft
+  Published
+  Unpublished
 }
 
 enum PendingPasswordChangeKind {
