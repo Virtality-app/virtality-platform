@@ -144,7 +144,8 @@ export default function GameTable() {
       />
       <DataTableFooter table={table} />
       <GameDialog
-        open={dialog != null && (dialog.kind === 'create' || dialogRow != null)}
+        open={dialog != null}
+        awaitingRow={dialog?.kind === 'edit' && dialogRow == null}
         row={dialogRow}
         onCreated={(id) => setDialog({ kind: 'edit', id })}
         onOpenChange={(open) => {

@@ -16,11 +16,14 @@ export function GameDialog({
   row,
   onOpenChange,
   onCreated,
+  awaitingRow = false,
 }: {
   open: boolean
   row: GameAdminRow | null
   onOpenChange: (open: boolean) => void
   onCreated?: (id: string) => void
+  /** Edit target chosen, row not loaded yet. */
+  awaitingRow?: boolean
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -32,11 +35,11 @@ export function GameDialog({
         </DialogHeader>
         {open ? (
           <GameForm
-            key={row?.id ?? 'new'}
             row={row}
             onDone={() => onOpenChange(false)}
             onCancel={() => onOpenChange(false)}
             onCreated={onCreated}
+            awaitingRow={awaitingRow}
             extraAction={
               row
                 ? ({ dirty }) => <GamePublishButton row={row} dirty={dirty} />

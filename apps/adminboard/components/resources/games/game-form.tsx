@@ -29,6 +29,16 @@ const GAME_ID_ERROR_CODES = [
   'GAME_ID_FIXED',
 ]
 
+/** Whether the typed details differ from what is saved. */
+function detailsDiffer(values: GameFormValues, row: GameAdminRow): boolean {
+  return (
+    values.gameKey.trim() !== row.gameKey ||
+    values.title.trim() !== row.title ||
+    (values.description.trim() || null) !== row.description ||
+    values.needsRoomScan !== row.needsRoomScan
+  )
+}
+
 /**
  * Details of one Game. Without a `row` it creates a Draft; with one it saves
  * changes. Key it by the row's id.
@@ -38,6 +48,7 @@ export function GameForm({
   onDone,
   onCancel,
   onCreated,
+  awaitingRow = false,
   extraAction,
 }: {
   row: GameAdminRow | null
@@ -45,6 +56,8 @@ export function GameForm({
   onCancel: () => void
   /** The game now exists: the dialog should show it as an edit. */
   onCreated?: (id: string) => void
+  /** The game was just created and its row has not arrived: hold Save. */
+  awaitingRow?: boolean
   /** Sits beside Save, such as Publish. `dirty` is true while edits are unsaved. */
   extraAction?: (state: { dirty: boolean }) => React.ReactNode
 }) {
@@ -56,6 +69,10 @@ export function GameForm({
   })
   const locked = row?.gameIdFixed ?? false
   const saving = form.formState.isSubmitting
+  // A picked file stays pending after the form re-baselines to a new row, so
+  // read the value, not the dirty flag.
+  const thumbnailPending = form.watch('thumbnail') !== undefined
+  const detailsDirty = row ? detailsDiffer(form.watch(), row) : false
 
   // Follow server changes (such as a publish) while keeping what is typed.
   useEffect(() => {
@@ -66,7 +83,9 @@ export function GameForm({
     const description = values.description.trim() || null
     let savedId = row?.id ?? null
     try {
-      if (row) {
+      if (row && thumbnailPending && !detailsDiffer(values, row)) {
+        // Details are already saved; only the upload is left to retry.
+      } else if (row) {
         await updateGame.mutateAsync({
           id: row.id,
           ...(locked ? {} : { gameKey: values.gameKey.trim() }),
@@ -144,8 +163,15 @@ export function GameForm({
         >
           {row ? 'Close' : 'Cancel'}
         </Button>
-        {extraAction?.({ dirty: form.formState.isDirty })}
-        <Button type='submit' variant='primary' disabled={saving}>
+        {extraAction?.({
+          dirty:
+            (row ? detailsDirty : form.formState.isDirty) || thumbnailPending,
+        })}
+        <Button
+          type='submit'
+          variant='primary'
+          disabled={saving || awaitingRow}
+        >
           {saving ? <Spinner className='mr-2 size-4' /> : null}
           {row ? 'Save' : 'Create game'}
         </Button>

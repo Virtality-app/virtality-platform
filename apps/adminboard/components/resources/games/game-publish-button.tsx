@@ -6,6 +6,7 @@ import { gamePublishBlockReason } from '@/lib/game-admin-row'
 import { gameErrorMessage } from '@/lib/game-errors'
 import { notify } from '@/lib/notify'
 import { usePublishGame } from '@virtality/react-query'
+import { cn } from '@/lib/utils'
 import { useId } from 'react'
 
 /**
@@ -24,6 +25,8 @@ export function GamePublishButton({
   const hintId = useId()
   const reason = gamePublishBlockReason(row, dirty)
 
+  const blocked = reason !== null || publish.isPending
+
   if (row.state === 'Published') return null
 
   return (
@@ -39,9 +42,11 @@ export function GamePublishButton({
       <Button
         type='button'
         variant='outline'
-        disabled={reason !== null || publish.isPending}
+        aria-disabled={blocked}
         aria-describedby={reason ? hintId : undefined}
-        onClick={() =>
+        className={cn(blocked && 'cursor-not-allowed opacity-50')}
+        onClick={() => {
+          if (blocked) return
           publish.mutate(
             { id: row.id },
             {
@@ -50,7 +55,7 @@ export function GamePublishButton({
                 notify.error('Failed to publish game', gameErrorMessage(error)),
             },
           )
-        }
+        }}
       >
         Publish
       </Button>
