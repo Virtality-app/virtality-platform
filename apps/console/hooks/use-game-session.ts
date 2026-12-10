@@ -68,6 +68,17 @@ export function useGameSession(
   const loadTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const endTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reattachTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The open Game Session's id, so a late answer about an earlier one is
+  // recognised.
+  const sessionIdRef = useRef<string | null>(null)
+  // An `onGameEnd` we sent for a game with no live session (a load that
+  // timed out, a refused start, a closed session) is still unanswered. The
+  // wire carries no correlation id, so the rule is: until that end is acked,
+  // a `LoadAck` can only be the late one from the abandoned load and is
+  // ignored, and the ack itself is swallowed. A headset that never answers
+  // keeps later loads timing out (each resends the end) until it does or
+  // leaves the room.
+  const orphanEndPendingRef = useRef(false)
   const deviceRef = useRef(device)
   deviceRef.current = device
 
@@ -97,14 +108,14 @@ export function useGameSession(
         latest.current.startGame({ ...input, patientId: patientIdRef.current }),
       recordRun: (input) => latest.current.recordGameRun(input),
       end: (input) => latest.current.endGame(input),
-      onForbidden: () => forbiddenRef.current(),
+      onForbidden: (sessionId) => forbiddenRef.current(sessionId),
       onSettled: () => settledRef.current(),
       onError: (error) => console.error('Game session save failed', error),
     }),
   )
   const patientIdRef = useRef(patientId)
   patientIdRef.current = patientId
-  const forbiddenRef = useRef<() => void>(() => {})
+  const forbiddenRef = useRef<(sessionId: string) => void>(() => {})
   const settledRef = useRef<() => void>(() => {})
 
   settledRef.current = () => {
@@ -117,17 +128,28 @@ export function useGameSession(
 
   // The server refused the start: tell the physio and take the game off the
   // headset. Nothing was saved, so the later end ack has nothing to close.
-  forbiddenRef.current = () => {
+  forbiddenRef.current = (sessionId) => {
     notify.error({ key: 'game.forbidden', ns: 'patient-dashboard' })
+    // A late refusal for an earlier session must not clobber a new load.
+    if (sessionId !== sessionIdRef.current) return
+    sessionIdRef.current = null
     clearTimers()
     recorder.end('STOPPED')
-    if (stateRef.current.status !== 'idle') deviceRef.current?.events.game.End()
+    if (stateRef.current.status !== 'idle') sendOrphanEnd(deviceRef.current)
     apply({ type: 'ended' })
+  }
+
+  /** Asks the headset to unload a game that has no session to close. */
+  function sendOrphanEnd(target: VRDevice | null | undefined) {
+    if (!target) return
+    orphanEndPendingRef.current = true
+    target.events.game.End()
   }
 
   /** The session is over: save it and go back to idle. */
   const finish = (reason: 'STOPPED' | 'INTERRUPTED') => {
     clearTimers()
+    sessionIdRef.current = null
     recorder.end(reason)
     pendingGameIdRef.current = null
     apply({ type: 'ended' })
@@ -140,17 +162,19 @@ export function useGameSession(
     const unsubscribeGame = subscribe(socket, GAME_EVENT, {
       LoadAck: () => {
         const { status } = stateRef.current
+        // The answer to an abandoned load (see `orphanEndPendingRef`).
+        if (orphanEndPendingRef.current) return
         if (status === 'idle') {
           // A late ack for a load we gave up on: take the game off the
           // headset and save nothing.
-          deviceRef.current?.events.game.End()
+          sendOrphanEnd(deviceRef.current)
           return
         }
         if (status !== 'loading' && status !== 'unloading') return
         const gameId = pendingGameIdRef.current
         if (!gameId || recorder.isOpen()) return
         if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
-        recorder.open(gameId)
+        sessionIdRef.current = recorder.open(gameId)
         apply({ type: 'loadAck' })
       },
       RoundStart: (raw: unknown) => {
@@ -168,15 +192,18 @@ export function useGameSession(
       // Only the answer to our unload closes the session; a late ack must
       // never end a new load.
       EndAck: () => {
-        if (stateRef.current.status !== 'unloading') return
+        if (stateRef.current.status !== 'unloading') {
+          orphanEndPendingRef.current = false
+          return
+        }
         finish('STOPPED')
       },
     })
 
     const lost = () => {
-      if (stateRef.current.status === 'idle') return
-      finish('INTERRUPTED')
-      notify.error({ key: 'game.interrupted', ns: 'patient-dashboard' })
+      // Whatever we asked of the headset is moot once it has left.
+      orphanEndPendingRef.current = false
+      handleHeadsetLost()
     }
     // A dropped console socket is not a lost headset: the game keeps running
     // on it. Keep the session open for a bounded wait; the room completing
@@ -191,6 +218,8 @@ export function useGameSession(
       if (reattachTimeoutRef.current) clearTimeout(reattachTimeoutRef.current)
       reattachTimeoutRef.current = null
       apply({ type: 'reconnected' })
+      // The end ack may have been lost with the connection: ask again.
+      if (stateRef.current.status === 'unloading') resendEnd()
     }
     const unsubscribeRoom = subscribe(socket, ROOM_EVENT, {
       MemberLeft: lost,
@@ -202,9 +231,40 @@ export function useGameSession(
       unsubscribeGame()
       unsubscribeRoom()
       socket.off('disconnect', onDisconnect)
+      // A different socket means a different device, which the effect below
+      // already treats as a lost headset; the wait must not outlive it.
+      if (reattachTimeoutRef.current) clearTimeout(reattachTimeoutRef.current)
+      reattachTimeoutRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket])
+
+  // The headset choice can vanish mid-game (the restore effect, the device
+  // registry), bypassing the UI lock. That is a lost headset: say goodbye if
+  // the old one is still reachable, and end the session.
+  const previousDeviceRef = useRef(device)
+  useEffect(() => {
+    const previous = previousDeviceRef.current
+    previousDeviceRef.current = device
+    if (!previous || previous === device) return
+    if (stateRef.current.status === 'idle') return
+    if (device && device.data.id === previous.data.id) return
+    if (previous.socket.connected) previous.events.game.End()
+    handleHeadsetLost()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [device])
+
+  /** The headset is gone: end the session, and say which failure it was. */
+  function handleHeadsetLost() {
+    const { status } = stateRef.current
+    if (status === 'idle') return
+    finish('INTERRUPTED')
+    // Nothing was saved when it left before the load was confirmed.
+    notify.error({
+      key: status === 'loading' ? 'game.loadLost' : 'game.interrupted',
+      ns: 'patient-dashboard',
+    })
+  }
 
   // Unmounting covers every way off the page, including navigation the
   // navigation guard doesn't see: take the game off the headset and save
@@ -238,6 +298,9 @@ export function useGameSession(
       if (stateRef.current.status !== 'loading') return
       pendingGameIdRef.current = null
       apply({ type: 'ended' })
+      // The ack may only have been lost: if the game did load it keeps
+      // running with no session, so take it off the headset.
+      sendOrphanEnd(deviceRef.current)
       notify.error({ key: 'game.loadTimeout', ns: 'patient-dashboard' })
     }, GAME_LOAD_ACK_TIMEOUT_MS)
     return true
@@ -250,6 +313,11 @@ export function useGameSession(
     endTimeoutRef.current = setTimeout(() => {
       apply({ type: 'unloadTimedOut' })
     }, GAME_END_ACK_TIMEOUT_MS)
+  }
+
+  function resendEnd() {
+    deviceRef.current?.events.game.End()
+    armEndTimeout()
   }
 
   const unload = () => {
@@ -266,6 +334,8 @@ export function useGameSession(
   /** The headset never answered the unload: close the session as interrupted. */
   const closeSession = () => {
     if (stateRef.current.status === 'idle') return
+    // Ask once more on the way out, in case it is only slow.
+    sendOrphanEnd(deviceRef.current)
     finish('INTERRUPTED')
   }
 

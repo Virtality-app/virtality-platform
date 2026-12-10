@@ -15,7 +15,7 @@ export type GameSessionRecorderDeps = {
     endReason: GameSessionEndReason
   }) => Promise<unknown>
   /** The server refused the start (the paid gate). Nothing was saved. */
-  onForbidden: () => void
+  onForbidden: (sessionId: string) => void
   /** The end call finished (or was skipped), so history can refresh. */
   onSettled: () => void
   onError?: (error: unknown) => void
@@ -69,7 +69,7 @@ export function createGameSessionRecorder(deps: GameSessionRecorderDeps) {
           await deps.start({ id: opened.id, gameId })
         } catch (error) {
           opened.dead = true
-          if (isForbiddenError(error)) deps.onForbidden()
+          if (isForbiddenError(error)) deps.onForbidden(opened.id)
           else deps.onError?.(error)
         }
       })
