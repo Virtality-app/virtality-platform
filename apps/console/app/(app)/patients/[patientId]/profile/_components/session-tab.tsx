@@ -6,8 +6,9 @@ import { SessionsOverview } from './sessions-overview'
 import { usePatientSession, usePatientSessions } from '@virtality/react-query'
 import SessionCard from './session-card'
 import ImmersiveSessionCard from './immersive-session-card'
+import GameSessionCard from './game-session-card'
 import { filterSessionsByDateRange } from '@/lib/session-date-range'
-import { isImmersiveSession } from '@/lib/session-history'
+import { isGameSession, isImmersiveSession } from '@/lib/session-history'
 import { usePatientSessionDateRange } from '@/hooks/use-patient-session-date-range'
 import { useClientT } from '@/i18n/use-client-t'
 
@@ -63,6 +64,21 @@ export default function SessionTab({ patientId }: SessionTabProps) {
       <ImmersiveSessionCard
         session={session}
         video={session.sessionImmersiveVideo}
+        onBack={setSessionViewing}
+      />
+    )
+  }
+
+  if (
+    sessionViewing !== '' &&
+    session &&
+    isGameSession(session) &&
+    session.sessionGame
+  ) {
+    return (
+      <GameSessionCard
+        session={session}
+        game={session.sessionGame}
         onBack={setSessionViewing}
       />
     )

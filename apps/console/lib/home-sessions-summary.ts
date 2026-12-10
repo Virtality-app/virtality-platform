@@ -3,6 +3,7 @@ import { addDays, differenceInMinutes, format, startOfDay } from 'date-fns'
 import { isCompletedClinicalSession } from '@virtality/shared/utils'
 import {
   getSessionDisplayName,
+  isGameSession,
   isImmersiveSession,
 } from '@/lib/session-history'
 
@@ -23,6 +24,11 @@ export type HomeSessionRow = {
     startedAt: Date | string
     endedAt: Date | string | null
   } | null
+  sessionGame: {
+    gameTitle: string
+    startedAt: Date | string
+    endedAt: Date | string | null
+  } | null
   patient: { id: string; name: string; image: string | null }
 }
 
@@ -34,11 +40,15 @@ export type HomeSessionDay = {
   count: number
 }
 
-/** A program, or for Immersive Sessions a video (`immersive: true`). */
+/**
+ * A program, or for Immersive Sessions a video (`immersive: true`), or for
+ * Game Sessions a game (`game: true`).
+ */
 export type HomeProgramCount = {
   name: string
   count: number
   immersive: boolean
+  game: boolean
 }
 
 export type HomeLastSession = {
@@ -48,6 +58,7 @@ export type HomeLastSession = {
   patientImage: string | null
   programName: string
   immersive: boolean
+  game: boolean
   at: Date
   durationMin: number | null
   completed: boolean
@@ -82,12 +93,15 @@ function sessionAt(session: HomeSessionRow): Date {
 }
 
 function sessionDurationMin(session: HomeSessionRow): number | null {
-  // An Immersive Session runs from play-ack to end, interrupted runs included.
-  const video = isImmersiveSession(session)
+  // An Immersive Session runs from play-ack to end, a Game Session from
+  // load-ack to end, interrupted ones included.
+  const timed = isImmersiveSession(session)
     ? session.sessionImmersiveVideo
-    : null
-  const [start, end] = video
-    ? [video.startedAt, video.endedAt]
+    : isGameSession(session)
+      ? session.sessionGame
+      : null
+  const [start, end] = timed
+    ? [timed.startedAt, timed.endedAt]
     : [session.createdAt, session.completedAt]
   if (!end) return null
   const minutes = differenceInMinutes(new Date(end), new Date(start))
@@ -145,8 +159,9 @@ export function buildHomeSessionsSummary(
 
     const name = getSessionDisplayName(session)
     const immersive = isImmersiveSession(session)
+    const game = isGameSession(session)
     const key = `${session.kind}:${name}`
-    const entry = byProgram.get(key) ?? { name, count: 0, immersive }
+    const entry = byProgram.get(key) ?? { name, count: 0, immersive, game }
     entry.count += 1
     byProgram.set(key, entry)
 
@@ -176,6 +191,7 @@ export function buildHomeSessionsSummary(
           patientImage: latest.patient.image,
           programName: getSessionDisplayName(latest),
           immersive: isImmersiveSession(latest),
+          game: isGameSession(latest),
           at: sessionAt(latest),
           durationMin: sessionDurationMin(latest),
           completed: isCompletedClinicalSession(latest.status),

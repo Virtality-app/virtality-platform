@@ -91,7 +91,8 @@
     "hours": "{{hours}} h",
     "sameAsLastWeek": "Same as last week",
     "vsLastWeek": "{{sign}}{{count}} vs last week",
-    "immersiveVideo": "Immersive video"
+    "immersiveVideo": "Immersive video",
+    "game": "Game"
   },
   "startSession": {
     "title": "Start a session",

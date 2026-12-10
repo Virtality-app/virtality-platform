@@ -10,6 +10,8 @@ import {
   ReusableProgramExercise,
   SessionData,
   SessionImmersiveVideo,
+  SessionGame,
+  GameRun,
 } from '@virtality/db'
 import { Delta } from 'quill'
 import { HumanState } from '@/data/static/human-body'
@@ -105,6 +107,8 @@ export interface ExtendedPatientSession extends PatientSession {
   sessionData: SessionData[]
   /** Set on an Immersive Session: the video played and how the run ended. */
   sessionImmersiveVideo?: SessionImmersiveVideo | null
+  /** Set on a Game Session: the game played and its Game Runs, by run number. */
+  sessionGame?: (SessionGame & { runs: GameRun[] }) | null
 }
 
 export type MedHistoryDeltas = {

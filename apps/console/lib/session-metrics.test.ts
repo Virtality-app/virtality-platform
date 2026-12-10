@@ -11,6 +11,7 @@ import {
   getVisitConsistency,
 } from './session-metrics'
 import { immersiveSessionFixture } from './immersive-session-fixture'
+import { gameSessionFixture } from './game-session-fixture'
 import {
   filterSessionsByDateRange,
   getSessionDateRangeForPreset,
@@ -187,5 +188,39 @@ describe('immersive sessions', () => {
 
   it('has no summary without immersive sessions', () => {
     expect(getImmersiveVideoSummary([exercise])).toBeNull()
+  })
+})
+
+describe('game sessions', () => {
+  const exercise = completedSession('exercise', '2026-10-01T10:00:00.000Z')
+  const game = gameSessionFixture('game', '2026-10-03T10:00:00.000Z', {
+    minutes: 15,
+  })
+  const lost = gameSessionFixture('lost', '2026-10-06T10:00:00.000Z', {
+    status: 'INTERRUPTED',
+    minutes: 3,
+  })
+
+  it('reads duration from load-ack to end, interrupted ones included', () => {
+    expect(getSessionDurationMinutes(game)).toBe(15)
+    expect(getSessionDurationMinutes(lost)).toBe(3)
+  })
+
+  it('has no duration while the session has no end', () => {
+    const open = gameSessionFixture('open', '2026-10-06T10:00:00.000Z')
+    open.sessionGame!.endedAt = null
+    expect(getSessionDurationMinutes(open)).toBeNull()
+  })
+
+  it('keeps exercise duration and volume to exercise sessions', () => {
+    const sessions = [exercise, game]
+    expect(getSessionDurationTrend(sessions).map((s) => s.sessionId)).toEqual([
+      'exercise',
+    ])
+    expect(getDoseTrend(sessions).map((s) => s.sessionId)).toEqual(['exercise'])
+  })
+
+  it('is not counted in the immersive video summary', () => {
+    expect(getImmersiveVideoSummary([exercise, game])).toBeNull()
   })
 })

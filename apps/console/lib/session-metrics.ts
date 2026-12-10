@@ -4,9 +4,11 @@
  */
 
 import type { ExtendedPatientSession, ProgressDataPoint } from '@/types/models'
+import { getGameSessionDurationMinutes } from '@/lib/game-session-display'
 import {
   filterCompletedClinicalSessions,
   filterExerciseSessions,
+  isGameSession,
   isImmersiveSession,
 } from '@/lib/session-history'
 
@@ -413,11 +415,17 @@ export function getDoseTrend(
 
 /**
  * Session duration in minutes: completedAt - createdAt, or play-ack to end
- * for an Immersive Session, so an interrupted video run has one too.
+ * for an Immersive Session and load-ack to end for a Game Session, so an
+ * interrupted one has a duration too.
  */
 export function getSessionDurationMinutes(
   session: ExtendedPatientSession,
 ): number | null {
+  if (isGameSession(session)) {
+    return session.sessionGame
+      ? getGameSessionDurationMinutes(session.sessionGame)
+      : null
+  }
   if (isImmersiveSession(session)) {
     const video = session.sessionImmersiveVideo
     if (!video?.endedAt) return null

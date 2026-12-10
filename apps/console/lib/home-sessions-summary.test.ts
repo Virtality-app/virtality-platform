@@ -27,6 +27,7 @@ function session(
     sourceProgramName: 'Shoulder recovery A',
     kind: 'EXERCISE',
     sessionImmersiveVideo: null,
+    sessionGame: null,
     patient,
     ...overrides,
   }
@@ -127,9 +128,14 @@ describe('buildHomeSessionsSummary', () => {
     )
 
     expect(summary.byProgram).toEqual([
-      { name: 'Shoulder recovery A', count: 2, immersive: false },
-      { name: 'Quick Start', count: 1, immersive: false },
-      { name: 'Wrist mobility starter', count: 1, immersive: false },
+      { name: 'Shoulder recovery A', count: 2, immersive: false, game: false },
+      { name: 'Quick Start', count: 1, immersive: false, game: false },
+      {
+        name: 'Wrist mobility starter',
+        count: 1,
+        immersive: false,
+        game: false,
+      },
     ])
   })
 
@@ -158,14 +164,53 @@ describe('buildHomeSessionsSummary', () => {
     )
 
     expect(summary.byProgram).toEqual([
-      { name: 'Lakeside ride', count: 2, immersive: true },
-      { name: 'Shoulder recovery A', count: 1, immersive: false },
+      { name: 'Lakeside ride', count: 2, immersive: true, game: false },
+      { name: 'Shoulder recovery A', count: 1, immersive: false, game: false },
     ])
     expect(summary.headsetMinutes).toBe(20 + 12 + 3)
     expect(summary.lastSession).toMatchObject({
       programName: 'Lakeside ride',
       immersive: true,
       durationMin: 3,
+      completed: false,
+    })
+  })
+
+  it('lists game sessions by game, with their kind and load-to-end time', () => {
+    const game = (createdAt: Date, minutes: number, interrupted = false) =>
+      session({
+        createdAt,
+        status: interrupted ? 'INTERRUPTED' : 'COMPLETED',
+        completedAt: null,
+        sourceReusableProgramId: null,
+        sourceProgramName: null,
+        kind: 'GAME',
+        sessionGame: {
+          gameTitle: 'Plank Object Catcher',
+          startedAt: createdAt,
+          endedAt: new Date(createdAt.getTime() + minutes * 60_000),
+        },
+      })
+    const summary = buildHomeSessionsSummary(
+      [
+        session({ createdAt: new Date(2026, 8, 16, 9) }),
+        game(new Date(2026, 8, 17, 9), 15),
+        game(new Date(2026, 8, 18, 9), 4, true),
+      ],
+      now,
+    )
+
+    expect(summary.total).toBe(3)
+    expect(summary.byProgram).toEqual([
+      { name: 'Plank Object Catcher', count: 2, immersive: false, game: true },
+      { name: 'Shoulder recovery A', count: 1, immersive: false, game: false },
+    ])
+    expect(summary.headsetMinutes).toBe(20 + 15 + 4)
+    expect(summary.lastSession).toMatchObject({
+      programName: 'Plank Object Catcher',
+      game: true,
+      immersive: false,
+      durationMin: 4,
       completed: false,
     })
   })
