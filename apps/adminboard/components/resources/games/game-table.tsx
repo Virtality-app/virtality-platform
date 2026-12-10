@@ -20,7 +20,7 @@ import {
 import { useResourceTable } from '@virtality/ui/lib/use-resource-table'
 import { useGameCatalog, usePublishGame } from '@virtality/react-query'
 import { PlusSquare } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 type DialogTarget = { kind: 'create' } | { kind: 'edit'; id: string }
 
@@ -34,6 +34,17 @@ export default function GameTable() {
     dialog?.kind === 'edit'
       ? (data.find((row) => row.id === dialog.id) ?? null)
       : null
+
+  // The catalog is still loading or refreshing: an edit target may not be in
+  // the list yet. Once it has settled, a missing row means the game is gone.
+  const catalogSettling = catalog.isPending || catalog.isFetching
+  const editTargetMissing =
+    dialog?.kind === 'edit' && dialogRow == null && !catalogSettling
+  useEffect(() => {
+    if (!editTargetMissing) return
+    setDialog(null)
+    notify.warning('That game is no longer in the catalog.')
+  }, [editTargetMissing])
 
   const columns = useMemo(
     () =>
@@ -145,7 +156,9 @@ export default function GameTable() {
       <DataTableFooter table={table} />
       <GameDialog
         open={dialog != null}
-        awaitingRow={dialog?.kind === 'edit' && dialogRow == null}
+        awaitingRow={
+          dialog?.kind === 'edit' && dialogRow == null && catalogSettling
+        }
         row={dialogRow}
         onCreated={(id) => setDialog({ kind: 'edit', id })}
         onOpenChange={(open) => {

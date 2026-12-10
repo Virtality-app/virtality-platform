@@ -13,11 +13,13 @@ const createGame = vi.fn()
 const updateGame = vi.fn()
 const setThumbnail = vi.fn()
 const publishGame = vi.fn()
+let catalogFetching = false
 
 vi.mock('@virtality/react-query', () => ({
   useGameCatalog: () => ({
     data: [...rows],
     isPending: false,
+    isFetching: catalogFetching,
     refetch: vi.fn(),
   }),
   useCreateGame: () => ({ mutateAsync: createGame }),
@@ -32,6 +34,7 @@ vi.mock('@/lib/notify', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }))
 
+import { notify } from '@/lib/notify'
 import GameTable from './game-table'
 
 const draftRow = (): GameAdminRow => ({
@@ -54,6 +57,7 @@ describe('Game dialog: create, then a failed thumbnail', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     rows.length = 0
+    catalogFetching = false
   })
 
   it('stays open as an edit, keeps the file, and Save retries only the upload', async () => {
@@ -102,5 +106,66 @@ describe('Game dialog: create, then a failed thumbnail', () => {
     expect(setThumbnail).toHaveBeenLastCalledWith({ id: 'new-id', file })
     expect(createGame).toHaveBeenCalledTimes(1)
     expect(updateGame).not.toHaveBeenCalled()
+  })
+  it('holds the dialog open while the created row loads, then closes if it never appears', async () => {
+    createGame.mockResolvedValue({ id: 'gone-id' })
+    setThumbnail.mockRejectedValue(new Error('S3 down'))
+    catalogFetching = true
+    const { rerender } = render(<GameTable />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Create/ }))
+    fireEvent.change(await screen.findByLabelText(/Game ID/), {
+      target: { value: 'NewGame' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Title/), {
+      target: { value: 'New game' },
+    })
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [file] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create game' }))
+
+    await waitFor(() => expect(setThumbnail).toHaveBeenCalledTimes(1))
+    // Row absent while the catalog is loading: open, Save held and named Save.
+    const save = await screen.findByRole('button', { name: 'Save' })
+    expect((save as HTMLButtonElement).disabled).toBe(true)
+
+    // The catalog settled without the row: the dialog closes with a notice.
+    catalogFetching = false
+    rerender(<GameTable />)
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
+    )
+    expect(notify.warning).toHaveBeenCalledWith(
+      'That game is no longer in the catalog.',
+    )
+  })
+
+  it('shows the second game its own values after closing the first', async () => {
+    rows.push(
+      { ...draftRow(), id: 'a', gameKey: 'GameA', title: 'Alpha' },
+      { ...draftRow(), id: 'b', gameKey: 'GameB', title: 'Beta' },
+    )
+    render(<GameTable />)
+
+    fireEvent.click(screen.getByText('Alpha'))
+    const title = await screen.findByLabelText(/^Title/)
+    expect((title as HTMLInputElement).value).toBe('Alpha')
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: {
+        files: [new File(['x'], 'a.png', { type: 'image/png' })],
+      },
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!)
+    await waitFor(() => expect(screen.queryByLabelText(/^Title/)).toBeNull())
+
+    fireEvent.click(screen.getByText('Beta'))
+    const second = await screen.findByLabelText(/^Title/)
+    expect((second as HTMLInputElement).value).toBe('Beta')
+    expect(
+      document.querySelector<HTMLInputElement>('input[type="file"]')?.files
+        ?.length,
+    ).toBe(0)
   })
 })

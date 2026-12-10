@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import type { GameAdminRow } from '@/lib/game-admin-row'
+import { useState } from 'react'
 
 /** Create a game (`row` null) or edit one. */
 export function GameDialog({
@@ -25,6 +26,15 @@ export function GameDialog({
   /** Edit target chosen, row not loaded yet. */
   awaitingRow?: boolean
 }) {
+  // Each opening is a new session, so a form never carries values or a picked
+  // file from an earlier one. The create-to-edit switch stays in one session.
+  const [session, setSession] = useState(0)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setSession((current) => current + 1)
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-xl'>
@@ -35,6 +45,7 @@ export function GameDialog({
         </DialogHeader>
         {open ? (
           <GameForm
+            key={session}
             row={row}
             onDone={() => onOpenChange(false)}
             onCancel={() => onOpenChange(false)}

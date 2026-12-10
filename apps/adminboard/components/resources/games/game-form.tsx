@@ -161,7 +161,7 @@ export function GameForm({
           onClick={onCancel}
           disabled={saving}
         >
-          {row ? 'Close' : 'Cancel'}
+          {row || awaitingRow ? 'Close' : 'Cancel'}
         </Button>
         {extraAction?.({
           dirty:
@@ -173,7 +173,7 @@ export function GameForm({
           disabled={saving || awaitingRow}
         >
           {saving ? <Spinner className='mr-2 size-4' /> : null}
-          {row ? 'Save' : 'Create game'}
+          {row || awaitingRow ? 'Save' : 'Create game'}
         </Button>
       </DialogFooter>
     </Form>
