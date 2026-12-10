@@ -66,7 +66,7 @@ describe('GameForm', () => {
 
     await waitFor(() => expect(setThumbnail).toHaveBeenCalled())
     expect(createGame).toHaveBeenCalledTimes(1)
-    expect(onCreated).toHaveBeenCalledWith('new-id')
+    expect(onCreated).toHaveBeenCalledWith({ id: 'new-id' })
     expect(setThumbnail).toHaveBeenCalledWith({ id: 'new-id', file })
     expect(onDone).not.toHaveBeenCalled()
   })

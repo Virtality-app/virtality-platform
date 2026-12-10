@@ -55,7 +55,7 @@ export function GameForm({
   onDone: () => void
   onCancel: () => void
   /** The game now exists: the dialog should show it as an edit. */
-  onCreated?: (id: string) => void
+  onCreated?: (row: GameAdminRow) => void
   /** The game was just created and its row has not arrived: hold Save. */
   awaitingRow?: boolean
   /** Sits beside Save, such as Publish. `dirty` is true while edits are unsaved. */
@@ -102,7 +102,7 @@ export function GameForm({
         })
         savedId = created.id
         // From here a retry must save, not create again.
-        if (values.thumbnail) onCreated?.(created.id)
+        if (values.thumbnail) onCreated?.(created)
       }
     } catch (error) {
       const code = gameErrorCode(error)

@@ -22,7 +22,7 @@ export function GameDialog({
   open: boolean
   row: GameAdminRow | null
   onOpenChange: (open: boolean) => void
-  onCreated?: (id: string) => void
+  onCreated?: (row: GameAdminRow) => void
   /** Edit target chosen, row not loaded yet. */
   awaitingRow?: boolean
 }) {

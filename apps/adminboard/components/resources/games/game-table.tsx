@@ -18,11 +18,15 @@ import {
   DataTableHeader,
 } from '@virtality/ui/components/data-table'
 import { useResourceTable } from '@virtality/ui/lib/use-resource-table'
+import type { GameAdminRow } from '@/lib/game-admin-row'
 import { useGameCatalog, usePublishGame } from '@virtality/react-query'
 import { PlusSquare } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-type DialogTarget = { kind: 'create' } | { kind: 'edit'; id: string }
+type DialogTarget =
+  | { kind: 'create' }
+  // `row` is the game just created: it stands in until the catalog has it.
+  | { kind: 'edit'; id: string; row?: GameAdminRow }
 
 export default function GameTable() {
   const catalog = useGameCatalog()
@@ -32,12 +36,13 @@ export default function GameTable() {
   const data = useMemo(() => catalog.data ?? [], [catalog.data])
   const dialogRow =
     dialog?.kind === 'edit'
-      ? (data.find((row) => row.id === dialog.id) ?? null)
+      ? (data.find((row) => row.id === dialog.id) ?? dialog.row ?? null)
       : null
 
   // The catalog is still loading or refreshing: an edit target may not be in
   // the list yet. Once it has settled, a missing row means the game is gone.
-  const catalogSettling = catalog.isPending || catalog.isFetching
+  const catalogSettling =
+    catalog.isPending || catalog.isFetching || catalog.isError
   const editTargetMissing =
     dialog?.kind === 'edit' && dialogRow == null && !catalogSettling
   useEffect(() => {
@@ -155,12 +160,12 @@ export default function GameTable() {
       />
       <DataTableFooter table={table} />
       <GameDialog
-        open={dialog != null}
+        open={dialog != null && !editTargetMissing}
         awaitingRow={
           dialog?.kind === 'edit' && dialogRow == null && catalogSettling
         }
         row={dialogRow}
-        onCreated={(id) => setDialog({ kind: 'edit', id })}
+        onCreated={(row) => setDialog({ kind: 'edit', id: row.id, row })}
         onOpenChange={(open) => {
           if (!open) setDialog(null)
         }}
