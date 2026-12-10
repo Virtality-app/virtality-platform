@@ -3,6 +3,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useRow, useStore } from 'tinybase/ui-react'
+import { useGameList } from '@virtality/react-query'
+import {
+  LAST_ACTIVITY_KIND,
+  readLastActivity,
+  toLastActivityCells,
+} from '@virtality/shared/types'
 import type { PatientLocalData } from '@/types/models'
 import { trackAnalyticsEvent } from '@/lib/analytics-contract'
 import {
@@ -12,13 +18,16 @@ import {
   isHeadsetSelectable,
   QUICK_START_PROGRAM_ID,
   isSameHomePickerSelection,
+  pickFromLastActivity,
   reconcileHomePickerSelection,
   summarizeHomePicker,
   type HomePickerSelection,
+  type HomePickerTab,
 } from '@/lib/home-session-picker'
 import {
   homePickerHref,
   readHomePickerSeed,
+  readHomePickerTab,
   withoutHomePickerParams,
 } from '@/lib/home-picker-return'
 import type { HomeDashboardData } from './use-home-dashboard-data'
@@ -26,7 +35,7 @@ import type { HomeDashboardData } from './use-home-dashboard-data'
 /**
  * Local state of the three-step picker. The choice is handed to the patient
  * dashboard the same way it remembers its own: through the patient's local
- * row (`lastProgram` / `lastHeadset`), then a navigation.
+ * row (Last Activity, `lastProgram` / `lastHeadset`), then a navigation.
  */
 export function useStartSessionPicker(data: HomeDashboardData) {
   const router = useRouter()
@@ -41,6 +50,17 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     ...seed,
   }))
   const [patientQuery, setPatientQuery] = useState('')
+  // Which list the "What" step shows; a Last Activity pick opens its own.
+  const [tab, setTab] = useState<HomePickerTab>(() =>
+    readHomePickerTab(searchParams),
+  )
+  const gameList = useGameList()
+  const games = useMemo(() => gameList.data?.games ?? [], [gameList.data])
+  // Undefined until the catalog arrives, so a pick is not judged missing early.
+  const gameIds = useMemo(
+    () => (gameList.data ? gameList.data.games.map((g) => g.id) : undefined),
+    [gameList.data],
+  )
 
   const { isLoading, patients, programs, devices, presenceById, summary } = data
 
@@ -75,21 +95,38 @@ export function useStartSessionPicker(data: HomeDashboardData) {
   useEffect(() => {
     if (!selection.patientId || isLoading) return
     const lastProgram = patientLocalData.lastProgram
+    const lastActivity = readLastActivity({
+      lastActivityKind: patientLocalData.lastActivityKind,
+      lastActivityId: patientLocalData.lastActivityId,
+    })
     const lastHeadset = patientLocalData.lastHeadset
     const onlyDevice = devices.length === 1 ? devices[0]?.data.id : undefined
 
     // Presence polling hands back a fresh map every render, so only commit a
     // new selection when something actually changed.
+    const programIds = programs.map((program) => program.id)
     setSelection((prev) => {
+      // Seed first (what the dashboard was opened with), then Last Activity,
+      // then the Last Used Program.
+      const remembered =
+        seed.programId || seed.gameId
+          ? { programId: seed.programId ?? null, gameId: seed.gameId ?? null }
+          : pickFromLastActivity(lastActivity, lastProgram, {
+              programIds,
+              gameIds,
+            })
+      const keepPick = prev.programId || prev.gameId
       const next = reconcileHomePickerSelection(
         {
           ...prev,
-          programId: prev.programId ?? seed.programId ?? lastProgram ?? null,
+          programId: keepPick ? prev.programId : remembered.programId,
+          gameId: keepPick ? prev.gameId : remembered.gameId,
           deviceId:
             prev.deviceId ?? seed.deviceId ?? lastHeadset ?? onlyDevice ?? null,
         },
         {
-          programIds: programs.map((program) => program.id),
+          programIds,
+          gameIds,
           deviceIds: devices
             .filter(({ data }) =>
               isHeadsetSelectable(presenceById[data.id] ?? 'unpaired'),
@@ -104,19 +141,33 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     isLoading,
     seed,
     patientLocalData.lastProgram,
+    patientLocalData.lastActivityKind,
+    patientLocalData.lastActivityId,
     patientLocalData.lastHeadset,
     programs,
+    gameIds,
     devices,
     presenceById,
   ])
 
+  // A game picked from Last Activity opens the Games tab.
+  const pickedGame = Boolean(selection.gameId)
+  useEffect(() => {
+    if (pickedGame) setTab('game')
+  }, [pickedGame])
+
   const selectPatient = (patientId: string) => {
     setSeed({})
-    setSelection({ patientId, programId: null, deviceId: null })
+    setTab('program')
+    setSelection({ ...emptyHomePickerSelection, patientId })
   }
   const selectProgram = (programId: string) => {
     setSeed({})
-    setSelection((prev) => ({ ...prev, programId }))
+    setSelection((prev) => ({ ...prev, programId, gameId: null }))
+  }
+  const selectGame = (gameId: string) => {
+    setSeed({})
+    setSelection((prev) => ({ ...prev, gameId, programId: null }))
   }
   const selectDevice = (deviceId: string) => {
     setSeed({})
@@ -131,6 +182,12 @@ export function useStartSessionPicker(data: HomeDashboardData) {
 
   const selectedPatient = patients.find((p) => p.id === selection.patientId)
   const selectedProgram = programs.find((p) => p.id === selection.programId)
+  const rememberedActivity = readLastActivity(patientLocalData)
+  const lastGameId =
+    rememberedActivity?.kind === LAST_ACTIVITY_KIND.Game
+      ? rememberedActivity.id
+      : null
+  const selectedGame = games.find((g) => g.id === selection.gameId)
   const selectedDevice = devices.find((d) => d.data.id === selection.deviceId)
 
   const pickerSummary = useMemo(
@@ -141,24 +198,43 @@ export function useStartSessionPicker(data: HomeDashboardData) {
           selection.programId === QUICK_START_PROGRAM_ID
             ? 'Quick Start'
             : selectedProgram?.name,
+        gameId: selectedGame?.title,
         deviceId: selectedDevice?.data.name,
       }),
-    [selection, selectedPatient, selectedProgram, selectedDevice],
+    [selection, selectedPatient, selectedProgram, selectedGame, selectedDevice],
   )
 
   const launchHref = homeLaunchHref(selection)
 
   const launch = () => {
     if (!launchHref || !selection.patientId || !store) return
-    if (selection.programId === QUICK_START_PROGRAM_ID) {
-      store.delCell('patients', selection.patientId, 'lastProgram')
+    const patientId = selection.patientId
+    const lastActivity = readLastActivity(patientLocalData)
+    if (selection.gameId) {
+      // Last Used Program stays as it was; only Last Activity moves to the game.
+      for (const [cell, value] of Object.entries(
+        toLastActivityCells({
+          kind: LAST_ACTIVITY_KIND.Game,
+          id: selection.gameId,
+        }),
+      )) {
+        store.setCell('patients', patientId, cell, value)
+      }
+    } else if (selection.programId === QUICK_START_PROGRAM_ID) {
+      store.delCell('patients', patientId, 'lastProgram')
+      // Quick Start has no program to come back to.
+      store.delCell('patients', patientId, 'lastActivityKind')
+      store.delCell('patients', patientId, 'lastActivityId')
     } else if (selection.programId) {
-      store.setCell(
-        'patients',
-        selection.patientId,
-        'lastProgram',
-        selection.programId,
-      )
+      store.setCell('patients', patientId, 'lastProgram', selection.programId)
+      for (const [cell, value] of Object.entries(
+        toLastActivityCells({
+          kind: LAST_ACTIVITY_KIND.Program,
+          id: selection.programId,
+        }),
+      )) {
+        store.setCell('patients', patientId, cell, value)
+      }
     }
     if (selection.deviceId) {
       store.setCell(
@@ -168,15 +244,26 @@ export function useStartSessionPicker(data: HomeDashboardData) {
         selection.deviceId,
       )
     }
+    const repeatsLastActivity = selection.gameId
+      ? lastActivity?.kind === LAST_ACTIVITY_KIND.Game &&
+        lastActivity.id === selection.gameId
+      : lastActivity?.kind === LAST_ACTIVITY_KIND.Program &&
+        lastActivity.id === selection.programId
     trackAnalyticsEvent('session_picker_launched', {
-      program_source:
-        selection.programId === QUICK_START_PROGRAM_ID
-          ? 'quick_start'
-          : 'reusable_program',
+      ...(selection.gameId
+        ? { activity_kind: 'game' as const, game_id: selectedGame?.gameKey }
+        : {
+            activity_kind: 'program' as const,
+            program_source:
+              selection.programId === QUICK_START_PROGRAM_ID
+                ? ('quick_start' as const)
+                : ('reusable_program' as const),
+          }),
       has_headset: Boolean(selection.deviceId),
       reused_last_program:
         selection.programId != null &&
         selection.programId === patientLocalData.lastProgram,
+      reused_last_activity: repeatsLastActivity,
     })
     router.push(launchHref)
   }
@@ -186,16 +273,22 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     patientQuery,
     setPatientQuery,
     selectPatient,
+    tab,
+    setTab,
+    games,
+    gamesLoading: gameList.isLoading,
     selectProgram,
+    selectGame,
     selectDevice,
     patientDeleted,
     programRetired,
     lastProgramId: patientLocalData.lastProgram ?? null,
+    lastGameId,
     pickerSummary,
     canLaunch: launchHref !== null,
     launch,
     /** Where a create page sends the clinician back to, with this selection. */
-    returnTo: homePickerHref(selection),
+    returnTo: homePickerHref(selection, tab),
   }
 }
 

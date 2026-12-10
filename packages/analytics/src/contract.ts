@@ -11,6 +11,8 @@
  */
 
 export type ProgramSource = 'reusable_program' | 'quick_start'
+/** What a launch loads: an exercise program or a Game. */
+export type ActivityKind = 'program' | 'game'
 export type SessionMode = 'main' | 'free' | 'immersive' | 'game'
 export type SkipDirection = 'back' | 'forward'
 export type NavItem =
@@ -62,9 +64,16 @@ export type ClientEventPayloadMap = {
     reason: 'closed' | 'left_page'
   }
   session_picker_launched: {
-    program_source: ProgramSource
+    /** Absent for a game launch. */
+    program_source?: ProgramSource
     has_headset: boolean
     reused_last_program: boolean
+    /** Absent on events from before Games; read as `program`. */
+    activity_kind?: ActivityKind
+    /** Game ID of the launched game, for `activity_kind: 'game'`. */
+    game_id?: string
+    /** The launch repeated the patient's Last Activity (program or game). */
+    reused_last_activity?: boolean
   }
 
   patient_created: { time_spent_sec: number }
@@ -81,7 +90,12 @@ export type ClientEventPayloadMap = {
   }
   session_launch_blocked: {
     reason: LaunchBlockedReason
-    program_source: ProgramSource
+    /** Absent for a game launch. */
+    program_source?: ProgramSource
+    /** Absent on events from before Games; read as `program`. */
+    activity_kind?: ActivityKind
+    /** Game ID, for `activity_kind: 'game'`. */
+    game_id?: string
   }
   session_paused: { program_source: ProgramSource }
   session_resumed: { program_source: ProgramSource }

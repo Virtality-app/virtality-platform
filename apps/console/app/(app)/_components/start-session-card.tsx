@@ -8,7 +8,7 @@ import { START_SESSION_ANCHOR } from '@/lib/home-getting-started'
 import type { HomeDashboardData } from './use-home-dashboard-data'
 import { useStartSessionPicker } from './use-start-session-picker'
 import StartSessionPatientStep from './start-session-patient-step'
-import StartSessionProgramStep from './start-session-program-step'
+import StartSessionWhatStep from './start-session-what-step'
 import StartSessionHeadsetStep from './start-session-headset-step'
 
 const StartSessionCard = ({ data }: { data: HomeDashboardData }) => {
@@ -37,7 +37,7 @@ const StartSessionCard = ({ data }: { data: HomeDashboardData }) => {
       ) : (
         <div className='grid gap-4 lg:grid-cols-3'>
           <StartSessionPatientStep patients={data.patients} picker={picker} />
-          <StartSessionProgramStep programs={data.programs} picker={picker} />
+          <StartSessionWhatStep programs={data.programs} picker={picker} />
           <StartSessionHeadsetStep
             devices={data.devices}
             presenceById={data.presenceById}
