@@ -327,6 +327,34 @@ describe('useGameSession', () => {
       expect(result.current.state.status).toBe('loaded')
     })
 
+    it('lets the end ack of an unload settle an earlier orphan end', async () => {
+      const { result, socket } = setup()
+      act(() => void result.current.load(request))
+      act(() => void vi.advanceTimersByTime(GAME_LOAD_ACK_TIMEOUT_MS))
+
+      act(() => void result.current.load(request))
+      act(() => result.current.unload())
+      act(() => void socket.emit('onGameEndAck'))
+      expect(result.current.state.status).toBe('idle')
+
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1))
+    })
+
+    it('clears every timer when the load times out', () => {
+      const { result, socket } = setup()
+      act(() => void result.current.load(request))
+      act(() => void vi.advanceTimersByTime(10_000))
+      act(() => void socket.emit('disconnect'))
+      act(() => void vi.advanceTimersByTime(GAME_LOAD_ACK_TIMEOUT_MS - 10_000))
+      expect(result.current.state.status).toBe('idle')
+      mocks.notifyError.mockClear()
+
+      act(() => void vi.advanceTimersByTime(GAME_REATTACH_WAIT_MS))
+      expect(mocks.notifyError).not.toHaveBeenCalled()
+    })
+
     it('resends the end when the room completes again while unloading', () => {
       const { result, socket, game } = setup()
       act(() => void result.current.load(request))

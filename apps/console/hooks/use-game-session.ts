@@ -196,12 +196,18 @@ export function useGameSession(
           orphanEndPendingRef.current = false
           return
         }
+        // The headset answers one end at a time: this ack also settles any
+        // earlier orphan end.
+        orphanEndPendingRef.current = false
         finish('STOPPED')
       },
     })
 
-    const lost = () => {
-      // Whatever we asked of the headset is moot once it has left.
+    const lost = () => handleHeadsetLost()
+    // `memberLeft` says the headset itself left, so whatever we asked of it
+    // is moot. The reattach wait running out proves nothing about an end that
+    // may still be outstanding, so it leaves the flag alone.
+    const onMemberLeft = () => {
       orphanEndPendingRef.current = false
       handleHeadsetLost()
     }
@@ -222,7 +228,7 @@ export function useGameSession(
       if (stateRef.current.status === 'unloading') resendEnd()
     }
     const unsubscribeRoom = subscribe(socket, ROOM_EVENT, {
-      MemberLeft: lost,
+      MemberLeft: onMemberLeft,
       RoomComplete: onRoomComplete,
     })
     socket.on('disconnect', onDisconnect)
@@ -297,6 +303,7 @@ export function useGameSession(
     loadTimeoutRef.current = setTimeout(() => {
       if (stateRef.current.status !== 'loading') return
       pendingGameIdRef.current = null
+      clearTimers()
       apply({ type: 'ended' })
       // The ack may only have been lost: if the game did load it keeps
       // running with no session, so take it off the headset.
@@ -331,7 +338,12 @@ export function useGameSession(
     armEndTimeout()
   }
 
-  /** The headset never answered the unload: close the session as interrupted. */
+  /**
+   * The headset never answered the unload: close the session as interrupted.
+   * The session is closed for good here, so a cut-short run the headset
+   * reports afterwards is dropped (no session is open to take it) and the
+   * server would refuse it anyway.
+   */
   const closeSession = () => {
     if (stateRef.current.status === 'idle') return
     // Ask once more on the way out, in case it is only slow.
