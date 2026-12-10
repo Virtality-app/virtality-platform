@@ -44,6 +44,7 @@ describe('getGameSessionFigures', () => {
       bestPlankSec: null,
       bestLevel: null,
       bestRunIndex: null,
+      bestRunNumber: null,
     })
   })
 
@@ -59,6 +60,7 @@ describe('getGameSessionFigures', () => {
       bestLevel: 2,
       bestPlankSec: 40,
       bestRunIndex: 0,
+      bestRunNumber: 1,
     })
   })
 })

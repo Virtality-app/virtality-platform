@@ -69,16 +69,11 @@ export default function SessionTab({ patientId }: SessionTabProps) {
     )
   }
 
-  if (
-    sessionViewing !== '' &&
-    session &&
-    isGameSession(session) &&
-    session.sessionGame
-  ) {
+  if (sessionViewing !== '' && session && isGameSession(session)) {
     return (
       <GameSessionCard
         session={session}
-        game={session.sessionGame}
+        game={session.sessionGame ?? null}
         onBack={setSessionViewing}
       />
     )

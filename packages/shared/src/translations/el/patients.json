@@ -107,14 +107,12 @@
     "game": {
       "badge": "Παιχνίδι",
       "notInCatalog": "Εκτός καταλόγου",
-      "started": "Έναρξη:",
-      "ended": "Λήξη:",
       "endedBy": "Πώς τελείωσε:",
       "runs": "Γύροι:",
       "totalPlankTime": "Συνολικός Plank Time:",
       "bestScore": "Καλύτερο σκορ:",
       "bestPlankTime": "Καλύτερος Plank Time:",
-      "bestLevel": "Καλύτερο επίπεδο:",
+      "bestLevel": "Υψηλότερο επίπεδο:",
       "endReason": {
         "STOPPED": "Διακόπηκε από τον θεραπευτή",
         "INTERRUPTED": "Χάθηκε η σύνδεση"
@@ -140,7 +138,9 @@
       "runsCount_one": "{{count}} γύρος",
       "runsCount_other": "{{count}} γύροι",
       "bestScoreShort": "καλύτερο {{score}}",
-      "noRuns": "Κανένας γύρος"
+      "noRuns": "Κανένας γύρος",
+      "bestScoreRun": "{{score}} (γύρος {{run}})",
+      "unknownTitle": "Παιχνίδι"
     }
   },
   "sessionsTable": {

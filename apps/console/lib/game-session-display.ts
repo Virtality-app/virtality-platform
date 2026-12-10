@@ -37,17 +37,22 @@ export type GameSessionFigures = {
   bestLevel: number | null
   /** Index in the runs of the best-scoring completed run; `null` when none. */
   bestRunIndex: number | null
+  /** The best run's number, for "Best score (run 3)"; `null` when none. */
+  bestRunNumber: number | null
 }
 
 export function getGameSessionFigures(runs: GameRun[]): GameSessionFigures {
   const summary = summarizeGameRuns(runs)
+  const bestRunIndex = bestGameRunIndex(runs)
   return {
     runCount: summary.runCount,
     totalPlankSec: summary.totalPlankSec,
     bestScore: summary.bestScore,
     bestPlankSec: summary.bestPlankSec,
     bestLevel: summary.bestLevel,
-    bestRunIndex: bestGameRunIndex(runs),
+    bestRunIndex,
+    bestRunNumber:
+      bestRunIndex == null ? null : (runs[bestRunIndex]?.runNumber ?? null),
   }
 }
 

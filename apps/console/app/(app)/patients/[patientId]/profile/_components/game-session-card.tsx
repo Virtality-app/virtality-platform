@@ -27,7 +27,8 @@ import { useGameSessionCatalogGame } from './use-game-session-catalog-game'
 
 interface GameSessionCardProps {
   session: ExtendedPatientSession
-  game: SessionGame & { runs: GameRun[] }
+  /** `null` when the session has no game record: shown as an empty session. */
+  game: (SessionGame & { runs: GameRun[] }) | null
   onBack: (value: string) => void
 }
 
@@ -39,10 +40,12 @@ interface GameSessionCardProps {
 const GameSessionCard = ({ session, game, onBack }: GameSessionCardProps) => {
   const { t } = useClientT(['patients', 'common'])
   const locale = useDateFnsLocale()
-  const { thumbnailUrl, inCatalog } = useGameSessionCatalogGame(game.gameId)
+  const { thumbnailUrl, inCatalog } = useGameSessionCatalogGame(
+    game?.gameId ?? null,
+  )
   const date =
     getClinicalHistorySessionDate(session) ?? new Date(session.createdAt)
-  const figures = getGameSessionFigures(game.runs)
+  const figures = getGameSessionFigures(game?.runs ?? [])
 
   return (
     <motion.div
@@ -57,11 +60,11 @@ const GameSessionCard = ({ session, game, onBack }: GameSessionCardProps) => {
           <CardTitle className='flex flex-wrap items-start justify-between gap-3'>
             <span className='flex flex-wrap items-center gap-2'>
               <Gamepad2 aria-hidden className='text-muted-foreground size-4' />
-              <span>{game.gameTitle}</span>
+              <span>{game?.gameTitle ?? t('session.game.unknownTitle')}</span>
               <Badge variant='secondary' className='font-normal'>
                 {t('session.game.badge')}
               </Badge>
-              {inCatalog ? null : (
+              {inCatalog || !game ? null : (
                 <Badge variant='outline' className='font-normal'>
                   {t('session.game.notInCatalog')}
                 </Badge>
@@ -80,13 +83,13 @@ const GameSessionCard = ({ session, game, onBack }: GameSessionCardProps) => {
           <Separator />
           <div className='grid grid-cols-1 gap-6 md:grid-cols-2'>
             <GameSessionDetails
-              game={game}
+              endReason={game?.endReason ?? null}
               figures={figures}
               durationMin={getSessionDurationMinutes(session)}
             />
             <GameSessionThumbnail thumbnailUrl={thumbnailUrl} />
           </div>
-          <GameSessionRunsTable runs={game.runs} />
+          <GameSessionRunsTable runs={game?.runs ?? []} />
         </div>
         <Button onClick={() => onBack('')} className='w-fit'>
           <MoveLeft /> {t('btn.back', { ns: 'common' })}

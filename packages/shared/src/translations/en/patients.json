@@ -107,14 +107,12 @@
     "game": {
       "badge": "Game",
       "notInCatalog": "Not in catalog",
-      "started": "Started:",
-      "ended": "Ended:",
       "endedBy": "How it ended:",
       "runs": "Runs:",
       "totalPlankTime": "Total Plank Time:",
       "bestScore": "Best score:",
       "bestPlankTime": "Best Plank Time:",
-      "bestLevel": "Best level:",
+      "bestLevel": "Highest level:",
       "endReason": {
         "STOPPED": "Stopped by therapist",
         "INTERRUPTED": "Connection lost"
@@ -140,7 +138,9 @@
       "runsCount_one": "{{count}} run",
       "runsCount_other": "{{count}} runs",
       "bestScoreShort": "best {{score}}",
-      "noRuns": "No runs"
+      "noRuns": "No runs",
+      "bestScoreRun": "{{score}} (run {{run}})",
+      "unknownTitle": "Game"
     }
   },
   "sessionsTable": {

@@ -8,13 +8,13 @@ import { useGameList } from '@virtality/react-query'
  * and tells the card whether to say "Not in catalog".
  */
 export function useGameSessionCatalogGame(gameId: string | null) {
-  const { data, isPending } = useGameList()
+  const { data } = useGameList()
   const game = gameId
     ? data?.games.find((entry) => entry.id === gameId)
     : undefined
   return {
     thumbnailUrl: game?.thumbnailUrl ?? null,
-    /** False only once the list loaded without the game. */
-    inCatalog: Boolean(game) || (gameId != null && isPending),
+    /** False only once the list has loaded without the game; never on an error. */
+    inCatalog: Boolean(game) || !data,
   }
 }
