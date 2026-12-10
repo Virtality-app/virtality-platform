@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VRDevice } from '@/types/models'
 import {
+  GAME_LOAD_ACK_TIMEOUT_MS,
   GAME_END_ACK_TIMEOUT_MS,
   GAME_REATTACH_WAIT_MS,
   useGameSession,
@@ -40,10 +41,14 @@ const run = (runNumber: number, cutShort = false) => ({
   cutShort,
 })
 
-function makeDevice() {
+function makeDevice(id = 'device-1') {
   const socket = Object.assign(new EventEmitter(), { connected: true })
   const game = { Load: vi.fn(), End: vi.fn() }
-  const device = { socket, events: { game } } as unknown as VRDevice
+  const device = {
+    data: { id },
+    socket,
+    events: { game },
+  } as unknown as VRDevice
   return { device, socket, game }
 }
 
@@ -285,5 +290,162 @@ describe('useGameSession', () => {
     expect(mocks.end).toHaveBeenCalledWith(
       expect.objectContaining({ endReason: 'INTERRUPTED' }),
     )
+  })
+
+  describe('end and reconnect edge cases', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('asks the headset to unload when the load times out', () => {
+      const { result, game } = setup()
+      act(() => void result.current.load(request))
+      game.End.mockClear()
+      act(() => void vi.advanceTimersByTime(GAME_LOAD_ACK_TIMEOUT_MS))
+
+      expect(result.current.state.status).toBe('idle')
+      expect(game.End).toHaveBeenCalledTimes(1)
+      expect(mocks.start).not.toHaveBeenCalled()
+    })
+
+    it('ignores the late ack of an abandoned load until the end we sent is acked', async () => {
+      const { result, socket } = setup()
+      act(() => void result.current.load(request))
+      act(() => void vi.advanceTimersByTime(GAME_LOAD_ACK_TIMEOUT_MS))
+
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck')) // the old load's ack
+      expect(result.current.state.status).toBe('loading')
+      expect(mocks.start).not.toHaveBeenCalled()
+
+      act(() => void socket.emit('onGameEndAck')) // answer to our unload
+      act(() => void socket.emit('onGameLoadAck')) // the new load's ack
+      await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1))
+      expect(result.current.state.status).toBe('loaded')
+    })
+
+    it('lets the end ack of an unload settle an earlier orphan end', async () => {
+      const { result, socket } = setup()
+      act(() => void result.current.load(request))
+      act(() => void vi.advanceTimersByTime(GAME_LOAD_ACK_TIMEOUT_MS))
+
+      act(() => void result.current.load(request))
+      act(() => result.current.unload())
+      act(() => void socket.emit('onGameEndAck'))
+      expect(result.current.state.status).toBe('idle')
+
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1))
+    })
+
+    it('clears every timer when the load times out', () => {
+      const { result, socket } = setup()
+      act(() => void result.current.load(request))
+      act(() => void vi.advanceTimersByTime(10_000))
+      act(() => void socket.emit('disconnect'))
+      act(() => void vi.advanceTimersByTime(GAME_LOAD_ACK_TIMEOUT_MS - 10_000))
+      expect(result.current.state.status).toBe('idle')
+      mocks.notifyError.mockClear()
+
+      act(() => void vi.advanceTimersByTime(GAME_REATTACH_WAIT_MS))
+      expect(mocks.notifyError).not.toHaveBeenCalled()
+    })
+
+    it('resends the end when the room completes again while unloading', () => {
+      const { result, socket, game } = setup()
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      act(() => result.current.unload())
+      act(() => void socket.emit('disconnect'))
+      game.End.mockClear()
+
+      act(() => void socket.emit('roomComplete'))
+
+      expect(game.End).toHaveBeenCalledTimes(1)
+      expect(result.current.state.status).toBe('unloading')
+    })
+
+    it('sends the end before it closes an unresponsive session', async () => {
+      const { result, socket, game } = setup()
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      act(() => result.current.unload())
+      act(() => void vi.advanceTimersByTime(GAME_END_ACK_TIMEOUT_MS))
+      game.End.mockClear()
+
+      act(() => result.current.closeSession())
+
+      expect(game.End).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1))
+      expect(mocks.end).toHaveBeenCalledWith(
+        expect.objectContaining({ endReason: 'INTERRUPTED' }),
+      )
+    })
+  })
+
+  it('treats the device going away mid-game as a lost headset', async () => {
+    const first = makeDevice('device-1')
+    first.socket.connected = true
+    const hook = renderHook(
+      ({ device }: { device: VRDevice | null }) =>
+        useGameSession(device, 'patient-1'),
+      { initialProps: { device: first.device as VRDevice | null } },
+    )
+    act(() => void hook.result.current.load(request))
+    act(() => void first.socket.emit('onGameLoadAck'))
+    first.game.End.mockClear()
+
+    hook.rerender({ device: null })
+
+    expect(first.game.End).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1))
+    expect(mocks.end).toHaveBeenCalledWith(
+      expect.objectContaining({ endReason: 'INTERRUPTED' }),
+    )
+    expect(hook.result.current.state.status).toBe('idle')
+  })
+
+  it('says the load failed, not the session interrupted, when the headset leaves before the ack', () => {
+    const { result, socket } = setup()
+    act(() => void result.current.load(request))
+    act(() => void socket.emit('memberLeft'))
+
+    expect(result.current.state.status).toBe('idle')
+    expect(mocks.notifyError).toHaveBeenCalledWith({
+      key: 'game.loadLost',
+      ns: 'patient-dashboard',
+    })
+    expect(mocks.end).not.toHaveBeenCalled()
+  })
+
+  it('does not let a late refusal of an earlier start clobber a new load', async () => {
+    let rejectFirst!: (error: unknown) => void
+    mocks.start.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectFirst = reject
+        }),
+    )
+    const { result, socket, game } = setup()
+    act(() => void result.current.load(request))
+    act(() => void socket.emit('onGameLoadAck'))
+    act(() => result.current.unload())
+    act(() => void socket.emit('onGameEndAck'))
+    expect(result.current.state.status).toBe('idle')
+
+    act(() => void result.current.load(request))
+    expect(result.current.state.status).toBe('loading')
+    game.End.mockClear()
+
+    await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1))
+    rejectFirst({ code: 'FORBIDDEN' })
+    await waitFor(() => expect(mocks.notifyError).toHaveBeenCalled())
+
+    expect(result.current.state.status).toBe('loading')
+    expect(game.End).not.toHaveBeenCalled()
   })
 })

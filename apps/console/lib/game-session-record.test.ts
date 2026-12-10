@@ -154,6 +154,7 @@ describe('createGameSessionRecorder', () => {
     recorder.end('STOPPED')
     await recorder.flush()
     expect(deps.onForbidden).toHaveBeenCalledTimes(1)
+    expect(deps.onForbidden).toHaveBeenCalledWith(expect.any(String))
     expect(deps.recordRun).not.toHaveBeenCalled()
     expect(deps.end).not.toHaveBeenCalled()
   })

@@ -340,6 +340,7 @@
     "retry": "Try again",
     "tryAgain": "Try again",
     "endSession": "End session",
-    "notRespondingHint": "The headset is not answering. Try again, or end the session if it is gone."
+    "notRespondingHint": "The headset is not answering. Try again, or end the session if it is gone.",
+    "loadLost": "The headset disconnected before the game loaded."
   }
 }
