@@ -21,6 +21,11 @@ export type { Router } from './router.ts'
 export type { ImmersiveVideoAdminRow } from './procedures/immersive-video-constants.ts'
 export type { AddressablesCatalogRelease } from './procedures/addressables-catalog-service.ts'
 export type { ImmersiveVideoConsoleListItem } from './procedures/immersive-video-service.ts'
+export type {
+  GameAdminRow,
+  GameConsoleListItem,
+  GameState,
+} from './procedures/game-service.ts'
 export type { DeviceVideoListForUserResult } from './procedures/device-video.ts'
 export type {
   SessionActivityReport,
