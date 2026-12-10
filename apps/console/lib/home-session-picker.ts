@@ -104,15 +104,17 @@ export function homeLaunchHref(selection: HomePickerSelection): string | null {
 /**
  * What to preselect for a patient: their Last Activity when that program or
  * game still exists, else their Last Used Program. `gameIds` is undefined
- * while the game list loads, when a game cannot be ruled out yet.
+ * while the game list loads (null result: wait, a game cannot be ruled in or
+ * out yet) and empty when it could not be loaded (a game cannot be verified).
  */
 export function pickFromLastActivity(
   lastActivity: LastActivity | null,
   lastProgramId: string | undefined,
   available: { programIds: string[]; gameIds?: string[] },
-): Pick<HomePickerSelection, 'programId' | 'gameId'> {
+): Pick<HomePickerSelection, 'programId' | 'gameId'> | null {
   if (lastActivity?.kind === LAST_ACTIVITY_KIND.Game) {
-    if (!available.gameIds || available.gameIds.includes(lastActivity.id)) {
+    if (!available.gameIds) return null
+    if (available.gameIds.includes(lastActivity.id)) {
       return { programId: null, gameId: lastActivity.id }
     }
   }

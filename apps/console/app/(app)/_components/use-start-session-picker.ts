@@ -57,9 +57,22 @@ export function useStartSessionPicker(data: HomeDashboardData) {
   const gameList = useGameList()
   const games = useMemo(() => gameList.data?.games ?? [], [gameList.data])
   // Undefined until the catalog arrives, so a pick is not judged missing early.
+  // Undefined while loading; empty when the list failed, since no game can
+  // then be verified as published.
   const gameIds = useMemo(
-    () => (gameList.data ? gameList.data.games.map((g) => g.id) : undefined),
-    [gameList.data],
+    () =>
+      gameList.data
+        ? gameList.data.games.map((g) => g.id)
+        : gameList.isError
+          ? []
+          : undefined,
+    [gameList.data, gameList.isError],
+  )
+  // True once the clinician (or the URL they arrived with) chose a program or
+  // game; until then the pick is Last Activity's and is worked out again
+  // whenever what it depends on changes, such as the game list arriving.
+  const [pickMade, setPickMade] = useState(
+    Boolean(seed.programId || seed.gameId),
   )
 
   const { isLoading, patients, programs, devices, presenceById, summary } = data
@@ -102,25 +115,20 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     const lastHeadset = patientLocalData.lastHeadset
     const onlyDevice = devices.length === 1 ? devices[0]?.data.id : undefined
 
+    const programIds = programs.map((program) => program.id)
+    // Last Activity, else the Last Used Program; null while the game list loads.
+    const remembered = pickMade
+      ? null
+      : pickFromLastActivity(lastActivity, lastProgram, { programIds, gameIds })
+    if (remembered) setTab(remembered.gameId ? 'game' : 'program')
+
     // Presence polling hands back a fresh map every render, so only commit a
     // new selection when something actually changed.
-    const programIds = programs.map((program) => program.id)
     setSelection((prev) => {
-      // Seed first (what the dashboard was opened with), then Last Activity,
-      // then the Last Used Program.
-      const remembered =
-        seed.programId || seed.gameId
-          ? { programId: seed.programId ?? null, gameId: seed.gameId ?? null }
-          : pickFromLastActivity(lastActivity, lastProgram, {
-              programIds,
-              gameIds,
-            })
-      const keepPick = prev.programId || prev.gameId
       const next = reconcileHomePickerSelection(
         {
           ...prev,
-          programId: keepPick ? prev.programId : remembered.programId,
-          gameId: keepPick ? prev.gameId : remembered.gameId,
+          ...(remembered ?? {}),
           deviceId:
             prev.deviceId ?? seed.deviceId ?? lastHeadset ?? onlyDevice ?? null,
         },
@@ -140,6 +148,7 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     selection.patientId,
     isLoading,
     seed,
+    pickMade,
     patientLocalData.lastProgram,
     patientLocalData.lastActivityKind,
     patientLocalData.lastActivityId,
@@ -150,24 +159,34 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     presenceById,
   ])
 
-  // A game picked from Last Activity opens the Games tab.
-  const pickedGame = Boolean(selection.gameId)
-  useEffect(() => {
-    if (pickedGame) setTab('game')
-  }, [pickedGame])
-
   const selectPatient = (patientId: string) => {
     setSeed({})
+    setPickMade(false)
     setTab('program')
     setSelection({ ...emptyHomePickerSelection, patientId })
   }
   const selectProgram = (programId: string) => {
     setSeed({})
+    setPickMade(true)
     setSelection((prev) => ({ ...prev, programId, gameId: null }))
   }
   const selectGame = (gameId: string) => {
     setSeed({})
+    setPickMade(true)
     setSelection((prev) => ({ ...prev, gameId, programId: null }))
+  }
+  // Switching tabs drops the other kind's pick, so the tab you see is what
+  // launches, what the summary names and what a round trip brings back.
+  const changeTab = (next: HomePickerTab) => {
+    if (next === tab) return
+    setSeed({})
+    setPickMade(true)
+    setTab(next)
+    setSelection((prev) =>
+      next === 'game'
+        ? { ...prev, programId: null }
+        : { ...prev, gameId: null },
+    )
   }
   const selectDevice = (deviceId: string) => {
     setSeed({})
@@ -274,9 +293,11 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     setPatientQuery,
     selectPatient,
     tab,
-    setTab,
+    setTab: changeTab,
     games,
     gamesLoading: gameList.isLoading,
+    gamesError: gameList.isError,
+    retryGames: () => void gameList.refetch(),
     selectProgram,
     selectGame,
     selectDevice,

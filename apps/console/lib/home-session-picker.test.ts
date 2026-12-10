@@ -238,11 +238,20 @@ describe('pickFromLastActivity', () => {
     })
   })
 
-  it('trusts a game while the game list loads', () => {
+  it('waits while the game list loads, rather than trusting a game', () => {
     expect(
       pickFromLastActivity({ kind: 'GAME', id: 'g9' }, 'rp1', {
         programIds: ['rp1'],
       }),
-    ).toEqual({ programId: null, gameId: 'g9' })
+    ).toBeNull()
+  })
+
+  it('falls back to the Last Used Program when the game list failed', () => {
+    expect(
+      pickFromLastActivity({ kind: 'GAME', id: 'g1' }, 'rp1', {
+        programIds: ['rp1'],
+        gameIds: [],
+      }),
+    ).toEqual({ programId: 'rp1', gameId: null })
   })
 })

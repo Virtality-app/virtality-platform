@@ -115,6 +115,8 @@
     "programs": "Programs",
     "games": "Games",
     "noGames": "No games yet. Published games show up here.",
+    "gamesError": "Couldn't load the games.",
+    "gamesRetry": "Try again",
     "needsRoomScan": "Needs a room scan",
     "quickStart": "Quick Start",
     "quickStartHint": "Build the list on the fly",

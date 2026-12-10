@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@virtality/ui/components/button'
 import { useClientT } from '@/i18n/use-client-t'
 import StartSessionGameRow from './start-session-game-row'
 import type { StartSessionPicker } from './use-start-session-picker'
@@ -7,9 +8,29 @@ import type { StartSessionPicker } from './use-start-session-picker'
 /** The Games tab: the patient's last game leads; an empty state when none are published. */
 const StartSessionGameList = ({ picker }: { picker: StartSessionPicker }) => {
   const { t } = useClientT('home')
-  const { games, gamesLoading, selection, selectGame, lastGameId } = picker
+  const {
+    games,
+    gamesLoading,
+    gamesError,
+    retryGames,
+    selection,
+    selectGame,
+    lastGameId,
+  } = picker
 
   if (gamesLoading) return null
+  if (gamesError) {
+    return (
+      <div className='flex flex-col items-start gap-2'>
+        <p className='text-muted-foreground text-[13px]' role='alert'>
+          {t('startSession.gamesError')}
+        </p>
+        <Button variant='outline' size='sm' onClick={retryGames}>
+          {t('startSession.gamesRetry')}
+        </Button>
+      </div>
+    )
+  }
   if (games.length === 0) {
     return (
       <p className='text-muted-foreground text-[13px]'>

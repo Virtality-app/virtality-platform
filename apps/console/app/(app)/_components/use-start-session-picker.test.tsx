@@ -1,0 +1,130 @@
+import { act, cleanup, renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useStartSessionPicker } from './use-start-session-picker'
+import type { HomeDashboardData } from './use-home-dashboard-data'
+
+const mocks = vi.hoisted(() => ({
+  search: new URLSearchParams(),
+  row: {} as Record<string, string>,
+  games: {
+    data: undefined as { games: { id: string }[] } | undefined,
+    isError: false,
+    isLoading: true,
+    refetch: () => Promise.resolve(),
+  },
+  store: { setCell: vi.fn(), delCell: vi.fn() },
+  push: vi.fn(),
+}))
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: mocks.push }),
+  useSearchParams: () => mocks.search,
+}))
+vi.mock('tinybase/ui-react', () => ({
+  useRow: () => mocks.row,
+  useStore: () => mocks.store,
+}))
+vi.mock('@virtality/react-query', () => ({
+  useGameList: () => mocks.games,
+}))
+vi.mock('@/lib/analytics-contract', () => ({ trackAnalyticsEvent: vi.fn() }))
+
+const data = {
+  isLoading: false,
+  patients: [{ id: 'p1', name: 'Maria' }],
+  programs: [{ id: 'rp1', name: 'Shoulder A', exercises: [] }],
+  devices: [],
+  presenceById: {},
+  summary: { lastSession: { patientId: 'p1' } },
+} as unknown as HomeDashboardData
+
+const game = (id: string) => ({ id, title: id })
+
+afterEach(() => {
+  cleanup()
+  mocks.search = new URLSearchParams()
+  mocks.row = {}
+  mocks.games.data = undefined
+  mocks.games.isError = false
+  mocks.games.isLoading = true
+  vi.clearAllMocks()
+})
+
+const lastActivityGame = () => {
+  mocks.row = {
+    lastProgram: 'rp1',
+    lastActivityKind: 'GAME',
+    lastActivityId: 'g1',
+  }
+}
+
+describe('useStartSessionPicker Last Activity', () => {
+  it('opens the Games tab on a remembered game once the list arrives', () => {
+    lastActivityGame()
+    const { result, rerender } = renderHook(() => useStartSessionPicker(data))
+
+    // Nothing is guessed while the games load.
+    expect(result.current.selection.gameId).toBeNull()
+    expect(result.current.selection.programId).toBeNull()
+
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    rerender()
+
+    expect(result.current.selection.gameId).toBe('g1')
+    expect(result.current.tab).toBe('game')
+  })
+
+  it('falls back to the Last Used Program when the remembered game was unpublished', () => {
+    lastActivityGame()
+    const { result, rerender } = renderHook(() => useStartSessionPicker(data))
+
+    mocks.games.data = { games: [game('other')] }
+    mocks.games.isLoading = false
+    rerender()
+
+    expect(result.current.selection.programId).toBe('rp1')
+    expect(result.current.selection.gameId).toBeNull()
+    expect(result.current.tab).toBe('program')
+  })
+
+  it('does not trust a remembered game when the list failed to load', () => {
+    lastActivityGame()
+    mocks.games.isError = true
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(data))
+
+    expect(result.current.selection.gameId).toBeNull()
+    expect(result.current.selection.programId).toBe('rp1')
+    expect(result.current.gamesError).toBe(true)
+  })
+
+  it('keeps what the clinician picked when the game list arrives later', () => {
+    lastActivityGame()
+    const { result, rerender } = renderHook(() => useStartSessionPicker(data))
+
+    act(() => result.current.selectProgram('rp1'))
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    rerender()
+
+    expect(result.current.selection.programId).toBe('rp1')
+    expect(result.current.selection.gameId).toBeNull()
+  })
+})
+
+describe('useStartSessionPicker tabs', () => {
+  it('drops the other kind of pick when switching tabs', () => {
+    lastActivityGame()
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(data))
+    expect(result.current.selection.gameId).toBe('g1')
+
+    act(() => result.current.setTab('program'))
+
+    expect(result.current.tab).toBe('program')
+    expect(result.current.selection.gameId).toBeNull()
+    expect(result.current.returnTo).not.toContain('game=')
+  })
+})

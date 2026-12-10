@@ -17,6 +17,8 @@ const picker = (over: Partial<StartSessionPicker> = {}) =>
   ({
     games: [game],
     gamesLoading: false,
+    gamesError: false,
+    retryGames: vi.fn(),
     selection: {
       patientId: 'p1',
       programId: null,
@@ -44,6 +46,15 @@ describe('StartSessionGameList', () => {
   it('marks the last used game', () => {
     render(<StartSessionGameList picker={picker({ lastGameId: 'g1' })} />)
     expect(screen.getByText('Last used')).toBeTruthy()
+  })
+
+  it('offers a retry when the games could not be loaded, not an empty state', () => {
+    const p = picker({ games: [], gamesError: true })
+    render(<StartSessionGameList picker={p} />)
+
+    expect(screen.queryByText(/no games yet/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(p.retryGames).toHaveBeenCalled()
   })
 
   it('says so when no game is published', () => {
