@@ -10,6 +10,8 @@ import { filterSessionsByDateRange } from '@/lib/session-date-range'
 import { isImmersiveSession } from '@/lib/session-history'
 import { usePatientSessionDateRange } from '@/hooks/use-patient-session-date-range'
 import { useClientT } from '@/i18n/use-client-t'
+import { useSearchParams } from 'next/navigation'
+import PrototypeGameSession from './prototype-game-session/prototype-game-session'
 
 interface SessionTabProps {
   patientId: string
@@ -17,6 +19,8 @@ interface SessionTabProps {
 
 export default function SessionTab({ patientId }: SessionTabProps) {
   const { t } = useClientT('patients')
+  // PROTOTYPE — throwaway: `?variant=` shows the fake game session detail.
+  const prototypeVariant = useSearchParams().get('variant')
   const [sessionViewing, setSessionViewing] = useState<string>('')
   const { startDate, endDate, setStartDate, setEndDate, applyPreset } =
     usePatientSessionDateRange(patientId)
@@ -42,6 +46,10 @@ export default function SessionTab({ patientId }: SessionTabProps) {
       endDate,
     })
   }, [clinicalHistorySessions, startDate, endDate])
+
+  if (prototypeVariant && process.env.NODE_ENV !== 'production') {
+    return <PrototypeGameSession variant={prototypeVariant} />
+  }
 
   if (sessionViewing && isSessionLoading) {
     return (

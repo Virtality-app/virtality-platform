@@ -10,8 +10,18 @@ import { useStartSessionPicker } from './use-start-session-picker'
 import StartSessionPatientStep from './start-session-patient-step'
 import StartSessionProgramStep from './start-session-program-step'
 import StartSessionHeadsetStep from './start-session-headset-step'
+import { useSearchParams } from 'next/navigation'
+import PrototypeStartSessionCard from './prototype-games/prototype-start-session-card'
 
+// PROTOTYPE — throwaway: `?variant=` swaps in the games picker prototype.
 const StartSessionCard = ({ data }: { data: HomeDashboardData }) => {
+  const variant = useSearchParams().get('variant')
+  if (variant && process.env.NODE_ENV !== 'production')
+    return <PrototypeStartSessionCard data={data} variant={variant} />
+  return <RealStartSessionCard data={data} />
+}
+
+const RealStartSessionCard = ({ data }: { data: HomeDashboardData }) => {
   const { t } = useClientT('home')
   const picker = useStartSessionPicker(data)
   const { pickerSummary, canLaunch, launch } = picker

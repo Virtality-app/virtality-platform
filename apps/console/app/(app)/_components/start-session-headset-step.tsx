@@ -23,7 +23,9 @@ const StartSessionHeadsetStep = ({
   devices,
   presenceById,
   picker,
+  number = 3,
 }: {
+  number?: number
   devices: HomeDashboardData['devices']
   presenceById: HomeDashboardData['presenceById']
   picker: StartSessionPicker
@@ -33,7 +35,7 @@ const StartSessionHeadsetStep = ({
 
   return (
     <StartSessionStep
-      number={3}
+      number={number}
       label={t('startSession.headset')}
       tourTarget='session-headset'
       done={Boolean(selection.deviceId)}

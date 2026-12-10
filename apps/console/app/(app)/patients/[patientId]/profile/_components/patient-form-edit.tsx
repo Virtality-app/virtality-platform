@@ -23,7 +23,7 @@ import {
   MedicalHistory as MedicalHistoryType,
   Patient,
 } from '@virtality/db'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import useMounted from '@/hooks/use-mounted'
 import DeleteConfirmDialog from '@/components/dialogs/delete-confirm-dialog'
 import SessionTab from './session-tab'
@@ -44,6 +44,7 @@ interface PatientFormEditProps {
 }
 
 const PatientFormEdit = ({ patientId }: PatientFormEditProps) => {
+  const prototypeVariant = useSearchParams().get('variant')
   const queryClient = getQueryClient()
   const orpc = useORPC()
   const { t } = useClientT(['patients', 'common'])
@@ -262,7 +263,8 @@ const PatientFormEdit = ({ patientId }: PatientFormEditProps) => {
       )}
     >
       <Tabs
-        defaultValue='basic-info'
+        // PROTOTYPE — throwaway: `?variant=` opens the game session prototype.
+        defaultValue={prototypeVariant ? 'sessions' : 'basic-info'}
         className='flex-1'
         onValueChange={(tab) =>
           trackAnalyticsEvent('patient_tab_viewed', {
