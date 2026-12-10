@@ -132,6 +132,18 @@ _Avoid_: Publish, go live
 
 ### Immersive Video
 
+**Game**:
+A catalog entry for one game the headset build can run (the first is Plank Object Catcher). Owns a **Game ID**, title, description, thumbnail, whether it needs a room scan, and a **Game State**. It has no file: the game ships inside the headset build, so the catalog only says which games physios may see.
+_Avoid_: Minigame, mode, app
+
+**Game ID**:
+The identifier the headset build, the console and the catalog share for a **Game** (e.g. `PlankObjectCatcher`). Typed by the admin when creating the game, it must match the headset build exactly, and it is fixed once the game is first published.
+_Avoid_: Slug, key, mode name, row id (in copy)
+
+**Game State**:
+Where a **Game** is in its lifecycle: `Draft`, `Published`, `Unpublished`. Only `Published` games reach the console. Unpublishing hides a game from physios; past **Game Sessions** keep the title they copied at start.
+_Avoid_: Status (in copy), enabled/disabled, live
+
 **Immersive Video**:
 A catalog entry for one 180° FPV clip (cycling or walking) that physios push to headsets from the console. Owns title, activity, description, thumbnail and one bucket object under `immersive-videos/`: a bundle under the filename Unity gave it, a raw video as `<Video ID>.<ext>`.
 _Avoid_: FPV video, 360 video, movie, clip (as the entity name)

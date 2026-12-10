@@ -76,6 +76,10 @@ _Avoid_: Exercise navigation, failed exercise, session interruption
 An exercise and settings entry that belongs to a **Reusable Program**. It represents reusable treatment intent, not patient history.
 _Avoid_: Preset exercise, session exercise, exercise settings row
 
+**Last Activity**:
+What a patient's last launch was, a program or a **Game**, and which one. The **Session Picker** preselects it on the matching tab.
+_Avoid_: Last mode, last session type
+
 **Last Used Program**:
 The most recently selected **Reusable Program** for a patient, used only as a convenience default when returning to that patient's dashboard. Remembered per browser; when the browser has none, the dashboard falls back to the source **Reusable Program** of the patient's latest completed or **Interrupted Session** that ran exercises (none if that session was a **Quick Start**; an **Immersive Session** never counts).
 _Avoid_: Current program, assigned program, patient program
@@ -209,11 +213,11 @@ The four-step checklist on the **Home Dashboard** — pair a headset, add a pati
 _Avoid_: Missions, tour flags, hiding the card when complete
 
 **Session Picker**:
-The three-step patient / program / headset choice on the **Home Dashboard**. Launch records the chosen program and headset as the patient's **Last Used Program** and last headset, then opens that patient's dashboard with a **Launch Intent**. Its New patient, New program and Pair a headset links (and the matching Getting Started steps) carry a `returnTo`; creating the patient or program, or finishing the pairing, comes back to the dashboard with the new item picked and the earlier picks kept (`lib/home-picker-return.ts`).
+The three-step patient / what / headset choice on the **Home Dashboard**. The "what" step offers a program or a **Game**. Launch records the choice as the patient's **Last Activity** (and a program as their **Last Used Program**) and the headset as their last headset, then opens that patient's dashboard with a **Launch Intent**. Its New patient, New program and Pair a headset links (and the matching Getting Started steps) carry a `returnTo`; creating the patient or program, or finishing the pairing, comes back to the dashboard with the new item picked and the earlier picks kept (`lib/home-picker-return.ts`).
 _Avoid_: Home launch, remote start, dashboard-side launch
 
 **Launch Intent**:
-A one-shot `?launch=1` (optionally `&quickstart=1`) handed from the **Session Picker** to the patient dashboard. On arrival the dashboard switches to Exercise Mode, opens Quick Start when asked, connects the remembered headset, and presses Start on the clinician's behalf the first moment the manual-Start gate opens (console connected, headset present, entitlement allows, exercises selected, avatar and map set). The params are dropped immediately so a refresh never re-fires; the intent gives up with a reason after a bounded wait (paused while Quick Start is open) and stands down if the clinician starts anything themselves.
+A one-shot `?launch=1` (optionally `&quickstart=1`, or `&mode=games&game=<id>` for a **Game**) handed from the **Session Picker** to the patient dashboard. On arrival the dashboard switches to Exercise Mode (or Games mode), opens Quick Start when asked, connects the remembered headset, and presses Start (or loads the game) on the clinician's behalf the first moment the manual-Start gate opens (console connected, headset present, entitlement allows; for a program also exercises selected, avatar and map set). The params are dropped immediately so a refresh never re-fires; the intent gives up with a reason after a bounded wait (paused while Quick Start is open) and stands down if the clinician starts anything themselves.
 _Avoid_: Auto-start on every visit, launch from the home page, silent retry after timeout
 
 **Pinned Patient**:
@@ -253,6 +257,28 @@ _Avoid_: Auto-stop timer (in copy), video duration, playback limit
 **Immersive Session**:
 A patient session of kind `IMMERSIVE_VIDEO`: one **Immersive Video** played for one patient. The console saves it with no dialog. It starts when the headset confirms play (`videoPlayAck`) and ends on `videoEnded` (`ENDED`), on `videoStopAck` after the physio's Stop (`STOPPED`) or after the **Session Time Limit** (`TIME_LIMIT`), or when the headset is lost (`INTERRUPTED`, kept in history like an **Interrupted Session**). Its duration runs from play-ack to end, pauses included; video watched is the last reported `positionSec`. The video's title, activity and length are copied at start, so the session outlives the video leaving the catalog. A console that reloads mid-video carries on with the open session instead of starting another. It has no NPRS, notes or exercises, and the `sessionNumber` sent to the headset doesn't count it.
 _Avoid_: Video run, video session (in code), watch
+
+### Games
+
+**Game**:
+A scored VR activity the headset runs outside an exercise program. There will be several. Staff manage the list in Adminboard; the console shows only published ones. A game launches behind the same paid gate as any VR treatment.
+_Avoid_: Minigame (in copy), warmup, mode (for one game)
+
+**Game Session**:
+A patient session of kind `GAME`: one **Game** played by one patient, started by the physio from the console and beginning only when the headset confirms. It is its own session, like an **Immersive Session**, never part of an exercise program session. It starts when the headset confirms the game has loaded, so room setup and the tutorial count as session time. It ends when the physio unloads the game (`STOPPED`) or when the headset is lost (`INTERRUPTED`, kept in history like an **Interrupted Session**). It holds any number of **Game Runs**, none included: a session in which the patient never took position is still kept. The game's title is copied at start, so the session outlives the game leaving the catalog. The console saves it with no dialog; it has no NPRS, notes or exercises.
+_Avoid_: Game mode session, minigame session, warmup
+
+**Game Run**:
+One attempt within a **Game Session**. The patient starts it by taking position on the headset (for **Plank Object Catcher**, holding a plank); the game's clock ends it. The physio neither starts nor ends a run: the physio loads the game, which opens the **Game Session**, and unloads it, which ends it. A **Game Session** can hold many runs. Results such as score and level reached are kept per run. A run still going when the physio unloads the game is kept as **cut short**; best-of figures count only runs the clock ended.
+_Avoid_: Round (that is only the wire name), attempt, level (a level is a stage inside one run)
+
+**Plank Object Catcher**:
+The first **Game**: a Mixed Reality game in which the patient holds a plank and moves cubes into a scoring zone with each hand while clearing bombs. It needs a scanned room.
+_Avoid_: Plank Orb Catcher, plank minigame, plank game
+
+**Plank Time**:
+The seconds of a **Game Run** the patient actually spent in the plank, as the headset reports it. It is not the run's length: the run clock keeps going when the patient gets up.
+_Avoid_: Hold time (ambiguous with exercise hold), run duration
 
 ### Access and billing
 
