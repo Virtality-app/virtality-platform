@@ -11,7 +11,7 @@
  */
 
 export type ProgramSource = 'reusable_program' | 'quick_start'
-export type SessionMode = 'main' | 'free' | 'immersive'
+export type SessionMode = 'main' | 'free' | 'immersive' | 'game'
 export type SkipDirection = 'back' | 'forward'
 export type NavItem =
   | 'devices'
@@ -43,6 +43,7 @@ export type ImmersiveSessionEndReason =
   | 'stopped'
   | 'time_limit'
   | 'interrupted'
+export type GameSessionEndReason = 'stopped' | 'interrupted'
 
 export type ClientEventPayloadMap = {
   console_session_started: Record<string, never>
@@ -110,6 +111,8 @@ export type ClientEventPayloadMap = {
 
   immersive_video_play_requested: { video_id: string }
   immersive_video_download_requested: { video_id: string }
+  /** The physio pressed Load on a Game; the session only opens once the headset confirms. `game_id` is the Game ID. */
+  game_load_requested: { game_id: string }
 }
 
 export type ServerEventPayloadMap = {
@@ -143,6 +146,31 @@ export type ServerEventPayloadMap = {
     end_reason: ImmersiveSessionEndReason
     duration_sec: number
     watched_sec?: number
+  }
+  /** `game_id` is the Game ID, the identifier the headset uses. */
+  game_session_started: {
+    patient_session_id: string
+    patient_id: string
+    game_id: string
+  }
+  /** `run_count` includes 0: a session where the patient never took position. */
+  game_session_ended: {
+    patient_session_id: string
+    game_id: string
+    end_reason: GameSessionEndReason
+    run_count: number
+    duration_sec: number
+  }
+  /** Captured once per run: a re-sent `onRoundEnd` does not capture again. */
+  game_run_ended: {
+    patient_session_id: string
+    game_id: string
+    run_number: number
+    score: number
+    level: number
+    plank_sec: number
+    run_sec: number
+    cut_short: boolean
   }
 
   program_created: { program_id: string; origin: ProgramOrigin }
@@ -196,6 +224,7 @@ const clientEventNames: Record<ClientEventName, true> = {
   quickstart_program_created: true,
   immersive_video_play_requested: true,
   immersive_video_download_requested: true,
+  game_load_requested: true,
 }
 
 /** Runtime list of client event names, for validating events the API receives. */
