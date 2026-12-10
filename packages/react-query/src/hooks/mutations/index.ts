@@ -39,6 +39,9 @@ export { useInterruptPatientSession } from './patient-session/use-interrupt-pati
 export { useSyncSessionWorkingCopy } from './patient-session/use-sync-session-working-copy.js'
 export { useStartImmersiveSession } from './patient-session/use-start-immersive-session.js'
 export { useEndImmersiveSession } from './patient-session/use-end-immersive-session.js'
+export { useStartGameSession } from './patient-session/use-start-game-session.js'
+export { useRecordGameRun } from './patient-session/use-record-game-run.js'
+export { useEndGameSession } from './patient-session/use-end-game-session.js'
 export { useUpsertPatientSessionData } from './patient-session-data/use-upsert-patient-session-data.js'
 
 // Device mutations
