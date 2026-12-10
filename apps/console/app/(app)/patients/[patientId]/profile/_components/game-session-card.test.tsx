@@ -76,6 +76,9 @@ describe('GameSessionCard', () => {
       }),
     )
     expect(screen.queryByText(/\(run \d+\)/)).toBeNull()
+    for (const label of ['Best score:', 'Highest level:', 'Best Plank Time:']) {
+      expect(screen.getByText(label).parentElement?.textContent).toContain('—')
+    }
     expect(screen.queryByText('Best')).toBeNull()
     expect(screen.getByText('Cut short')).toBeTruthy()
   })
