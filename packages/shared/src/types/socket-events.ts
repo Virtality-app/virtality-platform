@@ -75,6 +75,9 @@ export const GAME_EVENT = {
   StartAck: 'onGameStartAck',
   End: 'onGameEnd',
   EndAck: 'onGameEndAck',
+  /** The wire calls a Game Run a "round". Headset → console, payload `GameRunStartPayload`. */
+  RoundStart: 'onRoundStart',
+  /** Headset → console, payload `GameRunEndPayload`. */
   RoundEnd: 'onRoundEnd',
   OnHit: 'onHit',
 } as const
@@ -183,7 +186,8 @@ export const GAME_RELAY: RelayEventMap = {
   StartAck: { name: GAME_EVENT.StartAck, payload: false },
   End: { name: GAME_EVENT.End, payload: false },
   EndAck: { name: GAME_EVENT.EndAck, payload: false },
-  RoundEnd: { name: GAME_EVENT.RoundEnd, payload: false },
+  RoundStart: { name: GAME_EVENT.RoundStart, payload: true },
+  RoundEnd: { name: GAME_EVENT.RoundEnd, payload: true },
   OnHit: { name: GAME_EVENT.OnHit, payload: true },
 } as const
 
@@ -271,6 +275,41 @@ export type RepEndPayload = {
 /** `previousSet` is already the one-based count of sets completed. */
 export type SetEndPayload = {
   previousSet: number
+}
+
+/**
+ * `onGameLoad`, console → headset. `game` is the Game ID the Adminboard
+ * catalog holds (e.g. `PlankObjectCatcher`); `language` is the patient's.
+ */
+export type GameLoadPayload = {
+  game: string
+  language: string
+}
+
+/** `onRoundStart`, headset → console: the patient took position. */
+export type GameRunStartPayload = {
+  runNumber: number
+}
+
+/**
+ * `onRoundEnd`, headset → console. One Game Run's results. `plankSec` is
+ * Plank Time (seconds actually in the plank), not `runSec`, the run's length.
+ * `cutShort` is true when the physio unloaded the game mid-run; the headset
+ * sends that run before `onGameEndAck`.
+ *
+ * Arrives as JSON text (ADR 0003); parse with `parseGameRunEndPayload`.
+ */
+export type GameRunEndPayload = {
+  runNumber: number
+  score: number
+  level: number
+  bestCombo: number
+  cubesPlaced: number
+  bombsDefused: number
+  bombsExploded: number
+  runSec: number
+  plankSec: number
+  cutShort: boolean
 }
 
 export type SDPDescription = {
@@ -464,13 +503,14 @@ export type DeviceEventPayloads = {
 }
 
 export type GameEventPayloads = {
-  Load: [payload: { avatarId: number }]
+  Load: [payload: GameLoadPayload]
   LoadAck: []
   Start: []
   StartAck: []
   End: []
   EndAck: []
-  RoundEnd: []
+  RoundStart: [payload: GameRunStartPayload]
+  RoundEnd: [payload: GameRunEndPayload]
   OnHit: [payload: unknown]
 }
 

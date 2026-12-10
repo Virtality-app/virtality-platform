@@ -1,9 +1,12 @@
 import {
+  GAME_EVENT,
   PROGRAM_EVENT,
   VIDEO_DEVICE_STATUS,
   VIDEO_DOWNLOAD_FAILURE_REASON,
   VIDEO_EVENT,
   type ExercisePayload,
+  type GameRunEndPayload,
+  type GameRunStartPayload,
   type VideoDownloadFailedPayload,
   type VideoDownloadProgressPayload,
   type VideoLibraryStatePayload,
@@ -29,6 +32,10 @@ export type SimulatedHeadsetOptions = {
    * yet, so by default the sim doesn't either.
    */
   videoDurationSec?: number
+  /** A loaded game: how long after load, or after the last run, the next run starts. */
+  gameRunStartDelayMs?: number
+  /** A loaded game: how long a run lasts on the game's clock. */
+  gameRunDurationMs?: number
 }
 
 // ── Timing and sizes (the only place these live) ───────────────────────────
@@ -36,6 +43,8 @@ export type SimulatedHeadsetOptions = {
 export const REP_INTERVAL_MS = 750
 export const DOWNLOAD_DURATION_MS = 10_000
 export const PROGRESS_INTERVAL_MS = 500
+export const GAME_RUN_START_DELAY_MS = 3_000
+export const GAME_RUN_DURATION_MS = 8_000
 /** The headset contract allows at most one playback progress report a second. */
 export const PLAYBACK_PROGRESS_INTERVAL_MS = 1_000
 /** Every simulated bundle reports this size; the console draws from the catalog anyway. */
@@ -115,6 +124,16 @@ type Download = {
   lastProgressAt: number
 }
 
+type GameState = {
+  /** The Game ID the console loaded. */
+  game: string
+  /** Number of runs started so far; the next run is `runsStarted + 1`. */
+  runsStarted: number
+  /** Armed lazily by the first tick, like the rep timer. */
+  nextStartAt: number | null
+  runStartedAt: number | null
+}
+
 function isProgramStart(
   payload: unknown,
 ): payload is { exerciseData: ExercisePayload[] } {
@@ -134,7 +153,12 @@ export function createSimulatedHeadset(
   const ignoreVideoStop = options.ignoreVideoStop ?? false
   const videoDurationSec = options.videoDurationSec
 
+  const gameRunStartDelayMs =
+    options.gameRunStartDelayMs ?? GAME_RUN_START_DELAY_MS
+  const gameRunDurationMs = options.gameRunDurationMs ?? GAME_RUN_DURATION_MS
+
   let playback: Playback | null = null
+  let game: GameState | null = null
 
   let program = idleProgram()
   /** Ids the headset holds as `ready`. Starts empty; nothing is seeded. */
@@ -364,6 +388,78 @@ export function createSimulatedHeadset(
     ]
   }
 
+  // ── Game ─────────────────────────────────────────────────────────────────
+
+  /** Figures that grow with the run number, so a history of runs looks real. */
+  function runResults(runNumber: number, cutShort: boolean): GameRunEndPayload {
+    return {
+      runNumber,
+      score: 100 * runNumber + 40,
+      level: runNumber + 1,
+      bestCombo: 3 + runNumber,
+      cubesPlaced: 10 * runNumber,
+      bombsDefused: runNumber,
+      bombsExploded: runNumber % 2,
+      runSec: cutShort ? 4.5 : gameRunDurationMs / 1000,
+      plankSec: cutShort ? 3 : (gameRunDurationMs / 1000) * 0.8,
+      cutShort,
+    }
+  }
+
+  function handleGame(event: string, payload: unknown): Emit[] {
+    switch (event) {
+      case GAME_EVENT.Load: {
+        const gameId = (payload as { game?: unknown } | null)?.game
+        if (typeof gameId !== 'string' || !gameId) return []
+        game = {
+          game: gameId,
+          runsStarted: 0,
+          nextStartAt: null,
+          runStartedAt: null,
+        }
+        return [{ event: GAME_EVENT.LoadAck }]
+      }
+      case GAME_EVENT.End: {
+        const emits: Emit[] = []
+        // A run still going is reported cut short before the ack (ADR 0012).
+        if (game?.runStartedAt != null) {
+          emits.push(
+            jsonEmit(GAME_EVENT.RoundEnd, runResults(game.runsStarted, true)),
+          )
+        }
+        game = null
+        emits.push({ event: GAME_EVENT.EndAck })
+        return emits
+      }
+      default:
+        return []
+    }
+  }
+
+  function tickGame(now: number): Emit[] {
+    if (!game) return []
+    if (game.nextStartAt === null && game.runStartedAt === null) {
+      game.nextStartAt = now + gameRunStartDelayMs
+      return []
+    }
+    if (game.runStartedAt === null) {
+      if (game.nextStartAt === null || now < game.nextStartAt) return []
+      game.runsStarted++
+      game.runStartedAt = now
+      game.nextStartAt = null
+      return [
+        jsonEmit(GAME_EVENT.RoundStart, {
+          runNumber: game.runsStarted,
+        } satisfies GameRunStartPayload),
+      ]
+    }
+    if (now - game.runStartedAt < gameRunDurationMs) return []
+    const runNumber = game.runsStarted
+    game.runStartedAt = null
+    game.nextStartAt = now + gameRunStartDelayMs
+    return [jsonEmit(GAME_EVENT.RoundEnd, runResults(runNumber, false))]
+  }
+
   // ── Public API ───────────────────────────────────────────────────────────
 
   function handle(event: string, rawPayload?: unknown): Emit[] {
@@ -371,11 +467,18 @@ export function createSimulatedHeadset(
     handleProgram(event, payload)
     const ack = PROGRAM_ACK[event]
     if (ack) return [{ event: ack }]
+    const gameEmits = handleGame(event, payload)
+    if (gameEmits.length > 0) return gameEmits
     return handleVideo(event, payload)
   }
 
   function tick(now: number): Emit[] {
-    return [...tickProgram(now), ...tickDownloads(now), ...tickPlayback(now)]
+    return [
+      ...tickProgram(now),
+      ...tickDownloads(now),
+      ...tickPlayback(now),
+      ...tickGame(now),
+    ]
   }
 
   return { handle, tick }

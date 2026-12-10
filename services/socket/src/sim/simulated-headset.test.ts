@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PROGRAM_EVENT, VIDEO_EVENT } from '@virtality/shared/types'
+import { GAME_EVENT, PROGRAM_EVENT, VIDEO_EVENT } from '@virtality/shared/types'
 import { createSimulatedHeadset, type Emit } from './simulated-headset'
 
 const exercises = [
@@ -335,5 +335,53 @@ describe('video playback', () => {
     headset.handle(VIDEO_EVENT.Play, 'vid-1')
     headset.handle(VIDEO_EVENT.Stop, 'vid-2')
     expect(collect(headset, 0, 1500, 100)).toHaveLength(1)
+  })
+})
+
+describe('game', () => {
+  const options = { gameRunStartDelayMs: 100, gameRunDurationMs: 1000 }
+  const load = { game: 'PlankObjectCatcher', language: 'English' }
+
+  it('acks a load, then starts and ends runs on its own clock', () => {
+    const headset = createSimulatedHeadset(options)
+    expect(headset.handle(GAME_EVENT.Load, load)).toEqual<Emit[]>([
+      { event: GAME_EVENT.LoadAck },
+    ])
+
+    const emits = collect(headset, 0, 1150, 50)
+    expect(emits.map((emit) => emit.event)).toEqual([
+      GAME_EVENT.RoundStart,
+      GAME_EVENT.RoundEnd,
+    ])
+    expect(JSON.parse(emits[0]!.payload as string)).toEqual({ runNumber: 1 })
+    expect(JSON.parse(emits[1]!.payload as string)).toMatchObject({
+      runNumber: 1,
+      cutShort: false,
+    })
+  })
+
+  it('reports a run still going as cut short before the unload ack', () => {
+    const headset = createSimulatedHeadset(options)
+    headset.handle(GAME_EVENT.Load, load)
+    collect(headset, 0, 300, 50)
+
+    const emits = headset.handle(GAME_EVENT.End)
+    expect(emits.map((emit) => emit.event)).toEqual([
+      GAME_EVENT.RoundEnd,
+      GAME_EVENT.EndAck,
+    ])
+    expect(JSON.parse(emits[0]!.payload as string)).toMatchObject({
+      runNumber: 1,
+      cutShort: true,
+    })
+    expect(collect(headset, 400, 3000, 50)).toEqual([])
+  })
+
+  it('acks an unload with no run going without a round', () => {
+    const headset = createSimulatedHeadset(options)
+    headset.handle(GAME_EVENT.Load, load)
+    expect(headset.handle(GAME_EVENT.End)).toEqual<Emit[]>([
+      { event: GAME_EVENT.EndAck },
+    ])
   })
 })

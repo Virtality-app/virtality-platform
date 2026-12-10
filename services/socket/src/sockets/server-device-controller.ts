@@ -4,6 +4,7 @@ import {
   CASTING_RELAY,
   DEVICE_RELAY,
   VIDEO_RELAY,
+  GAME_RELAY,
   CONNECTION_EVENT,
   ROOM_EVENT,
   ROOM_PEER_ROLE,
@@ -103,14 +104,15 @@ function logRelayBlocked(
 
 /**
  * The Relay Families a seated peer's events are forwarded from. `GAME_RELAY`
- * is deliberately absent: game mode was built for an event and is sidelined;
- * the map stays in shared for when it returns.
+ * carries Game Sessions (ADR 0012): `onGameLoad` down to the headset, and
+ * `onRoundStart` / `onRoundEnd` up to the console.
  */
 const RELAY_TABLE = buildRelayTable([
   PROGRAM_RELAY,
   CASTING_RELAY,
   DEVICE_RELAY,
   VIDEO_RELAY,
+  GAME_RELAY,
 ])
 
 /**
