@@ -40,6 +40,12 @@ describe('readHomePickerSeed', () => {
     ).toEqual({ programId: 'r1' })
   })
 
+  it('keeps only the game when a URL picks a program and a game', () => {
+    expect(
+      readHomePickerSeed(new URLSearchParams('patient=p1&program=r1&game=g1')),
+    ).toEqual({ patientId: 'p1', gameId: 'g1' })
+  })
+
   it('leaves other params when the picks are dropped', () => {
     expect(
       withoutHomePickerParams(

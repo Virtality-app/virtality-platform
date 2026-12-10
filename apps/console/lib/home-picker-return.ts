@@ -46,6 +46,9 @@ export function readHomePickerSeed(
     const id = params.get(pickerParams[key])
     if (id) seed[key] = id
   }
+  // A pick is a program or a game, never both: a hand-built URL with both
+  // keeps the game, as the Games tab it opens on would.
+  if (seed.gameId) delete seed.programId
   return seed
 }
 
