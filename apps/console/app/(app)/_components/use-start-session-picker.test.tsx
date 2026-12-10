@@ -196,3 +196,74 @@ describe('useStartSessionPicker without Last Activity', () => {
     expect(result.current.selection.programId).toBe('rp1')
   })
 })
+
+describe('useStartSessionPicker picking keeps the tab', () => {
+  it('stays on Games when a game is clicked, even the remembered one', () => {
+    lastActivityGame()
+    mocks.games.data = { games: [game('g1'), game('g2')] }
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(data))
+    expect(result.current.tab).toBe('game')
+
+    act(() => result.current.selectGame('g1'))
+    expect(result.current.tab).toBe('game')
+    expect(result.current.selection.gameId).toBe('g1')
+
+    act(() => result.current.selectGame('g2'))
+    expect(result.current.tab).toBe('game')
+    expect(result.current.selection.gameId).toBe('g2')
+  })
+
+  it('stays on Programs when a program is clicked', () => {
+    mocks.row = { lastProgram: 'rp1' }
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(data))
+
+    act(() => result.current.selectProgram('rp1'))
+    expect(result.current.tab).toBe('program')
+    expect(result.current.selection.programId).toBe('rp1')
+  })
+
+  it('moves to Programs when a program is picked from a remembered game', () => {
+    lastActivityGame()
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(data))
+
+    act(() => result.current.selectProgram('rp1'))
+    expect(result.current.tab).toBe('program')
+    expect(result.current.selection.gameId).toBeNull()
+  })
+})
+
+describe('useStartSessionPicker launching a game', () => {
+  const device = {
+    devices: [{ data: { id: 'd1', name: 'Room A' } }],
+    presenceById: { d1: 'online' },
+  }
+  const withDevice = { ...data, ...device } as unknown as HomeDashboardData
+
+  it('waits for the catalog to confirm a game seeded from the URL', () => {
+    mocks.search = new URLSearchParams('patient=p1&game=g1&device=d1')
+    const { result, rerender } = renderHook(() =>
+      useStartSessionPicker(withDevice),
+    )
+    expect(result.current.selection.gameId).toBe('g1')
+    expect(result.current.canLaunch).toBe(false)
+
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    rerender()
+    expect(result.current.canLaunch).toBe(true)
+  })
+
+  it('does not launch a seeded game the catalog does not list', () => {
+    mocks.search = new URLSearchParams('patient=p1&game=gone&device=d1')
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(withDevice))
+
+    expect(result.current.canLaunch).toBe(false)
+  })
+})

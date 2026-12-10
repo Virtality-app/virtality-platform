@@ -175,11 +175,13 @@ export function useStartSessionPicker(data: HomeDashboardData) {
   const selectProgram = (programId: string) => {
     setSeed({})
     setPickMade(true)
+    setChosenTab('program')
     setSelection((prev) => ({ ...prev, programId, gameId: null }))
   }
   const selectGame = (gameId: string) => {
     setSeed({})
     setPickMade(true)
+    setChosenTab('game')
     setSelection((prev) => ({ ...prev, gameId, programId: null }))
   }
   // Switching tabs drops the other kind's pick, so the tab you see is what
@@ -229,7 +231,11 @@ export function useStartSessionPicker(data: HomeDashboardData) {
     [selection, selectedPatient, selectedProgram, selectedGame, selectedDevice],
   )
 
-  const launchHref = homeLaunchHref(selection)
+  // A game can only launch once the catalog confirms it is still published
+  // (a game id from the URL, or one picked before the list loaded, is not).
+  const gameConfirmed =
+    !selection.gameId || Boolean(gameIds?.includes(selection.gameId))
+  const launchHref = gameConfirmed ? homeLaunchHref(selection) : null
 
   const launch = () => {
     if (!launchHref || !selection.patientId || !store) return
