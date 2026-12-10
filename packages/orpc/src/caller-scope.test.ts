@@ -222,12 +222,6 @@ const CASES: Case[] = [
     refusal: 'nothing',
   },
   {
-    path: 'patient.list',
-    name: "a filter naming A's patient",
-    input: { where: { userId: A } },
-    refusal: 'nothing',
-  },
-  {
     path: 'patient.update',
     name: "A's patient",
     input: {
@@ -273,19 +267,19 @@ const CASES: Case[] = [
   {
     path: 'medicalHistory.find',
     name: "A's patient's history",
-    input: { where: { patientId: 'patient-a' } },
+    input: { patientId: 'patient-a' },
     refusal: 'nothing',
   },
   {
     path: 'patientSession.list',
     name: "A's patient's sessions",
-    input: { where: { patientId: 'patient-a' } },
+    input: { patientId: 'patient-a' },
     refusal: 'nothing',
   },
   {
     path: 'patientSession.find',
     name: "A's session",
-    input: { where: { id: 'session-a-done' } },
+    input: { id: 'session-a-done' },
     refusal: 'nothing',
   },
   {
@@ -537,6 +531,8 @@ const NO_OWNED_RECORD_ID = [
   'map.list',
   'me',
   'patient.create',
+  // Takes no id or filter: always the caller's own patients (tested below).
+  'patient.list',
   'patientSession.listRecent',
   'pendingAccountDeletion.cancel',
   'pendingAccountDeletion.getActive',
@@ -582,10 +578,10 @@ beforeAll(async () => {
   procedures = new Map(collectProcedures(router))
 })
 
-function contextFor(userId: string, prisma: unknown) {
+function contextFor(userId: string, prisma: unknown, role = 'user') {
   return {
     headers: new Headers(),
-    user: { id: userId, role: 'user', email: `${userId}@clinic.test` },
+    user: { id: userId, role, email: `${userId}@clinic.test` },
     session: { id: `session-of-${userId}` },
     prisma,
     s3: { uploadFile: vi.fn(), deleteFile: vi.fn() },
@@ -678,5 +674,82 @@ describe('device.create', () => {
       (device) => device.id === 'device-new',
     )
     expect(created).toMatchObject({ userId: B, deviceId: null })
+  })
+})
+
+describe('patient.list', () => {
+  it("lists only the caller's own patients", async () => {
+    const { output } = await run('patient.list', B, undefined)
+
+    expect((output as { id: string }[]).map((p) => p.id)).toEqual(['patient-b'])
+  })
+})
+
+/**
+ * A Prisma filter from the caller could follow relations to other users'
+ * rows and learn about them one yes/no answer at a time (exercise →
+ * favourites → user email). These procedures take only the fields the
+ * console sends, and refuse anything else.
+ */
+describe('procedures that once took a Prisma filter refuse unknown keys', () => {
+  const emailProbe = {
+    favoriteExercise: { some: { user: { email: { startsWith: 'a' } } } },
+  }
+
+  it.each([
+    ['patient.list', { where: { user: { email: { startsWith: 'a' } } } }],
+    ['patient.list', { orderBy: { user: { email: 'asc' } } }],
+    [
+      'patientSession.list',
+      {
+        patientId: 'patient-b',
+        where: { sessionExercise: { some: { exercise: emailProbe } } },
+      },
+    ],
+    ['patientSession.list', { where: { patientId: 'patient-b' } }],
+    [
+      'patientSession.find',
+      { id: 'session-b-active', select: { patient: true } },
+    ],
+    ['patientSession.find', { where: { id: 'session-b-active' } }],
+    [
+      'medicalHistory.find',
+      { patientId: 'patient-b', select: { patient: true } },
+    ],
+    ['medicalHistory.find', { where: { patientId: 'patient-b' } }],
+    ['exercise.list', { where: emailProbe }],
+    ['exercise.list', { cursor: { id: 'exercise-1' } }],
+  ])('%s refuses %j', async (path, input) => {
+    const { error } = await run(path, B, input)
+
+    expect(error && describeError(error)).toBe('BAD_REQUEST')
+  })
+})
+
+describe('exercise.list', () => {
+  const withDisabledExercise = () => {
+    const data = seed()
+    return {
+      ...data,
+      exercise: [...data.exercise, { id: 'exercise-2', enabled: false }],
+    }
+  }
+
+  const list = async (role: string) => {
+    const { prisma } = createInMemoryPrisma(withDisabledExercise())
+    const output = await call(
+      procedures.get('exercise.list')!,
+      { includeDisabled: true },
+      { context: contextFor(B, prisma, role) },
+    )
+    return (output as { id: string }[]).map((exercise) => exercise.id)
+  }
+
+  it('lists disabled exercises for an admin who asks', async () => {
+    expect(await list('admin')).toEqual(['exercise-1', 'exercise-2'])
+  })
+
+  it('lists only enabled exercises for a clinician, even if they ask', async () => {
+    expect(await list('user')).toEqual(['exercise-1'])
   })
 })

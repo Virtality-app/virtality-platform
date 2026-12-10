@@ -51,7 +51,7 @@ export function useImmersiveSessionRecord(input: {
   const refreshSessions = () =>
     queryClient.invalidateQueries({
       queryKey: orpc.patientSession.list.key({
-        input: { where: { patientId: input.patientId } },
+        input: { patientId: input.patientId },
       }),
     })
 
@@ -95,14 +95,11 @@ export function useImmersiveSessionRecord(input: {
     const session: OpenSession = { videoId: step.videoId, id: null }
     openRef.current = session
     enqueue(async () => {
-      // The API's filter takes no relation fields, so match the video here.
+      // Newest first. The API takes no video filter, so match the video here.
       const openSessions = await orpc.patientSession.list.call({
-        where: {
-          patientId: input.patientId,
-          kind: 'IMMERSIVE_VIDEO',
-          status: 'ACTIVE',
-        },
-        orderBy: { createdAt: 'desc' },
+        patientId: input.patientId,
+        kind: 'IMMERSIVE_VIDEO',
+        statuses: ['ACTIVE'],
       })
       const active = openSessions.find(
         (open) => open.sessionImmersiveVideo?.immersiveVideoId === step.videoId,

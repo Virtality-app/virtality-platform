@@ -77,7 +77,7 @@ export function useSessionCompletion() {
       onSuccess: () => {
         queryClient.invalidateQueries({
           queryKey: orpc.patientSession.list.queryKey({
-            input: { where: { patientId } },
+            input: { patientId },
           }),
         })
         queryClient.invalidateQueries({

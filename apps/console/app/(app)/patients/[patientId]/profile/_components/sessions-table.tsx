@@ -47,15 +47,7 @@ const SessionsTable = ({
   const { pagination, onPaginationChange } = usePersistedPageSize('sessions')
 
   const { data: fetchedSessions, isPending } = usePatientSessions({
-    input: {
-      where: {
-        patientId,
-        AND: [
-          { deletedAt: null },
-          { status: { in: ['COMPLETED', 'INTERRUPTED'] } },
-        ],
-      },
-    },
+    input: { patientId, statuses: ['COMPLETED', 'INTERRUPTED'] },
   })
 
   const usesProvidedSessions = sessionsProp !== undefined

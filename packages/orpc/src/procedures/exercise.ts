@@ -7,7 +7,6 @@ import {
 } from '@virtality/shared/utils'
 import { authed } from '../middleware/auth.ts'
 import { adminAuthed } from '../middleware/admin.ts'
-import { ExerciseFindManyZodSchema } from '@virtality/db/definitions'
 import {
   ExerciseFamilyNotFoundError,
   updateExerciseFamilyMedia,
@@ -15,19 +14,17 @@ import {
 
 const listExercise = authed
   .route({ path: '/exercise/list', method: 'GET' })
-  .input(
-    ExerciseFindManyZodSchema.extend({
-      includeDisabled: z.boolean().optional(),
-    }),
-  )
+  .input(z.strictObject({ includeDisabled: z.boolean().optional() }).optional())
   .handler(async ({ context, input }) => {
-    const { prisma } = context
+    const { prisma, user } = context
 
-    const { includeDisabled, orderBy, where } = input
+    // Disabled exercises are for the adminboard. A clinician who asks for
+    // them gets the enabled list, the same as not asking.
+    const includeDisabled = input?.includeDisabled && user.role === 'admin'
 
     return prisma.exercise.findMany({
-      where: { ...where, ...(!includeDisabled && { enabled: true }) },
-      orderBy: orderBy ?? { id: 'asc' },
+      where: includeDisabled ? {} : { enabled: true },
+      orderBy: { id: 'asc' },
     })
   })
 

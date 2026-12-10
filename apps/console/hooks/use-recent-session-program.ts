@@ -36,7 +36,7 @@ export function useRecentSessionProgram({
 }: RecentSessionProgramDeps) {
   // Same input as the control panel's query, so the request is shared.
   const { data: sessions } = usePatientSessions({
-    input: { where: { patientId } },
+    input: { patientId },
   })
   const searchParams = useSearchParams()
   const arrivedForQuickStartRef = useRef(

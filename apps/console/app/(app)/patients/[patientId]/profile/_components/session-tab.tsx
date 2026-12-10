@@ -27,15 +27,7 @@ export default function SessionTab({ patientId }: SessionTabProps) {
 
   const { data: allSessions, isPending: isSessionsPending } =
     usePatientSessions({
-      input: {
-        where: {
-          patientId,
-          AND: [
-            { deletedAt: null },
-            { status: { in: ['COMPLETED', 'INTERRUPTED'] } },
-          ],
-        },
-      },
+      input: { patientId, statuses: ['COMPLETED', 'INTERRUPTED'] },
     })
 
   const clinicalHistorySessions = useMemo(

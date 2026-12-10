@@ -14,7 +14,7 @@ const useSessionPersistence = (patientId: string) => {
   const invalidatePatientSessions = async () =>
     await queryClient.invalidateQueries({
       queryKey: orpc.patientSession.list.queryKey({
-        input: { where: { patientId } },
+        input: { patientId },
       }),
     })
 

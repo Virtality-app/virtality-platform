@@ -1,16 +1,18 @@
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod/v4'
 import type { Prisma } from '@virtality/db'
-import {
-  PatientFindManyZodSchema,
-  PatientSchema,
-  MedicalHistorySchema,
-} from '@virtality/db/definitions'
+import { PatientSchema, MedicalHistorySchema } from '@virtality/db/definitions'
 import { authed } from '../middleware/auth.ts'
 import { generateImageFile } from '@virtality/shared/utils'
 import { CDN_URL } from '@virtality/shared/types'
 
-const PatientListInputSchema = PatientFindManyZodSchema.optional()
+// Only what the console sends. A Prisma filter from the caller could reach
+// other clinicians' rows through relations, one yes/no answer at a time.
+const PatientListInputSchema = z
+  .strictObject({
+    orderBy: z.strictObject({ updatedAt: z.enum(['asc', 'desc']) }).optional(),
+  })
+  .optional()
 
 const patientNotFound = () =>
   new ORPCError('NOT_FOUND', { message: 'Patient not found' })
@@ -31,18 +33,12 @@ const clinicalHistorySessionWhere = {
 } satisfies Prisma.PatientSessionWhereInput
 
 const listPatients = authed
-  .route({ path: '/patient/list', method: 'GET', inputStructure: 'detailed' })
+  .route({ path: '/patient/list', method: 'GET' })
   .input(PatientListInputSchema)
   .handler(async ({ context, input }) => {
     const { prisma, user } = context
     const patients = await prisma.patient.findMany({
-      // The caller's filter narrows their own patients; it can't widen them.
-      where: {
-        AND: [input?.where ?? {}, { userId: user.id, deletedAt: null }],
-      },
-      take: input?.take,
-      skip: input?.skip,
-      cursor: input?.cursor,
+      where: { userId: user.id, deletedAt: null },
       orderBy: input?.orderBy,
       include: {
         _count: {

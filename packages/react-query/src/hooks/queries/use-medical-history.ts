@@ -8,8 +8,6 @@ interface UseMedicalHistoryProps {
 export function useMedicalHistory({ patientId }: UseMedicalHistoryProps) {
   const orpc = useORPC()
   return useQuery(
-    orpc.medicalHistory.find.queryOptions({
-      input: { where: { patientId } },
-    }),
+    orpc.medicalHistory.find.queryOptions({ input: { patientId } }),
   )
 }

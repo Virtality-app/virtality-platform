@@ -1,21 +1,16 @@
-import { MedicalHistoryFindFirstZodSchema } from '@virtality/db/definitions'
+import { z } from 'zod/v4'
 import { authed } from '../middleware/auth.ts'
 
 const findMedicalHistory = authed
-  .route({ path: '/medicalHistory/:id', method: 'GET' })
-  .input(MedicalHistoryFindFirstZodSchema)
+  .route({ path: '/medicalHistory/find', method: 'GET' })
+  .input(z.strictObject({ patientId: z.string() }))
   .handler(async ({ context, input }) => {
     const { prisma, user } = context
     const medicalHistory = await prisma.medicalHistory.findFirst({
       where: {
-        patientId: input?.where?.patientId,
+        patientId: input.patientId,
         patient: { userId: user.id },
       },
-      take: input?.take,
-      skip: input?.skip,
-      cursor: input?.cursor,
-      orderBy: input?.orderBy,
-      select: input?.select,
     })
     return medicalHistory
   })

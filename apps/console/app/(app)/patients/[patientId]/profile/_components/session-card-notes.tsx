@@ -38,12 +38,12 @@ const SessionCardNotes = ({
       return Promise.all([
         queryClient.invalidateQueries({
           queryKey: orpc.patientSession.list.key({
-            input: { where: { patientId } },
+            input: { patientId },
           }),
         }),
         queryClient.invalidateQueries({
           queryKey: orpc.patientSession.find.key({
-            input: { where: { id: session.id } },
+            input: { id: session.id },
           }),
         }),
       ])

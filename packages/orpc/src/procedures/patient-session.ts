@@ -1,7 +1,7 @@
 import {
-  PatientSessionFindFirstZodSchema,
-  PatientSessionFindManyZodSchema,
+  PatientSessionKindSchema,
   PatientSessionSchema,
+  PatientSessionStatusSchema,
   SessionExerciseSchema,
 } from '@virtality/db/definitions'
 import type { SaveChoice } from '@virtality/analytics'
@@ -44,23 +44,28 @@ const StartPatientSessionFromAckSchema = z.object({
   roomCode: z.string().optional(),
 })
 
+// Only what the console sends. A Prisma filter from the caller could reach
+// other clinicians' rows through relations, one yes/no answer at a time.
+const ListPatientSessionsSchema = z.strictObject({
+  patientId: z.string(),
+  statuses: z.array(PatientSessionStatusSchema).optional(),
+  kind: PatientSessionKindSchema.optional(),
+})
+
 const listPatientSessions = authed
   .route({ path: '/patient-session/list', method: 'GET' })
-  .input(PatientSessionFindManyZodSchema)
+  .input(ListPatientSessionsSchema)
   .handler(async ({ context, input }) => {
     const { prisma, user } = context
     const patientSessions = await prisma.patientSession.findMany({
-      // The caller's filter narrows their own sessions; it can't widen them.
       where: {
-        AND: [
-          input.where ?? {},
-          { deletedAt: null, ...ownedSessionWhere(user.id) },
-        ],
+        patientId: input.patientId,
+        ...(input.statuses && { status: { in: input.statuses } }),
+        ...(input.kind && { kind: input.kind }),
+        deletedAt: null,
+        ...ownedSessionWhere(user.id),
       },
-      take: input.take,
-      skip: input.skip,
-      cursor: input.cursor,
-      orderBy: input.orderBy,
+      orderBy: { createdAt: 'desc' },
       include: {
         sessionData: true,
         sessionExercise: true,
@@ -114,21 +119,12 @@ const listRecentPatientSessions = authed
 
 const findPatientSession = authed
   .route({ path: '/patient-session/find', method: 'GET' })
-  .input(PatientSessionFindFirstZodSchema)
+  .input(z.strictObject({ id: z.string() }))
   .handler(async ({ context, input }) => {
     const { prisma, user } = context
 
     const patientSession = await prisma.patientSession.findFirst({
-      where: {
-        AND: [
-          input.where ?? {},
-          { deletedAt: null, ...ownedSessionWhere(user.id) },
-        ],
-      },
-      orderBy: input.orderBy,
-      cursor: input.cursor,
-      take: input.take,
-      skip: input.skip,
+      where: { id: input.id, deletedAt: null, ...ownedSessionWhere(user.id) },
       include: {
         sessionData: true,
         sessionExercise: true,

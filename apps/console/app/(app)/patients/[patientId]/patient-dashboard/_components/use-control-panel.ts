@@ -52,7 +52,7 @@ const useControlPanel = () => {
   const { state, handler, patientId, currExercise, requestForwardBackSkip } =
     usePatientDashboard()
   const { data: patientSessions } = usePatientSessions({
-    input: { where: { patientId } },
+    input: { patientId },
   })
   const { data: patient } = usePatient({ patientId })
   const { data: defaultExercises } = useExercise()

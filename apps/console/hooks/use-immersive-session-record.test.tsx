@@ -128,15 +128,11 @@ describe('useImmersiveSessionRecord', () => {
     rerender({ state })
 
     await waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1))
-    expect(mocks.find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          patientId: 'patient-1',
-          kind: 'IMMERSIVE_VIDEO',
-          status: 'ACTIVE',
-        }),
-      }),
-    )
+    expect(mocks.find).toHaveBeenCalledWith({
+      patientId: 'patient-1',
+      kind: 'IMMERSIVE_VIDEO',
+      statuses: ['ACTIVE'],
+    })
     expect(mocks.start).not.toHaveBeenCalled()
     expect(mocks.end).toHaveBeenCalledWith({
       sessionId: 'earlier-page-session',
