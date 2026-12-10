@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   games: {
     data: undefined as { games: { id: string }[] } | undefined,
     isError: false,
+    isFetching: false,
     isLoading: true,
     refetch: () => Promise.resolve(),
   },
@@ -126,5 +127,72 @@ describe('useStartSessionPicker tabs', () => {
     expect(result.current.tab).toBe('program')
     expect(result.current.selection.gameId).toBeNull()
     expect(result.current.returnTo).not.toContain('game=')
+  })
+})
+
+describe('useStartSessionPicker first render', () => {
+  it('is on Games from the first render of a patient whose Last Activity is a game', () => {
+    lastActivityGame()
+    // The games are still loading.
+    const { result } = renderHook(() => useStartSessionPicker(data))
+
+    expect(result.current.selection.patientId).toBe('p1')
+    expect(result.current.tab).toBe('game')
+    expect(result.current.gamesLoading).toBe(true)
+  })
+
+  it('goes back to Programs once the game proves unpublished', () => {
+    lastActivityGame()
+    const { result, rerender } = renderHook(() => useStartSessionPicker(data))
+    mocks.games.data = { games: [] }
+    mocks.games.isLoading = false
+    rerender()
+
+    expect(result.current.tab).toBe('program')
+  })
+
+  it('stays on Games when a click on the active tab is the clinician choosing it', () => {
+    lastActivityGame()
+    const { result, rerender } = renderHook(() => useStartSessionPicker(data))
+    act(() => result.current.setTab('game'))
+    mocks.games.data = { games: [] }
+    mocks.games.isLoading = false
+    rerender()
+
+    expect(result.current.tab).toBe('game')
+  })
+})
+
+describe('useStartSessionPicker round trip', () => {
+  it('keeps the Games tab opened with no game picked', () => {
+    mocks.search = new URLSearchParams('patient=p1&device=d1&what=games')
+    mocks.row = { lastProgram: 'rp1' }
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(data))
+
+    expect(result.current.tab).toBe('game')
+    expect(result.current.selection.programId).toBeNull()
+    expect(result.current.selection.gameId).toBeNull()
+  })
+})
+
+describe('useStartSessionPicker without Last Activity', () => {
+  it('preselects the Last Used Program on Programs, as before', () => {
+    mocks.row = { lastProgram: 'rp1' }
+    mocks.games.data = { games: [game('g1')] }
+    mocks.games.isLoading = false
+    const { result } = renderHook(() => useStartSessionPicker(data))
+
+    expect(result.current.tab).toBe('program')
+    expect(result.current.selection.programId).toBe('rp1')
+    expect(result.current.selection.gameId).toBeNull()
+  })
+
+  it('does not wait for the game list to preselect the program', () => {
+    mocks.row = { lastProgram: 'rp1' }
+    const { result } = renderHook(() => useStartSessionPicker(data))
+
+    expect(result.current.selection.programId).toBe('rp1')
   })
 })

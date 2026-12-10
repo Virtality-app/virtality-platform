@@ -18,6 +18,7 @@ const picker = (over: Partial<StartSessionPicker> = {}) =>
     games: [game],
     gamesLoading: false,
     gamesError: false,
+    gamesRetrying: false,
     retryGames: vi.fn(),
     selection: {
       patientId: 'p1',
@@ -55,6 +56,19 @@ describe('StartSessionGameList', () => {
     expect(screen.queryByText(/no games yet/i)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(p.retryGames).toHaveBeenCalled()
+  })
+
+  it('shows pending feedback while retrying', () => {
+    render(
+      <StartSessionGameList
+        picker={picker({ games: [], gamesError: true, gamesRetrying: true })}
+      />,
+    )
+    expect(
+      screen
+        .getByRole('button', { name: 'Try again' })
+        .hasAttribute('disabled'),
+    ).toBe(true)
   })
 
   it('says so when no game is published', () => {

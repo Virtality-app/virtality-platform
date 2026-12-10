@@ -1,5 +1,6 @@
 'use client'
 
+import { Loader2 } from 'lucide-react'
 import { Button } from '@virtality/ui/components/button'
 import { useClientT } from '@/i18n/use-client-t'
 import StartSessionGameRow from './start-session-game-row'
@@ -12,6 +13,7 @@ const StartSessionGameList = ({ picker }: { picker: StartSessionPicker }) => {
     games,
     gamesLoading,
     gamesError,
+    gamesRetrying,
     retryGames,
     selection,
     selectGame,
@@ -25,7 +27,14 @@ const StartSessionGameList = ({ picker }: { picker: StartSessionPicker }) => {
         <p className='text-muted-foreground text-[13px]' role='alert'>
           {t('startSession.gamesError')}
         </p>
-        <Button variant='outline' size='sm' onClick={retryGames}>
+        <Button
+          variant='outline'
+          size='sm'
+          disabled={gamesRetrying}
+          aria-busy={gamesRetrying}
+          onClick={retryGames}
+        >
+          {gamesRetrying ? <Loader2 className='animate-spin' /> : null}
           {t('startSession.gamesRetry')}
         </Button>
       </div>
