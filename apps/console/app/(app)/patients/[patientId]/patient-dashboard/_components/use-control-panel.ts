@@ -35,6 +35,14 @@ import {
 } from '@/lib/session-exercise-skip'
 import { resolveSkipControlUiState } from '@/lib/session-exercise-change-ui'
 import { useImmersiveVideoSession } from '@/context/immersive-video-session-context'
+import { useGameSessionContext } from '@/context/game-session-context'
+import { isGameSessionActive } from '@/lib/game-session-state'
+import {
+  toLastActivityCells,
+  LAST_ACTIVITY_KIND,
+} from '@virtality/shared/types'
+import i18next from '@/i18n/i18next'
+import type { GameAutoLaunchGate } from '@/lib/patient-dashboard-auto-launch'
 import { isLeavingImmersiveLocked } from '@/lib/control-panel-mode'
 import useCoachSettings from './use-coach-settings'
 import { useLaunchIntentFromUrl } from './use-launch-intent-from-url'
@@ -222,6 +230,62 @@ const useControlPanel = () => {
     selectedDevice?.events.program.End()
   }
 
+  const gameSession = useGameSessionContext()
+  const {
+    selectedGame,
+    games,
+    gamesLoaded,
+    selectedGameId,
+    setSelectedGameId,
+    load,
+    unload,
+  } = gameSession
+  const gameActive = isGameSessionActive(gameSession.state.status)
+  // Same rule as Exercise Mode: console connected, headset present, and the
+  // Entitlement Clock (or an admin/tester) allows VR.
+  const gameLoadReady = treatmentLaunchReady && !gameActive
+
+  const loadGame = () => {
+    if (!selectedGame) return
+    const launchError = getTreatmentLaunchError(launchReadiness)
+    if (launchError) return notify.error(launchError)
+    trackAnalyticsEvent('game_load_requested', {
+      game_id: selectedGame.gameKey,
+    })
+    const sent = load({
+      gameId: selectedGame.id,
+      gameKey: selectedGame.gameKey,
+      language: patient?.language ?? i18next.language ?? 'en',
+    })
+    if (!sent) return
+    const cells = toLastActivityCells({
+      kind: LAST_ACTIVITY_KIND.Game,
+      id: selectedGame.id,
+    })
+    store?.setCell(
+      'patients',
+      patientId,
+      'lastActivityKind',
+      cells.lastActivityKind,
+    )
+    store?.setCell(
+      'patients',
+      patientId,
+      'lastActivityId',
+      cells.lastActivityId,
+    )
+  }
+
+  const gameAutoLaunchGate = (intentGameId: string): GameAutoLaunchGate => ({
+    selectedMode,
+    programState,
+    gamesLoaded,
+    gameExists: games.some((game) => game.id === intentGameId),
+    gameSelected: selectedGameId === intentGameId,
+    gameIdle: !gameActive,
+    launchReady: treatmentLaunchReady,
+  })
+
   const { autoLaunchArmed } = useLaunchIntentFromUrl({
     gate: {
       selectedMode,
@@ -238,6 +302,11 @@ const useControlPanel = () => {
     programStart: () => startProgram('launch_intent'),
     setInQuickStart,
     setSelectedMode,
+    game: {
+      buildGate: gameAutoLaunchGate,
+      selectGame: setSelectedGameId,
+      loadGame,
+    },
   })
 
   const skipExercise = (direction: SkipDirection) => {
@@ -303,7 +372,9 @@ const useControlPanel = () => {
   // The connection outlives the page; only a running session or video
   // ties the clinician here, and leaving ends it on the headset.
   const sessionRunning =
-    !isProgramInactive || isLeavingImmersiveLocked(playback.state.status)
+    !isProgramInactive ||
+    isLeavingImmersiveLocked(playback.state.status) ||
+    gameActive
   const { guard } = useNavigationGuard(connected && sessionRunning, () => {
     selectedDevice?.socket.disconnect()
   })
@@ -350,6 +421,11 @@ const useControlPanel = () => {
     selectedDevice,
     missingSettings,
     guard,
+    gameActive,
+    gameStatus: gameSession.state.status,
+    gameLoadEnabled: gameLoadReady && selectedGame != null,
+    loadGame,
+    unloadGame: unload,
   }
 }
 

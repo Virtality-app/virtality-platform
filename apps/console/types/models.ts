@@ -89,7 +89,7 @@ export type UserLocalData = {
   program: boolean
 }
 
-export type DashboardMode = 'main' | 'free' | 'immersive'
+export type DashboardMode = 'main' | 'free' | 'immersive' | 'game'
 
 export type ProgressDataPoint =
   | {

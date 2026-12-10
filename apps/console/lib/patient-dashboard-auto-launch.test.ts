@@ -5,7 +5,9 @@ import {
   parseLaunchIntent,
   resolveAutoLaunchGaveUpMessage,
   resolveAutoLaunchStep,
+  resolveGameAutoLaunchStep,
   type AutoLaunchGate,
+  type GameAutoLaunchGate,
 } from './patient-dashboard-auto-launch'
 
 const ready: AutoLaunchGate = {
@@ -24,6 +26,7 @@ describe('launch intent in the URL', () => {
     expect(parseLaunchIntent(new URL(href, 'http://x').searchParams)).toEqual({
       launch: true,
       quickStart: true,
+      gameId: null,
     })
   })
 
@@ -34,7 +37,33 @@ describe('launch intent in the URL', () => {
     expect(parseLaunchIntent(new URLSearchParams())).toEqual({
       launch: false,
       quickStart: false,
+      gameId: null,
     })
+  })
+
+  it('round-trips a Games launch as launch=1&mode=games&game=<id>', () => {
+    const href = buildLaunchHref('p1', {
+      launch: true,
+      quickStart: false,
+      gameId: 'g1',
+    })
+    expect(href).toBe(
+      '/patients/p1/patient-dashboard?launch=1&mode=games&game=g1',
+    )
+    expect(parseLaunchIntent(new URL(href, 'http://x').searchParams)).toEqual({
+      launch: true,
+      quickStart: false,
+      gameId: 'g1',
+    })
+  })
+
+  it('reads a game id only with launch=1 and mode=games', () => {
+    expect(
+      parseLaunchIntent(new URLSearchParams('mode=games&game=g1')).gameId,
+    ).toBeNull()
+    expect(
+      parseLaunchIntent(new URLSearchParams('launch=1&game=g1')).gameId,
+    ).toBeNull()
   })
 })
 
@@ -88,5 +117,45 @@ describe('giving up', () => {
         null,
       ),
     ).toBe('Auto-launch cancelled: the headset did not become ready in time.')
+  })
+})
+
+describe('resolveGameAutoLaunchStep', () => {
+  const gate: GameAutoLaunchGate = {
+    selectedMode: 'game',
+    programState: 'ready',
+    gamesLoaded: true,
+    gameExists: true,
+    gameSelected: true,
+    gameIdle: true,
+    launchReady: true,
+  }
+
+  it('launches the first moment Load would be enabled', () => {
+    expect(resolveGameAutoLaunchStep(gate)).toBe('launch')
+  })
+
+  it.each([
+    { selectedMode: 'main' },
+    { gamesLoaded: false },
+    { gameSelected: false },
+    { launchReady: false },
+  ] as Partial<GameAutoLaunchGate>[])('waits while %o', (patch) => {
+    expect(resolveGameAutoLaunchStep({ ...gate, ...patch })).toBe('wait')
+  })
+
+  it('stands down when something already runs', () => {
+    expect(resolveGameAutoLaunchStep({ ...gate, gameIdle: false })).toBe(
+      'abort',
+    )
+    expect(
+      resolveGameAutoLaunchStep({ ...gate, programState: 'started' }),
+    ).toBe('abort')
+  })
+
+  it('reports a game that is not published', () => {
+    expect(resolveGameAutoLaunchStep({ ...gate, gameExists: false })).toBe(
+      'unavailable',
+    )
   })
 })

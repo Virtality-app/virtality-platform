@@ -1,5 +1,9 @@
 import type { PatientDashboardValue } from '@/context/patient-dashboard-context'
 import {
+  isGameSessionActive,
+  type GameSessionStatus,
+} from '@/lib/game-session-state'
+import {
   isImmersivePlaybackBlocking,
   type ImmersivePlaybackStatus,
 } from '@/lib/immersive-video-playback-reducer'
@@ -11,7 +15,12 @@ export type DashboardSelectedMode =
   PatientDashboardValue['state']['selectedMode']
 
 export function isDashboardMode(value: string): value is DashboardSelectedMode {
-  return value === 'main' || value === 'free' || value === 'immersive'
+  return (
+    value === 'main' ||
+    value === 'free' ||
+    value === 'immersive' ||
+    value === 'game'
+  )
 }
 
 export function isProgramModeSwitchLocked(
@@ -34,4 +43,13 @@ export function isLeavingImmersiveLocked(
   playbackStatus: ImmersivePlaybackStatus,
 ): boolean {
   return isImmersivePlaybackBlocking(playbackStatus)
+}
+
+export function canEnterGameMode(programState: DashboardProgramState): boolean {
+  return programState === 'ready'
+}
+
+/** The mode can't change while a game is loading, loaded or unloading. */
+export function isLeavingGameLocked(status: GameSessionStatus): boolean {
+  return isGameSessionActive(status)
 }

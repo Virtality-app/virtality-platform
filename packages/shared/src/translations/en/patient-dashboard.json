@@ -7,7 +7,8 @@
     "gaveUp": {
       "noExercises": "Auto-launch cancelled: no program selected.",
       "missingSettings": "Auto-launch cancelled: select an avatar and map in Scene Settings.",
-      "notReady": "Auto-launch cancelled: the headset did not become ready in time."
+      "notReady": "Auto-launch cancelled: the headset did not become ready in time.",
+      "gameUnavailable": "Auto-launch cancelled: that game is not available."
     }
   },
   "avatar": {
@@ -41,7 +42,8 @@
     "free": "Free Mode",
     "main": "Exercise Mode",
     "immersive": "Immersive Video",
-    "leaveImmersiveHint": "Stop the video to change mode."
+    "leaveImmersiveHint": "Stop the video to change mode.",
+    "game": "Games"
   },
   "navigationGuard": {
     "title": "Session in progress",
@@ -299,5 +301,35 @@
     "description": "The headset leaves the current exercise and starts this one.",
     "confirm": "Go to exercise",
     "cancel": "Stay here"
+  },
+  "game": {
+    "selectGame": "Select a game",
+    "noGames": "No games are available yet.",
+    "noGameSelected": "No game selected",
+    "needsRoomScan": "Needs a room scan",
+    "load": "Load game",
+    "unload": "Unload game",
+    "unloading": "Unloading…",
+    "sessionTime": "Session time",
+    "waitingForRun": "Waiting for the patient to start a run.",
+    "run": "Run",
+    "score": "Score",
+    "level": "Level",
+    "plankTime": "Plank Time",
+    "cutShort": "Cut short",
+    "best": "Best",
+    "bestScore": "Best score",
+    "bestLevel": "Best level",
+    "bestPlankTime": "Best Plank Time",
+    "totalPlankTime": "Total Plank Time",
+    "status": {
+      "loading": "Loading on the headset…",
+      "loaded": "Loaded",
+      "unloading": "Unloading…",
+      "runInProgress": "Run {{run}} in progress"
+    },
+    "forbidden": "Your VR access has expired. Renew it to load a game.",
+    "interrupted": "The headset disconnected. The game session was ended.",
+    "loadTimeout": "The headset did not confirm the game. Try loading it again."
   }
 }

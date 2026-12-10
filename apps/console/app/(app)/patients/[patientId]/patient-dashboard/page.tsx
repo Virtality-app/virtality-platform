@@ -1,5 +1,6 @@
 import PatientDashboard from './_components/patient-dashboard'
 import { PatientDashboardProvider } from '@/context/patient-dashboard-context'
+import { GameSessionProvider } from '@/context/game-session-context'
 import { ImmersiveVideoSessionProvider } from '@/context/immersive-video-session-context'
 
 const PatientDashboardPage = async (props: {
@@ -10,7 +11,9 @@ const PatientDashboardPage = async (props: {
   return (
     <PatientDashboardProvider patientId={patientId}>
       <ImmersiveVideoSessionProvider>
-        <PatientDashboard />
+        <GameSessionProvider>
+          <PatientDashboard />
+        </GameSessionProvider>
       </ImmersiveVideoSessionProvider>
     </PatientDashboardProvider>
   )

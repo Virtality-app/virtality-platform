@@ -4,6 +4,7 @@ export const DASHBOARD_MODES: readonly DashboardMode[] = [
   'main',
   'free',
   'immersive',
+  'game',
 ]
 
 /** Narrow a value read from local storage to a known dashboard mode. */
