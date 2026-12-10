@@ -163,3 +163,4 @@ export { useEffectivenessReport } from './adminboard/dashboard/use-effectiveness
 
 // Translation queries
 export { useTranslations } from './translation/use-translations.js'
+export { useGameCatalog } from './game/use-game-catalog.js'
