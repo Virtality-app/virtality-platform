@@ -35,7 +35,7 @@ export function GameUnpublishDialog({
         try {
           await unpublish({ id: gameId })
         } catch (error) {
-          throw new Error(gameErrorMessage(error))
+          throw new Error(gameErrorMessage(error) || 'Try again in a moment.')
         }
         notify.success(`Unpublished ${displayTitle}`)
       }}

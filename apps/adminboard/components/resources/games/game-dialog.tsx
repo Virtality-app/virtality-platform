@@ -15,10 +15,12 @@ export function GameDialog({
   open,
   row,
   onOpenChange,
+  onCreated,
 }: {
   open: boolean
   row: GameAdminRow | null
   onOpenChange: (open: boolean) => void
+  onCreated?: (id: string) => void
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -34,7 +36,12 @@ export function GameDialog({
             row={row}
             onDone={() => onOpenChange(false)}
             onCancel={() => onOpenChange(false)}
-            extraAction={row ? <GamePublishButton row={row} /> : null}
+            onCreated={onCreated}
+            extraAction={
+              row
+                ? ({ dirty }) => <GamePublishButton row={row} dirty={dirty} />
+                : undefined
+            }
           />
         ) : null}
       </DialogContent>

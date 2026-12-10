@@ -35,7 +35,7 @@ export function GameDeleteDialog({
         try {
           await deleteGame({ id: gameId })
         } catch (error) {
-          throw new Error(gameErrorMessage(error))
+          throw new Error(gameErrorMessage(error) || 'Try again in a moment.')
         }
         notify.success(`Deleted ${displayTitle}`)
       }}

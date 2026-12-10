@@ -46,3 +46,12 @@ export function gamePublishPreconditionLabel(
 export function gameDisplayTitle(row: Pick<GameAdminRow, 'title'>): string {
   return row.title.trim() || 'Untitled'
 }
+
+/** Why Publish is blocked in the dialog: unsaved edits first, then the saved row. */
+export function gamePublishBlockReason(
+  row: Pick<GameAdminRow, 'title' | 'thumbnailUrl'>,
+  dirty: boolean,
+): string | null {
+  if (dirty) return 'Save your changes before publishing'
+  return gamePublishPreconditionLabel(row)
+}

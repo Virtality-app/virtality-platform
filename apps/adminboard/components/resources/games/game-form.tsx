@@ -37,13 +37,16 @@ export function GameForm({
   row,
   onDone,
   onCancel,
+  onCreated,
   extraAction,
 }: {
   row: GameAdminRow | null
   onDone: () => void
   onCancel: () => void
-  /** Sits beside Save, such as Publish. */
-  extraAction?: React.ReactNode
+  /** The game now exists: the dialog should show it as an edit. */
+  onCreated?: (id: string) => void
+  /** Sits beside Save, such as Publish. `dirty` is true while edits are unsaved. */
+  extraAction?: (state: { dirty: boolean }) => React.ReactNode
 }) {
   const createGame = useCreateGame()
   const updateGame = useUpdateGame()
@@ -79,6 +82,8 @@ export function GameForm({
           needsRoomScan: values.needsRoomScan,
         })
         savedId = created.id
+        // From here a retry must save, not create again.
+        if (values.thumbnail) onCreated?.(created.id)
       }
     } catch (error) {
       const code = gameErrorCode(error)
@@ -139,7 +144,7 @@ export function GameForm({
         >
           {row ? 'Close' : 'Cancel'}
         </Button>
-        {extraAction}
+        {extraAction?.({ dirty: form.formState.isDirty })}
         <Button type='submit' variant='primary' disabled={saving}>
           {saving ? <Spinner className='mr-2 size-4' /> : null}
           {row ? 'Save' : 'Create game'}

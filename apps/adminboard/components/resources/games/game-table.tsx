@@ -26,7 +26,7 @@ type DialogTarget = { kind: 'create' } | { kind: 'edit'; id: string }
 
 export default function GameTable() {
   const catalog = useGameCatalog()
-  const publish = usePublishGame()
+  const { mutate: publishGame } = usePublishGame()
   const [dialog, setDialog] = useState<DialogTarget | null>(null)
 
   const data = useMemo(() => catalog.data ?? [], [catalog.data])
@@ -45,7 +45,7 @@ export default function GameTable() {
             notify.error(reason)
             return
           }
-          publish.mutate(
+          publishGame(
             { id: row.id },
             {
               onSuccess: () => notify.success(`Published ${row.title}`),
@@ -55,7 +55,7 @@ export default function GameTable() {
           )
         },
       }),
-    [publish],
+    [publishGame],
   )
 
   const { table, globalFilter, setGlobalFilter, setColumnFilters } =
@@ -146,6 +146,7 @@ export default function GameTable() {
       <GameDialog
         open={dialog != null && (dialog.kind === 'create' || dialogRow != null)}
         row={dialogRow}
+        onCreated={(id) => setDialog({ kind: 'edit', id })}
         onOpenChange={(open) => {
           if (!open) setDialog(null)
         }}

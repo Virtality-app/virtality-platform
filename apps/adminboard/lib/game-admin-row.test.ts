@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { gamePublishPreconditionLabel, gameRowActions } from './game-admin-row'
+import {
+  gamePublishBlockReason,
+  gamePublishPreconditionLabel,
+  gameRowActions,
+} from './game-admin-row'
 import { gameErrorMessage } from './game-errors'
 
 describe('gameRowActions', () => {
@@ -54,5 +58,19 @@ describe('gameErrorMessage', () => {
 
   it('falls back to the error message', () => {
     expect(gameErrorMessage(new Error('Network down'))).toBe('Network down')
+  })
+})
+
+describe('gamePublishBlockReason', () => {
+  it('asks to save unsaved changes first', () => {
+    expect(
+      gamePublishBlockReason({ title: 'Plank', thumbnailUrl: 'x' }, true),
+    ).toBe('Save your changes before publishing')
+  })
+
+  it('falls back to the saved row', () => {
+    expect(
+      gamePublishBlockReason({ title: 'Plank', thumbnailUrl: null }, false),
+    ).toBe('Add a thumbnail to publish')
   })
 })
