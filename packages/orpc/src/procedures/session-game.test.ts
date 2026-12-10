@@ -23,11 +23,15 @@ function startDeps({
   catalogGame = game as typeof game | null,
   canLaunchVr = true,
   existingSession = null as unknown,
+  idTakenByOther = false,
+  createError = null as unknown,
 }: {
   patientFound?: boolean
   catalogGame?: typeof game | null
   canLaunchVr?: boolean
   existingSession?: unknown
+  idTakenByOther?: boolean
+  createError?: unknown
 } = {}) {
   return {
     patient: {
@@ -38,10 +42,13 @@ function startDeps({
     game: { findUnique: vi.fn().mockResolvedValue(catalogGame) },
     patientSession: {
       findFirst: vi.fn().mockResolvedValue(existingSession),
-      create: vi.fn().mockImplementation(async ({ data }) => ({
-        id: data.id,
-        sessionGame: { ...data.sessionGame.create },
-      })),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue(idTakenByOther ? { id: 'session-1' } : null),
+      create: vi.fn().mockImplementation(async ({ data }) => {
+        if (createError) throw createError
+        return { id: data.id, sessionGame: { ...data.sessionGame.create } }
+      }),
     },
     canLaunchVr: vi.fn().mockResolvedValue(canLaunchVr),
   }
@@ -129,15 +136,57 @@ describe('startGamePatientSession', () => {
     expect(deps.patientSession.create).not.toHaveBeenCalled()
   })
 
-  it('returns the session already open when the same id is started again', async () => {
-    const existing = { id: 'session-1', sessionGame: {} }
-    const deps = startDeps({ existingSession: existing })
+  it('returns the session already open before any gate runs', async () => {
+    const existing = {
+      id: 'session-1',
+      sessionGame: { gameKey: 'PlankObjectCatcher' },
+    }
+    const deps = startDeps({
+      existingSession: existing,
+      catalogGame: { ...game, state: 'Unpublished' },
+      canLaunchVr: false,
+    })
 
     const result = await startGamePatientSession(deps, 'user-1', startInput)
 
     expect(result.session).toBe(existing)
     expect(result.alreadyStarted).toBe(true)
+    expect(result.gameKey).toBe('PlankObjectCatcher')
+    expect(deps.game.findUnique).not.toHaveBeenCalled()
+    expect(deps.canLaunchVr).not.toHaveBeenCalled()
     expect(deps.patientSession.create).not.toHaveBeenCalled()
+  })
+
+  it('refuses an id that belongs to another session with CONFLICT', async () => {
+    const deps = startDeps({ idTakenByOther: true })
+
+    await expect(
+      startGamePatientSession(deps, 'user-1', startInput),
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(deps.patientSession.create).not.toHaveBeenCalled()
+  })
+
+  it('treats a lost insert race as the retry it is', async () => {
+    const existing = {
+      id: 'session-1',
+      sessionGame: { gameKey: 'PlankObjectCatcher' },
+    }
+    const deps = startDeps({ createError: { code: 'P2002' } })
+    deps.patientSession.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(existing)
+
+    const result = await startGamePatientSession(deps, 'user-1', startInput)
+
+    expect(result).toMatchObject({ alreadyStarted: true })
+  })
+
+  it('answers CONFLICT when the insert race was lost to someone else', async () => {
+    const deps = startDeps({ createError: { code: 'P2002' } })
+
+    await expect(
+      startGamePatientSession(deps, 'user-1', startInput),
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 })
 
@@ -188,6 +237,7 @@ function runDeps(
   existingRun: { id: string } | null = null,
 ) {
   return {
+    lockSession: vi.fn().mockResolvedValue(undefined),
     patientSession: { findFirst: vi.fn().mockResolvedValue(session) },
     gameRun: {
       findFirst: vi.fn().mockResolvedValue(existingRun),
@@ -199,6 +249,17 @@ function runDeps(
 }
 
 describe('recordGameRun', () => {
+  it('takes the session lock before it reads the session', async () => {
+    const deps = runDeps(foundSession())
+
+    await recordGameRun(deps, 'user-1', { sessionId: 'session-1', run })
+
+    expect(deps.lockSession).toHaveBeenCalledWith('session-1')
+    expect(deps.lockSession.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.patientSession.findFirst.mock.invocationCallOrder[0]!,
+    )
+  })
+
   it('upserts the run by session and run number', async () => {
     const deps = runDeps(foundSession())
 
@@ -281,6 +342,7 @@ describe('recordGameRun', () => {
 
 function endDeps(session: ReturnType<typeof foundSession> | null) {
   return {
+    lockSession: vi.fn().mockResolvedValue(undefined),
     patientSession: {
       findFirst: vi.fn().mockResolvedValue(session),
       update: vi
@@ -291,6 +353,57 @@ function endDeps(session: ReturnType<typeof foundSession> | null) {
 }
 
 describe('endGamePatientSession', () => {
+  it('takes the session lock before it reads the session', async () => {
+    const deps = endDeps(foundSession())
+
+    await endGamePatientSession(
+      deps,
+      'user-1',
+      { sessionId: 'session-1', endReason: 'STOPPED' },
+      now,
+    )
+
+    expect(deps.lockSession).toHaveBeenCalledWith('session-1')
+    expect(deps.lockSession.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.patientSession.findFirst.mock.invocationCallOrder[0]!,
+    )
+  })
+
+  it('lets only the first of two ends write, as the lock serialises them', async () => {
+    // What the database holds after the first end commits.
+    let stored = foundSession()
+    const deps = {
+      lockSession: vi.fn().mockResolvedValue(undefined),
+      patientSession: {
+        findFirst: vi.fn().mockImplementation(async () => stored),
+        update: vi.fn().mockImplementation(async ({ data }) => {
+          stored = foundSession({
+            status: data.status,
+            endedAt: data.sessionGame.update.endedAt,
+          })
+          return stored
+        }),
+      },
+    }
+
+    const first = await endGamePatientSession(
+      deps,
+      'user-1',
+      { sessionId: 'session-1', endReason: 'STOPPED' },
+      now,
+    )
+    const second = await endGamePatientSession(
+      deps,
+      'user-1',
+      { sessionId: 'session-1', endReason: 'INTERRUPTED' },
+      new Date(now.getTime() + 1000),
+    )
+
+    expect(first.alreadyEnded).toBe(false)
+    expect(second.alreadyEnded).toBe(true)
+    expect(deps.patientSession.update).toHaveBeenCalledTimes(1)
+  })
+
   it('completes the session when the physio unloads the game', async () => {
     const deps = endDeps(foundSession({ runIds: ['run-1', 'run-2'] }))
 

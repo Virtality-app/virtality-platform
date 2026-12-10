@@ -11,6 +11,15 @@ describe('isBillingGateEnforced', () => {
     [{ ENV: 'production', NEXT_PUBLIC_BILLING_FEATURE_ENABLED: '1' }, true],
     [{ ENV: 'preview', BILLING_FEATURE_ENABLED: 'false' }, false],
     [{ ENV: 'preview', BILLING_FEATURE_ENABLED: 'maybe' }, true],
+    [
+      {
+        ENV: 'production',
+        BILLING_FEATURE_ENABLED: '',
+        NEXT_PUBLIC_BILLING_FEATURE_ENABLED: 'true',
+      },
+      true,
+    ],
+    [{ ENV: 'production', BILLING_FEATURE_ENABLED: '' }, false],
   ])('%j -> %s', (env, enforced) => {
     expect(isBillingGateEnforced(env)).toBe(enforced)
   })

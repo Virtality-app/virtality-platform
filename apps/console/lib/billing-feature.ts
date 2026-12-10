@@ -1,4 +1,4 @@
-import { parseBooleanFlag } from '@/lib/env-flag'
+import { resolveBillingFeatureEnabled as resolveFlag } from '@virtality/shared/utils'
 
 /**
  * Billing UI (Profile → Billing tab, Remaining Time sidebar, renew banner)
@@ -13,7 +13,5 @@ export function resolveBillingFeatureEnabled(
   env: string | undefined = process.env.NEXT_PUBLIC_ENV,
   flag: string | undefined = process.env.NEXT_PUBLIC_BILLING_FEATURE_ENABLED,
 ): boolean {
-  const override = parseBooleanFlag(flag)
-  if (override !== undefined) return override
-  return env !== 'production'
+  return resolveFlag(env, flag)
 }

@@ -1,8 +1,8 @@
-import type { PrismaClient } from '@virtality/db'
+import type { GameState, PrismaClient } from '@virtality/db'
 import { bucketCdnUrl, generateUUID } from '@virtality/shared/utils'
 import type { ImmersiveVideoS3 } from './immersive-video-s3.ts'
 
-export type GameState = 'Draft' | 'Published' | 'Unpublished'
+export type { GameState }
 
 /**
  * The Game ID is the identifier the headset build uses (`PlankObjectCatcher`),

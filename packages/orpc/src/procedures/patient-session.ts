@@ -4,6 +4,7 @@ import {
   PatientSessionStatusSchema,
   SessionExerciseSchema,
 } from '@virtality/db/definitions'
+import type { PrismaClient } from '@virtality/db'
 import type { SaveChoice } from '@virtality/analytics'
 import { SessionCompletionSaveChoice } from '@virtality/shared/utils'
 import { authed } from '../middleware/auth.ts'
@@ -52,13 +53,13 @@ const StartPatientSessionFromAckSchema = z.object({
   roomCode: z.string().optional(),
 })
 
-// Only what the console sends. A Prisma filter from the caller could reach
-// other clinicians' rows through relations, one yes/no answer at a time.
 // A Game Session with its Game Runs in play order, as the console history shows it.
 const SESSION_GAME_INCLUDE = {
   include: { runs: { orderBy: { runNumber: 'asc' as const } } },
 }
 
+// Only what the console sends. A Prisma filter from the caller could reach
+// other clinicians' rows through relations, one yes/no answer at a time.
 const ListPatientSessionsSchema = z.strictObject({
   patientId: z.string(),
   statuses: z.array(PatientSessionStatusSchema).optional(),
@@ -439,6 +440,13 @@ const endImmersiveSession = authed
     return result.session
   })
 
+// Takes the session row's lock for the rest of the transaction, so recording a
+// run and ending the session cannot interleave.
+const lockPatientSession =
+  (tx: Pick<PrismaClient, '$queryRaw'>) => async (sessionId: string) => {
+    await tx.$queryRaw`SELECT "id" FROM "PatientSession" WHERE "id" = ${sessionId} FOR UPDATE`
+  }
+
 const StartGameSessionSchema = z.object({
   id: z.string(),
   patientId: z.string(),
@@ -529,10 +537,16 @@ const recordGameRunProcedure = authed
   .handler(async ({ context, input }) => {
     const { prisma, user } = context
 
-    const result = await recordGameRun(
-      { patientSession: prisma.patientSession, gameRun: prisma.gameRun },
-      user.id,
-      input,
+    const result = await prisma.$transaction((tx) =>
+      recordGameRun(
+        {
+          patientSession: tx.patientSession,
+          gameRun: tx.gameRun,
+          lockSession: lockPatientSession(tx),
+        },
+        user.id,
+        input,
+      ),
     )
 
     if (result.created) {
@@ -568,10 +582,15 @@ const endGameSession = authed
   .handler(async ({ context, input }) => {
     const { prisma, user } = context
 
-    const result = await endGamePatientSession(
-      { patientSession: prisma.patientSession },
-      user.id,
-      input,
+    const result = await prisma.$transaction((tx) =>
+      endGamePatientSession(
+        {
+          patientSession: tx.patientSession,
+          lockSession: lockPatientSession(tx),
+        },
+        user.id,
+        input,
+      ),
     )
 
     if (!result.alreadyEnded) {

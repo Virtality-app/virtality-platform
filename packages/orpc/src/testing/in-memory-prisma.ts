@@ -410,6 +410,8 @@ export function createInMemoryPrisma(seed: Record<string, Row[]>) {
   }
 
   const client: Record<string, unknown> = {
+    // Row locks have no meaning in memory.
+    $queryRaw: async () => [],
     $transaction: async (work: unknown) =>
       typeof work === 'function'
         ? (work as (tx: unknown) => Promise<unknown>)(prisma)

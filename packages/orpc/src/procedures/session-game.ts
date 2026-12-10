@@ -1,31 +1,29 @@
 import { ORPCError } from '@orpc/server'
+import type { GameState } from '@virtality/db'
+import type { GameRunEndPayload } from '@virtality/shared/types'
+import { ownedSessionWhere } from './caller-scope.ts'
 
 export const GAME_SESSION_END_REASONS = ['STOPPED', 'INTERRUPTED'] as const
 
 export type GameSessionEndReason = (typeof GAME_SESSION_END_REASONS)[number]
 
 /** What the headset reports for one Game Run (`onRoundEnd`), as the console forwards it. */
-export type GameRunInput = {
-  runNumber: number
-  score: number
-  level: number
-  bestCombo: number
-  cubesPlaced: number
-  bombsDefused: number
-  bombsExploded: number
-  runSec: number
-  plankSec: number
-  cutShort: boolean
-}
+export type GameRunInput = GameRunEndPayload
 
 type PublishedGame = {
   id: string
   gameKey: string
   title: string
-  state: 'Draft' | 'Published' | 'Unpublished'
+  state: GameState
 }
 
-type StartGameDelegates<TPatientSession> = {
+type ExistingGameSession = {
+  id: string
+  patientId: string
+  sessionGame: { gameKey: string } | null
+}
+
+type StartGameDelegates<TPatientSession extends ExistingGameSession> = {
   patient: {
     findFirst: (args: {
       where: { id: string; userId: string; deletedAt: null }
@@ -43,6 +41,10 @@ type StartGameDelegates<TPatientSession> = {
       where: { id: string; patientId: string; kind: 'GAME'; deletedAt: null }
       include: { sessionGame: true }
     }) => Promise<TPatientSession | null>
+    findUnique: (args: {
+      where: { id: string }
+      select: { id: true }
+    }) => Promise<{ id: string } | null>
     create: (args: {
       data: {
         id: string
@@ -64,14 +66,27 @@ type StartGameDelegates<TPatientSession> = {
   canLaunchVr: () => Promise<boolean>
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  )
+}
+
 /**
  * Opens a Game Session once the headset confirms the game has loaded
  * (`onGameLoadAck`). The game's title and Game ID are copied onto the session
- * so its history survives the game leaving the catalog. Starting with the
- * same session id again returns the session already open, so a repeated ack
- * adds nothing.
+ * so its history survives the game leaving the catalog.
+ *
+ * Starting again with an id that is already this patient's game session
+ * returns that session before any gate runs, so a retry cannot fail on a
+ * game that has since been unpublished or on access that has since expired.
+ * An id that belongs to anything else is a CONFLICT.
  */
-export async function startGamePatientSession<TPatientSession>(
+export async function startGamePatientSession<
+  TPatientSession extends ExistingGameSession,
+>(
   deps: StartGameDelegates<TPatientSession>,
   userId: string,
   input: { id: string; patientId: string; gameId: string },
@@ -86,6 +101,36 @@ export async function startGamePatientSession<TPatientSession>(
   })
   if (!patient) {
     throw new ORPCError('NOT_FOUND', { message: 'Patient not found' })
+  }
+
+  const findOwnGameSession = () =>
+    deps.patientSession.findFirst({
+      where: {
+        id: input.id,
+        patientId: patient.id,
+        kind: 'GAME',
+        deletedAt: null,
+      },
+      include: { sessionGame: true },
+    })
+  const alreadyStarted = (session: TPatientSession) => ({
+    session,
+    gameKey: session.sessionGame?.gameKey ?? '',
+    alreadyStarted: true,
+  })
+
+  const existing = await findOwnGameSession()
+  if (existing) return alreadyStarted(existing)
+
+  // The id is taken by something that is not this patient's game session.
+  const taken = await deps.patientSession.findUnique({
+    where: { id: input.id },
+    select: { id: true },
+  })
+  if (taken) {
+    throw new ORPCError('CONFLICT', {
+      message: 'This session id is already in use',
+    })
   }
 
   const game = await deps.game.findUnique({
@@ -107,37 +152,33 @@ export async function startGamePatientSession<TPatientSession>(
     })
   }
 
-  const existing = await deps.patientSession.findFirst({
-    where: {
-      id: input.id,
-      patientId: patient.id,
-      kind: 'GAME',
-      deletedAt: null,
-    },
-    include: { sessionGame: true },
-  })
-  if (existing) {
-    return { session: existing, gameKey: game.gameKey, alreadyStarted: true }
-  }
-
-  const session = await deps.patientSession.create({
-    data: {
-      id: input.id,
-      patientId: patient.id,
-      kind: 'GAME',
-      status: 'ACTIVE',
-      sessionGame: {
-        create: {
-          gameId: game.id,
-          gameTitle: game.title,
-          gameKey: game.gameKey,
+  try {
+    const session = await deps.patientSession.create({
+      data: {
+        id: input.id,
+        patientId: patient.id,
+        kind: 'GAME',
+        status: 'ACTIVE',
+        sessionGame: {
+          create: {
+            gameId: game.id,
+            gameTitle: game.title,
+            gameKey: game.gameKey,
+          },
         },
       },
-    },
-    include: { sessionGame: true },
-  })
-
-  return { session, gameKey: game.gameKey, alreadyStarted: false }
+      include: { sessionGame: true },
+    })
+    return { session, gameKey: game.gameKey, alreadyStarted: false }
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+    // A concurrent start with the same id won the insert.
+    const raced = await findOwnGameSession()
+    if (raced) return alreadyStarted(raced)
+    throw new ORPCError('CONFLICT', {
+      message: 'This session id is already in use',
+    })
+  }
 }
 
 type FoundGameSession = {
@@ -183,7 +224,18 @@ function assertGameSession(
   }
 }
 
-type RecordRunDelegates<TRun> = {
+/**
+ * Recording a run and ending a session both read the session's state and then
+ * write. Run inside one transaction, with `lockSession` taking the session
+ * row's lock first (`SELECT … FOR UPDATE`), they happen one at a time per
+ * session: a run committed before the end is counted in the run count, a run
+ * that arrives after the end is refused, and of two ends the first wins.
+ */
+type SessionLock = {
+  lockSession: (sessionId: string) => Promise<void>
+}
+
+type RecordRunDelegates<TRun> = SessionLock & {
   patientSession: {
     findFirst: (args: FindGameSessionArgs) => Promise<FoundGameSession | null>
   }
@@ -205,7 +257,7 @@ type RecordRunDelegates<TRun> = {
 /**
  * Saves one Game Run as the headset reported it. The session and run number
  * make the run unique, so a re-sent `onRoundEnd` updates the row and adds
- * none (`created` is false then). A session that has ended takes no more
+ * none (`created` is false then; the session lock makes that answer exact). A session that has ended takes no more
  * runs.
  */
 export async function recordGameRun<TRun>(
@@ -218,8 +270,13 @@ export async function recordGameRun<TRun>(
   gameKey: string
   sessionGameId: string
 }> {
+  await deps.lockSession(input.sessionId)
   const session = await deps.patientSession.findFirst({
-    where: { id: input.sessionId, deletedAt: null, patient: { userId } },
+    where: {
+      id: input.sessionId,
+      deletedAt: null,
+      ...ownedSessionWhere(userId),
+    },
     include: findGameSessionInclude,
   })
   assertGameSession(session)
@@ -252,7 +309,7 @@ export async function recordGameRun<TRun>(
 
 type EndGameInclude = typeof endGameInclude
 
-type EndGameDelegates<TSession extends FoundGameSession> = {
+type EndGameDelegates<TSession extends FoundGameSession> = SessionLock & {
   patientSession: {
     findFirst: (args: {
       where: { id: string; deletedAt: null; patient: { userId: string } }
@@ -292,8 +349,13 @@ export async function endGamePatientSession<TSession extends FoundGameSession>(
   durationSec: number
   alreadyEnded: boolean
 }> {
+  await deps.lockSession(input.sessionId)
   const session = await deps.patientSession.findFirst({
-    where: { id: input.sessionId, deletedAt: null, patient: { userId } },
+    where: {
+      id: input.sessionId,
+      deletedAt: null,
+      ...ownedSessionWhere(userId),
+    },
     include: endGameInclude,
   })
   assertGameSession(session)

@@ -37,7 +37,7 @@ The socket-side module that decides what happens to one inbound event from a sea
 _Avoid_: Relay handler, per-event listener, forwarder closure
 
 **Relay Family**:
-One of the per-domain `RelayEventMap`s in shared (`PROGRAM_RELAY`, `CASTING_RELAY`, `DEVICE_RELAY`, `VIDEO_RELAY`) that the **Relay** table is built from. `GAME_RELAY` is a family that exists in shared but is deliberately not registered.
+One of the per-domain `RelayEventMap`s in shared (`PROGRAM_RELAY`, `CASTING_RELAY`, `DEVICE_RELAY`, `VIDEO_RELAY`) that the **Relay** table is built from. `GAME_RELAY` carries Game Sessions (`onGameLoad`, `onRoundStart`, `onRoundEnd`) and is registered.
 _Avoid_: Event group, relay category, event map (when the merged table is meant)
 
 **Presence Check**:
@@ -45,5 +45,5 @@ A console-side socket connection that only asks which rooms currently have an **
 _Avoid_: Presence-only socket, presence mode, polling client
 
 **Simulated Headset**:
-A standalone client process that connects to the socket server as the `vr` **Active Role Peer** of one room and behaves like the headset build for program and video events. The server carries no simulation code; the seam is the socket, the same one a real headset uses. Its core is pure (`handle`/`tick` return emits as data) and a thin socket.io-client adapter pipes them to the wire.
+A standalone client process that connects to the socket server as the `vr` **Active Role Peer** of one room and behaves like the headset build for program, video and game events. The server carries no simulation code; the seam is the socket, the same one a real headset uses. Its core is pure (`handle`/`tick` return emits as data) and a thin socket.io-client adapter pipes them to the wire.
 _Avoid_: Sim mode, `SIM=true`, test client, vrCommsTesting
