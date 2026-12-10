@@ -19,6 +19,10 @@ import { Check, ChevronsUpDown, Dumbbell, Loader2, X } from 'lucide-react'
 import { useClientT } from '@/i18n/use-client-t'
 import { SelectionOptions } from './program-selection-options'
 import { cn } from '@/lib/utils'
+import {
+  LAST_ACTIVITY_KIND,
+  toLastActivityCells,
+} from '@virtality/shared/types'
 import { usePatient, useReusablePrograms } from '@virtality/react-query'
 import {
   buildProgramSelectionState,
@@ -51,6 +55,10 @@ const ProgramSelector = ({ className }: { className?: string }) => {
     store?.setRow('patients', patient.id, {
       ...patientLocalData,
       lastProgram: pickedProgram.id,
+      ...toLastActivityCells({
+        kind: LAST_ACTIVITY_KIND.Program,
+        id: pickedProgram.id,
+      }),
     })
 
     updatePatientDashboardState(
