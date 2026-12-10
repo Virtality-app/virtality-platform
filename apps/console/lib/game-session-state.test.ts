@@ -24,16 +24,21 @@ const apply = (...actions: GameSessionAction[]) =>
 
 describe('reduceGameSession', () => {
   it('is loading until the headset acks', () => {
-    expect(apply({ type: 'loadSent', gameKey: 'G' }).status).toBe('loading')
     expect(
-      apply({ type: 'loadSent', gameKey: 'G' }, { type: 'loadAck' }).status,
+      apply({ type: 'loadSent', gameKey: 'G', gameTitle: 'Game' }).status,
+    ).toBe('loading')
+    expect(
+      apply(
+        { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
+        { type: 'loadAck' },
+      ).status,
     ).toBe('loaded')
   })
 
   it('ignores an ack nobody asked for and a repeated ack', () => {
     expect(apply({ type: 'loadAck' }).status).toBe('idle')
     const loaded = apply(
-      { type: 'loadSent', gameKey: 'G' },
+      { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
       { type: 'loadAck' },
     )
     expect(reduceGameSession(loaded, { type: 'loadAck' })).toBe(loaded)
@@ -47,7 +52,7 @@ describe('reduceGameSession', () => {
 
   it('tracks the run in progress and finished runs in order', () => {
     const state = apply(
-      { type: 'loadSent', gameKey: 'G' },
+      { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
       { type: 'loadAck' },
       { type: 'runStarted', runNumber: 2 },
       { type: 'runEnded', run: run(2) },
@@ -59,7 +64,7 @@ describe('reduceGameSession', () => {
 
   it('keeps a repeated run once', () => {
     const state = apply(
-      { type: 'loadSent', gameKey: 'G' },
+      { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
       { type: 'loadAck' },
       { type: 'runEnded', run: run(1) },
       { type: 'runEnded', run: run(1) },
@@ -69,7 +74,7 @@ describe('reduceGameSession', () => {
 
   it('unloads to idle on the end ack and clears the runs', () => {
     const state = apply(
-      { type: 'loadSent', gameKey: 'G' },
+      { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
       { type: 'loadAck' },
       { type: 'runEnded', run: run(1) },
       { type: 'unloadSent' },
@@ -77,6 +82,37 @@ describe('reduceGameSession', () => {
     expect(state.status).toBe('unloading')
     expect(reduceGameSession(state, { type: 'ended' })).toBe(
       initialGameSessionState,
+    )
+  })
+
+  it('keeps the title from when Load was pressed', () => {
+    const state = apply({ type: 'loadSent', gameKey: 'G', gameTitle: 'Plank' })
+    expect(state.gameTitle).toBe('Plank')
+  })
+
+  it('stays unloading, marked unresponsive, until a retry clears it', () => {
+    const silent = apply(
+      { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
+      { type: 'loadAck' },
+      { type: 'unloadSent' },
+      { type: 'unloadTimedOut' },
+    )
+    expect(silent.status).toBe('unloading')
+    expect(silent.unresponsive).toBe(true)
+    expect(reduceGameSession(silent, { type: 'unloadSent' }).unresponsive).toBe(
+      false,
+    )
+  })
+
+  it('tracks a console reconnect only while a game is active', () => {
+    expect(apply({ type: 'reconnecting' }).reconnecting).toBe(false)
+    const state = apply(
+      { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
+      { type: 'reconnecting' },
+    )
+    expect(state.reconnecting).toBe(true)
+    expect(reduceGameSession(state, { type: 'reconnected' }).reconnecting).toBe(
+      false,
     )
   })
 })

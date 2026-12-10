@@ -13,6 +13,7 @@ export function GameTransport({
   className,
   status,
   loadEnabled,
+  loadBlockedReason = null,
   onLoad,
   onUnload,
 }: {
@@ -20,6 +21,8 @@ export function GameTransport({
   status: GameSessionStatus
   /** A game is chosen and the headset gate is open. */
   loadEnabled: boolean
+  /** Why Load is disabled, in words; shown beside the button. */
+  loadBlockedReason?: string | null
   onLoad: () => void
   onUnload: () => void
 }) {
@@ -27,15 +30,22 @@ export function GameTransport({
 
   if (status === 'idle') {
     return (
-      <Button
-        variant='primary'
-        className={className}
-        disabled={!loadEnabled}
-        onClick={onLoad}
-      >
-        <Play className='size-4' />
-        {t('game.load')}
-      </Button>
+      <>
+        {!loadEnabled && loadBlockedReason ? (
+          <span className='text-muted-foreground text-xs' role='status'>
+            {loadBlockedReason}
+          </span>
+        ) : null}
+        <Button
+          variant='primary'
+          className={className}
+          disabled={!loadEnabled}
+          onClick={onLoad}
+        >
+          <Play className='size-4' />
+          {t('game.load')}
+        </Button>
+      </>
     )
   }
 

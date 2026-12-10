@@ -252,6 +252,24 @@ describe('useLaunchIntentFromUrl', () => {
       expect(mocks.notifyError).toHaveBeenCalledTimes(1)
     })
 
+    it('stands down with a reason when Games mode has no game, and never starts a program', () => {
+      mocks.search = new URLSearchParams('launch=1&mode=games')
+      const { setSelectedMode, programStart, game, result } = setupGame({
+        ...readyGame,
+        launchReady: false,
+      })
+
+      expect(setSelectedMode).toHaveBeenCalledWith('game')
+      expect(setSelectedMode).not.toHaveBeenCalledWith('main')
+      expect(mocks.notifyError).toHaveBeenCalledTimes(1)
+      expect(result.current.autoLaunchArmed).toBe(false)
+      expect(programStart).not.toHaveBeenCalled()
+      expect(game.loadGame).not.toHaveBeenCalled()
+      expect(mocks.replace).toHaveBeenCalledWith(
+        '/patients/p1/patient-dashboard',
+      )
+    })
+
     it('gives up with the reason after the bounded wait', () => {
       const { game, result } = setupGame(
         { ...readyGame, launchReady: false },

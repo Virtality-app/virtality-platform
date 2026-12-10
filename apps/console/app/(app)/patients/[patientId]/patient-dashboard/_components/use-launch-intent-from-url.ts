@@ -13,6 +13,7 @@ import {
   resolveAutoLaunchStep,
   resolveGameAutoLaunchGaveUpMessage,
   resolveGameAutoLaunchStep,
+  GAME_AUTO_LAUNCH_NO_GAME,
   GAME_AUTO_LAUNCH_UNAVAILABLE,
   type AutoLaunchGate,
   type GameAutoLaunchGate,
@@ -74,7 +75,15 @@ export function useLaunchIntentFromUrl({
   useEffect(() => {
     if (!intent.launch && !intent.quickStart) return
     if (intent.quickStart) setInQuickStart(true)
-    if (intent.launch && intent.gameId && gameRef.current) {
+    if (
+      intent.launch &&
+      intent.gamesMode &&
+      !(intent.gameId && gameRef.current)
+    ) {
+      // Games mode without a game: say so, and never fall through to a program.
+      setSelectedMode('game')
+      notify.error(i18next.t(GAME_AUTO_LAUNCH_NO_GAME))
+    } else if (intent.launch && intent.gameId && gameRef.current) {
       setSelectedMode('game')
       gameRef.current.selectGame(intent.gameId)
       setArmedGameId(intent.gameId)
@@ -86,7 +95,13 @@ export function useLaunchIntentFromUrl({
     }
     router.replace(pathname)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intent.launch, intent.quickStart, intent.gameId, pathname])
+  }, [
+    intent.launch,
+    intent.quickStart,
+    intent.gameId,
+    intent.gamesMode,
+    pathname,
+  ])
 
   // Bring the remembered headset online the way the Device popover does:
   // room code first, then connect. Failures surface in the connection badge

@@ -27,13 +27,14 @@ export type LaunchIntent = {
 
 export function parseLaunchIntent(params: {
   get: (key: string) => string | null
-}): LaunchIntent & { gameId: string | null } {
+}): LaunchIntent & { gameId: string | null; gamesMode: boolean } {
   const launch = params.get(LAUNCH_QUERY_PARAM) === '1'
   const isGames = params.get(MODE_QUERY_PARAM) === GAMES_MODE_QUERY_VALUE
   return {
     launch,
     quickStart: params.get(QUICK_START_QUERY_PARAM) === '1',
     gameId: (launch && isGames && params.get(GAME_QUERY_PARAM)) || null,
+    gamesMode: launch && isGames,
   }
 }
 
@@ -139,6 +140,7 @@ export function resolveGameAutoLaunchStep(
 }
 
 /** Translation keys in `patient-dashboard`. */
+export const GAME_AUTO_LAUNCH_NO_GAME = 'autoLaunch.gaveUp.noGame'
 export const GAME_AUTO_LAUNCH_UNAVAILABLE = 'autoLaunch.gaveUp.gameUnavailable'
 
 export function resolveGameAutoLaunchGaveUpMessage(

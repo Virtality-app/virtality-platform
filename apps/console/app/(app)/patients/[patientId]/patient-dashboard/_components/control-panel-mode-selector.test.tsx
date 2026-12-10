@@ -57,6 +57,16 @@ describe('ModeSelector', () => {
     },
   )
 
+  it('does not change mode while a game is loaded', () => {
+    const { setSelectedMode } = renderSelector({
+      selectedMode: 'game',
+      gameStatus: 'loaded',
+    })
+    fireEvent.click(screen.getByRole('combobox'))
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(setSelectedMode).not.toHaveBeenCalled()
+  })
+
   it.each(['started', 'paused', 'launching'] as const)(
     'disables switching into immersive when the program is %s',
     (programState) => {

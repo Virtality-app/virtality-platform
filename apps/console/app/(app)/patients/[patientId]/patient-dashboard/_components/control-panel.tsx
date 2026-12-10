@@ -63,6 +63,7 @@ const ControlPanel = ({
     gameActive,
     gameStatus,
     gameLoadEnabled,
+    gameLoadBlockedReason,
     loadGame,
     unloadGame,
   } = useControlPanel()
@@ -124,6 +125,7 @@ const ControlPanel = ({
               className='max-sm:w-full'
               status={gameStatus}
               loadEnabled={gameLoadEnabled && !frozen}
+              loadBlockedReason={gameLoadBlockedReason}
               onLoad={loadGame}
               onUnload={unloadGame}
             />

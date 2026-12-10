@@ -20,6 +20,9 @@ export type ConsoleGame = GameListData['games'][number]
 export type GameSessionValue = {
   games: ConsoleGame[]
   gamesLoaded: boolean
+  gamesLoading: boolean
+  gamesError: boolean
+  refetchGames: () => void
   selectedGameId: string | null
   setSelectedGameId: (gameId: string | null) => void
   selectedGame: ConsoleGame | undefined
@@ -31,16 +34,18 @@ export type GameSessionValue = {
   summary: ReturnType<typeof summarizeGameRuns>
   load: (request: GameLoadRequest) => boolean
   unload: () => void
+  /** After a silent unload: close the session as interrupted. */
+  closeSession: () => void
 }
 
 const GameSessionContext = createContext<GameSessionValue | null>(null)
 
 export function GameSessionProvider({ children }: { children: ReactNode }) {
   const { state: dashboard, patientId } = usePatientDashboard()
-  const { data, isSuccess } = useGameList()
+  const { data, isSuccess, isLoading, isError, refetch } = useGameList()
   const games = useMemo(() => data?.games ?? [], [data?.games])
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null)
-  const { state, load, unload } = useGameSession(
+  const { state, load, unload, closeSession } = useGameSession(
     dashboard.selectedDevice,
     patientId,
   )
@@ -51,6 +56,9 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const value: GameSessionValue = {
     games,
     gamesLoaded: isSuccess,
+    gamesLoading: isLoading,
+    gamesError: isError,
+    refetchGames: () => void refetch(),
     selectedGameId,
     setSelectedGameId,
     selectedGame: games.find((game) => game.id === selectedGameId),
@@ -60,6 +68,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     summary: summarizeGameRuns(state.runs),
     load,
     unload,
+    closeSession,
   }
 
   return (

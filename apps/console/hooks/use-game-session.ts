@@ -32,12 +32,16 @@ import type { VRDevice } from '@/types/models'
 /** How long the headset has to confirm a load, or an unload. */
 export const GAME_LOAD_ACK_TIMEOUT_MS = 20_000
 export const GAME_END_ACK_TIMEOUT_MS = 10_000
+/** How long a dropped console socket may take to rejoin before the headset counts as lost. */
+export const GAME_REATTACH_WAIT_MS = 15_000
 
 export type GameLoadRequest = {
   /** The catalog id; the Game Session links to it. */
   gameId: string
   /** The **Game ID** the headset loads by. */
   gameKey: string
+  /** Shown while the game is loaded, whatever the catalog does meanwhile. */
+  gameTitle: string
   language: string
 }
 
@@ -63,6 +67,7 @@ export function useGameSession(
   const pendingGameIdRef = useRef<string | null>(null)
   const loadTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const endTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reattachTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const deviceRef = useRef(device)
   deviceRef.current = device
 
@@ -75,8 +80,10 @@ export function useGameSession(
   const clearTimers = () => {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
     if (endTimeoutRef.current) clearTimeout(endTimeoutRef.current)
+    if (reattachTimeoutRef.current) clearTimeout(reattachTimeoutRef.current)
     loadTimeoutRef.current = null
     endTimeoutRef.current = null
+    reattachTimeoutRef.current = null
   }
 
   // The recorder outlives renders; it reaches the latest mutations through
@@ -133,6 +140,12 @@ export function useGameSession(
     const unsubscribeGame = subscribe(socket, GAME_EVENT, {
       LoadAck: () => {
         const { status } = stateRef.current
+        if (status === 'idle') {
+          // A late ack for a load we gave up on: take the game off the
+          // headset and save nothing.
+          deviceRef.current?.events.game.End()
+          return
+        }
         if (status !== 'loading' && status !== 'unloading') return
         const gameId = pendingGameIdRef.current
         if (!gameId || recorder.isOpen()) return
@@ -152,8 +165,10 @@ export function useGameSession(
         recorder.recordRun(run)
         apply({ type: 'runEnded', run })
       },
+      // Only the answer to our unload closes the session; a late ack must
+      // never end a new load.
       EndAck: () => {
-        if (stateRef.current.status === 'idle') return
+        if (stateRef.current.status !== 'unloading') return
         finish('STOPPED')
       },
     })
@@ -163,21 +178,43 @@ export function useGameSession(
       finish('INTERRUPTED')
       notify.error({ key: 'game.interrupted', ns: 'patient-dashboard' })
     }
-    const unsubscribeRoom = subscribe(socket, ROOM_EVENT, { MemberLeft: lost })
-    socket.on('disconnect', lost)
+    // A dropped console socket is not a lost headset: the game keeps running
+    // on it. Keep the session open for a bounded wait; the room completing
+    // again means the headset is still there.
+    const onDisconnect = () => {
+      if (stateRef.current.status === 'idle') return
+      apply({ type: 'reconnecting' })
+      if (reattachTimeoutRef.current) clearTimeout(reattachTimeoutRef.current)
+      reattachTimeoutRef.current = setTimeout(lost, GAME_REATTACH_WAIT_MS)
+    }
+    const onRoomComplete = () => {
+      if (reattachTimeoutRef.current) clearTimeout(reattachTimeoutRef.current)
+      reattachTimeoutRef.current = null
+      apply({ type: 'reconnected' })
+    }
+    const unsubscribeRoom = subscribe(socket, ROOM_EVENT, {
+      MemberLeft: lost,
+      RoomComplete: onRoomComplete,
+    })
+    socket.on('disconnect', onDisconnect)
 
     return () => {
       unsubscribeGame()
       unsubscribeRoom()
-      socket.off('disconnect', lost)
+      socket.off('disconnect', onDisconnect)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket])
 
-  // Leaving the page drops the socket: save what the headset reported.
+  // Unmounting covers every way off the page, including navigation the
+  // navigation guard doesn't see: take the game off the headset and save
+  // what it reported.
   useEffect(
     () => () => {
       clearTimers()
+      if (stateRef.current.status !== 'idle') {
+        deviceRef.current?.events.game.End()
+      }
       recorder.end('INTERRUPTED')
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -188,7 +225,11 @@ export function useGameSession(
     const target = deviceRef.current
     if (!target || stateRef.current.status !== 'idle') return false
     pendingGameIdRef.current = request.gameId
-    apply({ type: 'loadSent', gameKey: request.gameKey })
+    apply({
+      type: 'loadSent',
+      gameKey: request.gameKey,
+      gameTitle: request.gameTitle,
+    })
     target.events.game.Load({
       game: request.gameKey,
       language: request.language,
@@ -202,18 +243,31 @@ export function useGameSession(
     return true
   }
 
-  const unload = () => {
-    const target = deviceRef.current
-    const { status } = stateRef.current
-    if (!target || (status !== 'loading' && status !== 'loaded')) return
-    apply({ type: 'unloadSent' })
-    target.events.game.End()
-    if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
-    // A headset that never acks must not leave the dashboard stuck.
+  const armEndTimeout = () => {
+    if (endTimeoutRef.current) clearTimeout(endTimeoutRef.current)
+    // Stay unloading until the ack: the session closes on it, after any
+    // cut-short run. A silent headset is shown as such, not guessed at.
     endTimeoutRef.current = setTimeout(() => {
-      if (stateRef.current.status === 'unloading') finish('STOPPED')
+      apply({ type: 'unloadTimedOut' })
     }, GAME_END_ACK_TIMEOUT_MS)
   }
 
-  return { state, load, unload }
+  const unload = () => {
+    const target = deviceRef.current
+    const { status } = stateRef.current
+    if (!target || status === 'idle') return
+    if (status === 'unloading' && !stateRef.current.unresponsive) return
+    apply({ type: 'unloadSent' })
+    target.events.game.End()
+    if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
+    armEndTimeout()
+  }
+
+  /** The headset never answered the unload: close the session as interrupted. */
+  const closeSession = () => {
+    if (stateRef.current.status === 'idle') return
+    finish('INTERRUPTED')
+  }
+
+  return { state, load, unload, closeSession }
 }

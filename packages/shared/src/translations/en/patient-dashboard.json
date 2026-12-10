@@ -8,7 +8,8 @@
       "noExercises": "Auto-launch cancelled: no program selected.",
       "missingSettings": "Auto-launch cancelled: select an avatar and map in Scene Settings.",
       "notReady": "Auto-launch cancelled: the headset did not become ready in time.",
-      "gameUnavailable": "Auto-launch cancelled: that game is not available."
+      "gameUnavailable": "Auto-launch cancelled: that game is not available.",
+      "noGame": "Auto-launch cancelled: no game was chosen."
     }
   },
   "avatar": {
@@ -326,10 +327,19 @@
       "loading": "Loading on the headset…",
       "loaded": "Loaded",
       "unloading": "Unloading…",
-      "runInProgress": "Run {{run}} in progress"
+      "runInProgress": "Run {{run}} in progress",
+      "reconnecting": "Reconnecting to the headset…",
+      "notResponding": "The headset isn't responding"
     },
     "forbidden": "Your VR access has expired. Renew it to load a game.",
     "interrupted": "The headset disconnected. The game session was ended.",
-    "loadTimeout": "The headset did not confirm the game. Try loading it again."
+    "loadTimeout": "The headset did not confirm the game. Try loading it again.",
+    "selectGameFirst": "Select a game to load.",
+    "loadingGames": "Loading games…",
+    "loadFailed": "Games could not be loaded.",
+    "retry": "Try again",
+    "tryAgain": "Try again",
+    "endSession": "End session",
+    "notRespondingHint": "The headset is not answering. Try again, or end the session if it is gone."
   }
 }

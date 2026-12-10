@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Loader2, Timer } from 'lucide-react'
 import { Badge } from '@virtality/ui/components/badge'
+import { Button } from '@virtality/ui/components/button'
 import {
   Card,
   CardAction,
@@ -31,21 +32,44 @@ export function GamePanel({
   children?: ReactNode
 }) {
   const { t } = useClientT('patient-dashboard')
-  const { selectedGame, activeGame, state, sessionElapsedSec, summary } =
-    useGameSessionContext()
+  const {
+    selectedGame,
+    activeGame,
+    state,
+    sessionElapsedSec,
+    summary,
+    unload,
+    closeSession,
+  } = useGameSessionContext()
   const game = activeGame ?? selectedGame
   const loading = state.status === 'loading'
   const unloading = state.status === 'unloading'
   const active = state.status !== 'idle'
+  const statusLabel = state.reconnecting
+    ? t('game.status.reconnecting')
+    : loading
+      ? t('game.status.loading')
+      : unloading
+        ? state.unresponsive
+          ? t('game.status.notResponding')
+          : t('game.status.unloading')
+        : state.currentRunNumber != null
+          ? t('game.status.runInProgress', { run: state.currentRunNumber })
+          : t('game.status.loaded')
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       <Card className='flex flex-col'>
         <CardHeader>
-          <CardTitle>{game?.title ?? t('game.noGameSelected')}</CardTitle>
+          <CardTitle>
+            {(active ? state.gameTitle : null) ??
+              game?.title ??
+              t('game.noGameSelected')}
+          </CardTitle>
           <CardAction>
             {sessionElapsedSec != null ? (
               <span
+                role='timer'
                 aria-label={t('game.sessionTime')}
                 className='text-muted-foreground flex items-center gap-1 text-sm tabular-nums'
               >
@@ -73,20 +97,24 @@ export function GamePanel({
                     {loading ? (
                       <Loader2 className='size-3 animate-spin' />
                     ) : null}
-                    {loading
-                      ? t('game.status.loading')
-                      : unloading
-                        ? t('game.status.unloading')
-                        : state.currentRunNumber != null
-                          ? t('game.status.runInProgress', {
-                              run: state.currentRunNumber,
-                            })
-                          : t('game.status.loaded')}
+                    {statusLabel}
                   </Badge>
                 ) : null}
               </div>
             </div>
           </div>
+
+          {unloading && state.unresponsive ? (
+            <div className='flex flex-wrap items-center gap-2' role='alert'>
+              <p className='text-sm'>{t('game.notRespondingHint')}</p>
+              <Button size='sm' variant='outline' onClick={unload}>
+                {t('game.tryAgain')}
+              </Button>
+              <Button size='sm' variant='outline' onClick={closeSession}>
+                {t('game.endSession')}
+              </Button>
+            </div>
+          ) : null}
 
           {state.runs.length > 0 ? (
             <>

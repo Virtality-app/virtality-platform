@@ -27,6 +27,7 @@ describe('launch intent in the URL', () => {
       launch: true,
       quickStart: true,
       gameId: null,
+      gamesMode: false,
     })
   })
 
@@ -38,6 +39,7 @@ describe('launch intent in the URL', () => {
       launch: false,
       quickStart: false,
       gameId: null,
+      gamesMode: false,
     })
   })
 
@@ -54,6 +56,7 @@ describe('launch intent in the URL', () => {
       launch: true,
       quickStart: false,
       gameId: 'g1',
+      gamesMode: true,
     })
   })
 

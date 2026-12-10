@@ -17,8 +17,15 @@ import { GamePickerRow } from './game-picker-row'
 /** Chooses which published **Game** to load. Locked once one is loading or loaded. */
 export function GamePicker({ className }: { className?: string }) {
   const { t } = useClientT('patient-dashboard')
-  const { games, selectedGame, setSelectedGameId, state } =
-    useGameSessionContext()
+  const {
+    games,
+    gamesLoading,
+    gamesError,
+    refetchGames,
+    selectedGame,
+    setSelectedGameId,
+    state,
+  } = useGameSessionContext()
   const [open, setOpen] = useState(false)
   const locked = isGameSessionActive(state.status)
 
@@ -41,7 +48,18 @@ export function GamePicker({ className }: { className?: string }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent className='w-(--radix-popover-trigger-width) min-w-72 p-1'>
-        {games.length === 0 ? (
+        {gamesLoading ? (
+          <p className='text-muted-foreground p-3 text-sm' role='status'>
+            {t('game.loadingGames')}
+          </p>
+        ) : gamesError ? (
+          <div className='flex flex-col items-start gap-2 p-3' role='alert'>
+            <p className='text-sm'>{t('game.loadFailed')}</p>
+            <Button size='sm' variant='outline' onClick={refetchGames}>
+              {t('game.retry')}
+            </Button>
+          </div>
+        ) : games.length === 0 ? (
           <p className='text-muted-foreground p-3 text-sm'>
             {t('game.noGames')}
           </p>

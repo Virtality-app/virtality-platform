@@ -249,15 +249,17 @@ const useControlPanel = () => {
     if (!selectedGame) return
     const launchError = getTreatmentLaunchError(launchReadiness)
     if (launchError) return notify.error(launchError)
-    trackAnalyticsEvent('game_load_requested', {
-      game_id: selectedGame.gameKey,
-    })
     const sent = load({
       gameId: selectedGame.id,
       gameKey: selectedGame.gameKey,
+      gameTitle: selectedGame.title,
       language: patient?.language ?? i18next.language ?? 'en',
     })
     if (!sent) return
+    // Once per press, and only when the load really went out.
+    trackAnalyticsEvent('game_load_requested', {
+      game_id: selectedGame.gameKey,
+    })
     const cells = toLastActivityCells({
       kind: LAST_ACTIVITY_KIND.Game,
       id: selectedGame.id,
@@ -424,6 +426,11 @@ const useControlPanel = () => {
     gameActive,
     gameStatus: gameSession.state.status,
     gameLoadEnabled: gameLoadReady && selectedGame != null,
+    gameLoadBlockedReason: gameActive
+      ? null
+      : selectedGame == null
+        ? i18next.t('game.selectGameFirst', { ns: 'patient-dashboard' })
+        : getTreatmentLaunchError(launchReadiness),
     loadGame,
     unloadGame: unload,
   }

@@ -18,6 +18,8 @@ import i18next from '@/i18n/i18next'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { usePatientDashboard } from '@/context/patient-dashboard-context'
+import { useGameSessionContext } from '@/context/game-session-context'
+import { isGameSessionActive } from '@/lib/game-session-state'
 import { useVrPresencePolling } from '@/hooks/use-vr-presence-polling'
 import { isDashboardDeviceSelectable } from '@/lib/patient-dashboard-device-selection'
 import { isReplacementNoticeError } from '@/lib/socket-replacement-notice'
@@ -72,6 +74,8 @@ const VRControlPanel = ({ devices, isOpen }: VRControlPanelProps) => {
   const { state, handler, patientId } = usePatientDashboard()
   const { selectedDevice } = state
   const { setSelectedDevice } = handler
+  // The headset can't change under a loaded game, as with the mode lock.
+  const gameLocked = isGameSessionActive(useGameSessionContext().state.status)
 
   const store = useStore()
   const {
@@ -113,6 +117,7 @@ const VRControlPanel = ({ devices, isOpen }: VRControlPanelProps) => {
   }
 
   const handleDeviceSelection = (value: string) => {
+    if (gameLocked) return
     const device = devices?.find((device) => device.data.id === value) ?? null
     if (device && !isDashboardDeviceSelectable(device.data)) {
       return
@@ -122,6 +127,7 @@ const VRControlPanel = ({ devices, isOpen }: VRControlPanelProps) => {
   }
 
   const clearDeviceSelection = () => {
+    if (gameLocked) return
     setSelectedDevice(null)
     store?.delCell('patients', patientId, 'lastHeadset')
   }
@@ -159,7 +165,10 @@ const VRControlPanel = ({ devices, isOpen }: VRControlPanelProps) => {
         value={selectedDevice?.data.id ?? ''}
         onValueChange={handleDeviceSelection}
       >
-        <SelectTrigger className='w-full' disabled={connected || replaced}>
+        <SelectTrigger
+          className='w-full'
+          disabled={connected || replaced || gameLocked}
+        >
           <SelectValue placeholder={t('vrControl.selectDevice')} />
         </SelectTrigger>
 
@@ -187,7 +196,7 @@ const VRControlPanel = ({ devices, isOpen }: VRControlPanelProps) => {
           onClick={handleDeviceSelectionClear}
           size='icon'
           variant='ghost'
-          disabled={connected || replaced}
+          disabled={connected || replaced || gameLocked}
           className='absolute top-2.5 right-7.5 size-4 rounded-sm hover:bg-zinc-200 hover:dark:bg-zinc-600'
         >
           <X className='p-0.5' />
