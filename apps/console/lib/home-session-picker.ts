@@ -1,8 +1,5 @@
 import type { DeviceVrPresenceStatus } from '@/lib/vr-presence-status'
-import {
-  buildLaunchHref,
-  LAUNCH_QUERY_PARAM,
-} from '@/lib/patient-dashboard-auto-launch'
+import { buildLaunchHref } from '@/lib/patient-dashboard-auto-launch'
 import { LAST_ACTIVITY_KIND, type LastActivity } from '@virtality/shared/types'
 
 export const QUICK_START_PROGRAM_ID = 'quick-start'
@@ -18,9 +15,6 @@ export type HomePickerSelection = {
 
 /** The two tabs of the "What" step. */
 export type HomePickerTab = 'program' | 'game'
-
-/** Query params the patient dashboard reads to start a game. */
-export const GAME_MODE_QUERY = { mode: 'games', game: 'game' } as const
 
 export const emptyHomePickerSelection: HomePickerSelection = {
   patientId: null,
@@ -87,17 +81,11 @@ export function isHeadsetSelectable(status: DeviceVrPresenceStatus): boolean {
  */
 export function homeLaunchHref(selection: HomePickerSelection): string | null {
   if (!isHomePickerReady(selection) || !selection.patientId) return null
-  if (selection.gameId) {
-    // The patient dashboard loads this game on the headset once it connects.
-    const params = new URLSearchParams()
-    params.set(LAUNCH_QUERY_PARAM, '1')
-    params.set('mode', GAME_MODE_QUERY.mode)
-    params.set(GAME_MODE_QUERY.game, selection.gameId)
-    return `/patients/${selection.patientId}/patient-dashboard?${params.toString()}`
-  }
   return buildLaunchHref(selection.patientId, {
     launch: true,
     quickStart: selection.programId === QUICK_START_PROGRAM_ID,
+    // The patient dashboard loads this game on the headset once it connects.
+    gameId: selection.gameId,
   })
 }
 

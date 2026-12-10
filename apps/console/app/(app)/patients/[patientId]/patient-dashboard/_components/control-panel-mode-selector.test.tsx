@@ -43,6 +43,30 @@ describe('ModeSelector', () => {
     ).toBeInTheDocument()
   })
 
+  it('includes the Games option', () => {
+    renderSelector()
+    fireEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByRole('option', { name: 'Games' })).toBeInTheDocument()
+  })
+
+  it.each(['loading', 'loaded', 'unloading'] as const)(
+    'disables the mode switch while a game is %s',
+    (gameStatus) => {
+      renderSelector({ selectedMode: 'game', gameStatus })
+      expect(screen.getByRole('combobox')).toBeDisabled()
+    },
+  )
+
+  it('does not change mode while a game is loaded', () => {
+    const { setSelectedMode } = renderSelector({
+      selectedMode: 'game',
+      gameStatus: 'loaded',
+    })
+    fireEvent.click(screen.getByRole('combobox'))
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(setSelectedMode).not.toHaveBeenCalled()
+  })
+
   it.each(['started', 'paused', 'launching'] as const)(
     'disables switching into immersive when the program is %s',
     (programState) => {

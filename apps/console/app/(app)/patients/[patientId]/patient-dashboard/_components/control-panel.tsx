@@ -13,6 +13,8 @@ import SessionRunningPanel from './session-running-panel'
 import { type SessionRunningPhase } from './session-running-status'
 import { useSessionWakeLock } from './use-session-wake-lock'
 import { NavigationGuardDialog } from '@/components/dialogs/navigation-guard-dialog'
+import { GamePicker } from './game-picker'
+import { GameTransport } from './game-transport'
 import { ImmersiveVideoPicker } from './immersive-video-picker'
 import { ImmersiveVideoTransport } from './immersive-video-transport'
 import { ImmersiveVideoStopAfterPicker } from './immersive-video-stop-after-picker'
@@ -58,13 +60,20 @@ const ControlPanel = ({
     selectedDevice,
     missingSettings,
     guard,
+    gameActive,
+    gameStatus,
+    gameLoadEnabled,
+    gameLoadBlockedReason,
+    loadGame,
+    unloadGame,
   } = useControlPanel()
   const { playback, frozen } = useImmersiveVideoSession()
   const isImmersive = selectedMode === 'immersive'
+  const isGame = selectedMode === 'game'
   const sessionPhase: SessionRunningPhase | null =
     isMain && programState !== 'ready' ? programState : null
 
-  useSessionWakeLock(!isProgramInactive)
+  useSessionWakeLock(!isProgramInactive || gameActive)
 
   const exerciseName =
     getDisplayName(
@@ -89,6 +98,7 @@ const ControlPanel = ({
             setSelectedMode={setSelectedMode}
             programState={programState}
             playbackStatus={playback.state.status}
+            gameStatus={gameStatus}
             frozen={frozen}
           />
           {isProgramInactive && isMain && (
@@ -98,6 +108,7 @@ const ControlPanel = ({
             <ImmersiveVideoPicker className='min-w-0 flex-[1_1_12rem]' />
           )}
           {isImmersive && <ImmersiveVideoStopAfterPicker />}
+          {isGame && <GamePicker className='min-w-0 flex-[1_1_12rem]' />}
         </div>
 
         <div className='ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:w-full'>
@@ -109,6 +120,15 @@ const ControlPanel = ({
           />
           {isImmersive ? (
             <ImmersiveVideoTransport />
+          ) : isGame ? (
+            <GameTransport
+              className='max-sm:w-full'
+              status={gameStatus}
+              loadEnabled={gameLoadEnabled && !frozen}
+              loadBlockedReason={gameLoadBlockedReason}
+              onLoad={loadGame}
+              onUnload={unloadGame}
+            />
           ) : (
             <>
               <SceneSettings

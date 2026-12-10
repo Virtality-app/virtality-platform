@@ -5,6 +5,10 @@ import type { DashboardProgramState } from '@/lib/patient-dashboard-session-laun
 /** Query params the home dashboard's Session Picker sets when handing off. */
 export const LAUNCH_QUERY_PARAM = 'launch'
 export const QUICK_START_QUERY_PARAM = 'quickstart'
+export const MODE_QUERY_PARAM = 'mode'
+export const GAME_QUERY_PARAM = 'game'
+/** `mode` value of a Games launch: `?launch=1&mode=games&game=<Game.id>`. */
+export const GAMES_MODE_QUERY_VALUE = 'games'
 
 /** How long an armed launch waits for the gate to open before giving up. */
 export const AUTO_LAUNCH_TIMEOUT_MS = 30_000
@@ -14,14 +18,23 @@ export type LaunchIntent = {
   launch: boolean
   /** Open the Quick Start dialog on arrival. */
   quickStart: boolean
+  /**
+   * Load this Game (its catalog `Game.id`) in Games mode instead of starting
+   * a program. Only read from the URL together with `launch=1&mode=games`.
+   */
+  gameId?: string | null
 }
 
 export function parseLaunchIntent(params: {
   get: (key: string) => string | null
-}): LaunchIntent {
+}): LaunchIntent & { gameId: string | null; gamesMode: boolean } {
+  const launch = params.get(LAUNCH_QUERY_PARAM) === '1'
+  const isGames = params.get(MODE_QUERY_PARAM) === GAMES_MODE_QUERY_VALUE
   return {
-    launch: params.get(LAUNCH_QUERY_PARAM) === '1',
+    launch,
     quickStart: params.get(QUICK_START_QUERY_PARAM) === '1',
+    gameId: (launch && isGames && params.get(GAME_QUERY_PARAM)) || null,
+    gamesMode: launch && isGames,
   }
 }
 
@@ -31,6 +44,10 @@ export function buildLaunchHref(
 ): string {
   const params = new URLSearchParams()
   if (intent.launch) params.set(LAUNCH_QUERY_PARAM, '1')
+  if (intent.launch && intent.gameId) {
+    params.set(MODE_QUERY_PARAM, GAMES_MODE_QUERY_VALUE)
+    params.set(GAME_QUERY_PARAM, intent.gameId)
+  }
   if (intent.quickStart) params.set(QUICK_START_QUERY_PARAM, '1')
   const query = params.toString()
   return `/patients/${patientId}/patient-dashboard${query ? `?${query}` : ''}`
@@ -85,5 +102,49 @@ export function resolveAutoLaunchGaveUpMessage(
     return i18next.t(AUTO_LAUNCH_GAVE_UP.noExercises)
   if (gate.missingSettings)
     return i18next.t(AUTO_LAUNCH_GAVE_UP.missingSettings)
+  return launchError ?? i18next.t(AUTO_LAUNCH_GAVE_UP.notReady)
+}
+
+export type GameAutoLaunchGate = {
+  selectedMode: DashboardMode
+  programState: DashboardProgramState
+  /** The Games list has loaded. */
+  gamesLoaded: boolean
+  /** The intended Game is in the published list. */
+  gameExists: boolean
+  /** The intended Game is the one chosen in the picker. */
+  gameSelected: boolean
+  /** Nothing is loading or loaded yet. */
+  gameIdle: boolean
+  /** Console connected, headset present, entitlement allows (`canLaunchVr`). */
+  launchReady: boolean
+}
+
+export type GameAutoLaunchStep = AutoLaunchStep | 'unavailable'
+
+/**
+ * Like `resolveAutoLaunchStep` for a Game: `launch` the first moment the
+ * Load button would be enabled; `abort` once the clinician has started
+ * something; `unavailable` when the Game is not (or no longer) published.
+ */
+export function resolveGameAutoLaunchStep(
+  gate: GameAutoLaunchGate,
+): GameAutoLaunchStep {
+  if (gate.programState !== 'ready' || !gate.gameIdle) return 'abort'
+  if (gate.selectedMode !== 'game') return 'wait'
+  if (!gate.gamesLoaded) return 'wait'
+  if (!gate.gameExists) return 'unavailable'
+  if (!gate.gameSelected) return 'wait'
+  if (!gate.launchReady) return 'wait'
+  return 'launch'
+}
+
+/** Translation keys in `patient-dashboard`. */
+export const GAME_AUTO_LAUNCH_NO_GAME = 'autoLaunch.gaveUp.noGame'
+export const GAME_AUTO_LAUNCH_UNAVAILABLE = 'autoLaunch.gaveUp.gameUnavailable'
+
+export function resolveGameAutoLaunchGaveUpMessage(
+  launchError: string | null,
+): string {
   return launchError ?? i18next.t(AUTO_LAUNCH_GAVE_UP.notReady)
 }

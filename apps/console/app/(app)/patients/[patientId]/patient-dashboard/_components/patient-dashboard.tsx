@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { trackAnalyticsEvent } from '@/lib/analytics-contract'
 import useNow from '@/hooks/use-now'
 import { CastingPanel } from '@/components/casting/casting-panel'
+import { GamePanel } from './game-panel'
 import { ImmersiveVideoPanel } from './immersive-video-panel'
 import { PatientDashboardVideoDialogs } from './patient-dashboard-video-dialogs'
 import {
@@ -29,11 +30,14 @@ const PatientDashboard = () => {
   const [showCasting, setShowCasting] = useState(false)
   const { state } = usePatientDashboard()
   const isImmersive = state.selectedMode === 'immersive'
+  const isGame = state.selectedMode === 'game'
 
   return (
     <div className='min-h-screen-with-nav flex justify-center'>
       <div
-        className={dashboardGridClassName({ hideExerciseList: isImmersive })}
+        className={dashboardGridClassName({
+          hideExerciseList: isImmersive || isGame,
+        })}
       >
         <div className={dashboardPanelClassName}>
           <VrAccessExpiredBanner />
@@ -43,11 +47,15 @@ const PatientDashboard = () => {
           />
         </div>
 
-        {isImmersive ? null : (
+        {isImmersive || isGame ? null : (
           <ExerciseList className={dashboardExerciseListClassName} />
         )}
 
-        {isImmersive ? (
+        {isGame ? (
+          <GamePanel className={dashboardMainClassName}>
+            {showCasting ? <CastingContent className='min-h-0 flex-1' /> : null}
+          </GamePanel>
+        ) : isImmersive ? (
           <ImmersiveVideoPanel className={dashboardMainClassName}>
             {showCasting ? <CastingContent className='min-h-0 flex-1' /> : null}
           </ImmersiveVideoPanel>

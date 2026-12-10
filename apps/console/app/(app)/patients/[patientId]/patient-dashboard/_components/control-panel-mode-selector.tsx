@@ -15,12 +15,15 @@ import {
   TooltipTrigger,
 } from '@virtality/ui/components/tooltip'
 import {
+  canEnterGameMode,
   canEnterImmersiveMode,
   isDashboardMode,
+  isLeavingGameLocked,
   isLeavingImmersiveLocked,
   isProgramModeSwitchLocked,
 } from '@/lib/control-panel-mode'
 import { useClientT } from '@/i18n/use-client-t'
+import type { GameSessionStatus } from '@/lib/game-session-state'
 import type { ImmersivePlaybackStatus } from '@/lib/immersive-video-playback-reducer'
 
 interface ModeSelectorProps {
@@ -28,6 +31,7 @@ interface ModeSelectorProps {
   setSelectedMode: PatientDashboardValue['handler']['setSelectedMode']
   programState: PatientDashboardValue['state']['programState']
   playbackStatus: ImmersivePlaybackStatus
+  gameStatus?: GameSessionStatus
   frozen?: boolean
 }
 
@@ -36,18 +40,22 @@ const ModeSelector = ({
   setSelectedMode,
   programState,
   playbackStatus,
+  gameStatus = 'idle',
   frozen = false,
 }: ModeSelectorProps) => {
   const { t } = useClientT('patient-dashboard')
   const programLocked = isProgramModeSwitchLocked(programState)
   const leavingLocked =
     selectedMode === 'immersive' && isLeavingImmersiveLocked(playbackStatus)
-  const triggerDisabled = programLocked || leavingLocked || frozen
+  const gameLocked = isLeavingGameLocked(gameStatus)
+  const triggerDisabled = programLocked || leavingLocked || gameLocked || frozen
 
   const handleModeChange = (value: string) => {
     if (!isDashboardMode(value)) return
     if (value === 'immersive' && !canEnterImmersiveMode(programState)) return
+    if (value === 'game' && !canEnterGameMode(programState)) return
     if (leavingLocked && value !== 'immersive') return
+    if (gameLocked) return
     setSelectedMode(value)
   }
 
@@ -93,6 +101,13 @@ const ModeSelector = ({
             disabled={!canEnterImmersiveMode(programState)}
           >
             {t('mode.immersive')}
+          </SelectItem>
+          <SelectItem
+            key='game'
+            value='game'
+            disabled={!canEnterGameMode(programState)}
+          >
+            {t('mode.game')}
           </SelectItem>
         </SelectContent>
       </Select>

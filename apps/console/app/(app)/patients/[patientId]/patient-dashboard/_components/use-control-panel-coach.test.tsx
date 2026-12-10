@@ -72,6 +72,18 @@ vi.mock('@/hooks/use-socket-connection', () => ({
 vi.mock('./use-auto-connect-headset', () => ({
   useAutoConnectHeadset: () => {},
 }))
+vi.mock('@/context/game-session-context', () => ({
+  useGameSessionContext: () => ({
+    selectedGame: undefined,
+    games: [],
+    gamesLoaded: true,
+    selectedGameId: null,
+    setSelectedGameId: vi.fn(),
+    load: vi.fn(),
+    unload: vi.fn(),
+    state: { status: 'idle', gameKey: null, currentRunNumber: null, runs: [] },
+  }),
+}))
 vi.mock('@/context/immersive-video-session-context', () => ({
   useImmersiveVideoSession: () => ({ playback: { state: { status: 'Idle' } } }),
 }))
