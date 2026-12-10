@@ -9,6 +9,7 @@ import {
   Dumbbell,
   Film,
   FolderOpen,
+  Gamepad2,
   Grid3x3,
   Images,
   Languages,
@@ -73,6 +74,7 @@ export const sidebarNav: SidebarNavGroup[] = [
         href: '/resources/immersive-videos',
         icon: Film,
       },
+      { title: 'Games', href: '/resources/games', icon: Gamepad2 },
     ],
   },
   {

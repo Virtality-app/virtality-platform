@@ -224,3 +224,11 @@ export { useDeleteBucketFolder } from './bucket/use-delete-bucket-folder.js'
 // Translation mutations
 export { useUpsertTranslation } from './translation/use-upsert-translation.js'
 export { useResetTranslation } from './translation/use-reset-translation.js'
+export {
+  useCreateGame,
+  useDeleteGame,
+  usePublishGame,
+  useSetGameThumbnail,
+  useUnpublishGame,
+  useUpdateGame,
+} from './game/use-game-catalog-mutations.js'
