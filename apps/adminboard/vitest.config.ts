@@ -24,5 +24,9 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['lib/**/*.test.ts', 'components/**/*.test.tsx'],
     setupFiles: ['./vitest.setup.ts'],
+    // The first render in a jsdom file takes ~300 ms locally, but in CI the
+    // tests run beside every package's build and type-check, and that first
+    // render has gone past Vitest's 5 s default.
+    testTimeout: 15_000,
   },
 })
