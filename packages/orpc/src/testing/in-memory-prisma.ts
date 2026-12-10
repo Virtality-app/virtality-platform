@@ -60,6 +60,7 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
       'id',
       'patientSessionId',
     ),
+    sessionGame: one('sessionGame', 'id', 'patientSessionId'),
   },
   sessionExercise: {
     patientSession: one('patientSession', 'patientSessionId'),
@@ -72,6 +73,12 @@ const RELATIONS: Record<string, Record<string, Relation>> = {
   sessionImmersiveVideo: {
     patientSession: one('patientSession', 'patientSessionId'),
   },
+  sessionGame: {
+    patientSession: one('patientSession', 'patientSessionId'),
+    game: one('game', 'gameId'),
+    runs: many('gameRun', 'sessionGameId'),
+  },
+  gameRun: { sessionGame: one('sessionGame', 'sessionGameId') },
   patientSessionSupplementalTherapyRel: {
     session: one('patientSession', 'patientSessionId'),
   },
@@ -109,6 +116,11 @@ const DEFAULTS: Record<string, () => Row> = {
     notes: null,
   }),
   sessionImmersiveVideo: () => ({ startedAt: new Date(), endedAt: null }),
+  sessionGame: () => ({
+    startedAt: new Date(),
+    endedAt: null,
+    endReason: null,
+  }),
   devicePairingAttempt: () => ({ createdAt: new Date() }),
 }
 
@@ -206,6 +218,10 @@ export function createInMemoryPrisma(seed: Record<string, Row[]>) {
       }
 
       const relation = RELATIONS[model]?.[key]
+      // A compound unique (`sessionGameId_runNumber: { … }`) filters on its fields.
+      if (!relation && key.includes('_') && isPlainObject(condition)) {
+        return matches(model, row, condition)
+      }
       if (!relation) return matchScalar(row[key], condition)
 
       const rows = related(model, row, key)

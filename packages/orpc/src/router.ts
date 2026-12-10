@@ -41,6 +41,7 @@ import { pendingAccountDeletion } from './procedures/pending-account-deletion/in
 import { devicePairing } from './procedures/device-pairing/index.ts'
 import { provisionedDevice } from './procedures/provisioned-device/index.ts'
 import { immersiveVideo } from './procedures/immersive-video.ts'
+import { game } from './procedures/game.ts'
 import { deviceVideo } from './procedures/device-video.ts'
 import { translation } from './procedures/translation.ts'
 import { productEvent } from './procedures/product-event.ts'
@@ -90,6 +91,7 @@ export const router = {
   adminCustomer,
   account,
   immersiveVideo,
+  game,
   deviceVideo,
   productEvent,
 }

@@ -15,6 +15,7 @@ import { Delta } from 'quill'
 import { HumanState } from '@/data/static/human-body'
 import { Socket } from 'socket.io-client'
 import type { DeviceEmitter } from '@/lib/device-event-controller'
+import type { LastActivityKind } from '@virtality/shared/types'
 
 export type ExerciseWithSettings = Pick<
   SessionExercise,
@@ -76,6 +77,9 @@ export type PatientLocalData = {
   lastAvatar: Avatar['id']
   lastMap: Map['id']
   lastDashboardMode?: DashboardMode
+  /** Last Activity, as two cells (see `@virtality/shared/types` `LastActivity`). */
+  lastActivityKind?: LastActivityKind
+  lastActivityId?: string
 }
 
 export type UserLocalData = {

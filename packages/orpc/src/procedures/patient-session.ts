@@ -17,6 +17,14 @@ import {
   endImmersivePatientSession,
   startImmersivePatientSession,
 } from './session-immersive.ts'
+import {
+  GAME_SESSION_END_REASONS,
+  endGamePatientSession,
+  recordGameRun,
+  startGamePatientSession,
+} from './session-game.ts'
+import { isBillingGateEnforced } from './billing-gate.ts'
+import { loadEntitlementStandingForSession } from './entitlement-clock.ts'
 import { createAppLogger } from '@virtality/shared/observability'
 import {
   ownedSessionWhere,
@@ -46,6 +54,11 @@ const StartPatientSessionFromAckSchema = z.object({
 
 // Only what the console sends. A Prisma filter from the caller could reach
 // other clinicians' rows through relations, one yes/no answer at a time.
+// A Game Session with its Game Runs in play order, as the console history shows it.
+const SESSION_GAME_INCLUDE = {
+  include: { runs: { orderBy: { runNumber: 'asc' as const } } },
+}
+
 const ListPatientSessionsSchema = z.strictObject({
   patientId: z.string(),
   statuses: z.array(PatientSessionStatusSchema).optional(),
@@ -70,6 +83,7 @@ const listPatientSessions = authed
         sessionData: true,
         sessionExercise: true,
         sessionImmersiveVideo: true,
+        sessionGame: SESSION_GAME_INCLUDE,
       },
     })
     return patientSessions
@@ -112,6 +126,27 @@ const listRecentPatientSessions = authed
             endedAt: true,
           },
         },
+        sessionGame: {
+          select: {
+            gameId: true,
+            gameTitle: true,
+            gameKey: true,
+            startedAt: true,
+            endedAt: true,
+            endReason: true,
+            runs: {
+              orderBy: { runNumber: 'asc' },
+              select: {
+                runNumber: true,
+                score: true,
+                level: true,
+                plankSec: true,
+                runSec: true,
+                cutShort: true,
+              },
+            },
+          },
+        },
         patient: { select: { id: true, name: true, image: true } },
       },
     })
@@ -129,6 +164,7 @@ const findPatientSession = authed
         sessionData: true,
         sessionExercise: true,
         sessionImmersiveVideo: true,
+        sessionGame: SESSION_GAME_INCLUDE,
       },
     })
     return patientSession
@@ -403,6 +439,158 @@ const endImmersiveSession = authed
     return result.session
   })
 
+const StartGameSessionSchema = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  /** The Game's catalog id (`game.list` → `id`), not its Game ID. */
+  gameId: z.string(),
+  // The socket room the game runs in (the headset's deviceId). Logged, not
+  // stored, like `startFromAck`.
+  roomCode: z.string().optional(),
+})
+
+// Starts a Game Session once the headset confirms the game has loaded
+// (`onGameLoadAck`). The paid gate is checked here too, not only in the console.
+const startGameSession = authed
+  .route({ path: '/patient-session/start-game', method: 'POST' })
+  .input(StartGameSessionSchema)
+  .handler(async ({ context, input }) => {
+    const { prisma, user } = context
+
+    const {
+      session: patientSession,
+      gameKey,
+      alreadyStarted,
+    } = await startGamePatientSession(
+      {
+        patient: prisma.patient,
+        game: prisma.game,
+        patientSession: prisma.patientSession,
+        canLaunchVr: async () => {
+          if (!isBillingGateEnforced()) return true
+          const standing = await loadEntitlementStandingForSession({
+            prisma,
+            userId: user.id,
+            role: user.role,
+            stripeCustomerId: user.stripeCustomerId,
+          })
+          return standing.canLaunchVr
+        },
+      },
+      user.id,
+      input,
+    )
+
+    if (!alreadyStarted) {
+      patientSessionLogger.info('patient_session.game_started', {
+        patientSessionId: patientSession.id,
+        patientId: patientSession.patientId,
+        userId: user.id,
+        roomCode: input.roomCode,
+        gameId: input.gameId,
+        gameKey,
+      })
+
+      context.analytics?.capture({
+        distinctId: user.id,
+        event: 'game_session_started',
+        properties: {
+          patient_session_id: patientSession.id,
+          patient_id: patientSession.patientId,
+          game_id: gameKey,
+        },
+      })
+    }
+
+    return patientSession
+  })
+
+const RecordGameRunSchema = z.object({
+  sessionId: z.string(),
+  run: z.object({
+    runNumber: z.number().int().positive(),
+    score: z.number().int().nonnegative(),
+    level: z.number().int().nonnegative(),
+    bestCombo: z.number().int().nonnegative(),
+    cubesPlaced: z.number().int().nonnegative(),
+    bombsDefused: z.number().int().nonnegative(),
+    bombsExploded: z.number().int().nonnegative(),
+    runSec: z.number().nonnegative(),
+    plankSec: z.number().nonnegative(),
+    cutShort: z.boolean(),
+  }),
+})
+
+// Saves one Game Run from the headset's `onRoundEnd`. Sending the same run
+// number again updates it, so a re-sent event adds nothing.
+const recordGameRunProcedure = authed
+  .route({ path: '/patient-session/record-game-run', method: 'POST' })
+  .input(RecordGameRunSchema)
+  .handler(async ({ context, input }) => {
+    const { prisma, user } = context
+
+    const result = await recordGameRun(
+      { patientSession: prisma.patientSession, gameRun: prisma.gameRun },
+      user.id,
+      input,
+    )
+
+    if (result.created) {
+      context.analytics?.capture({
+        distinctId: user.id,
+        event: 'game_run_ended',
+        properties: {
+          patient_session_id: input.sessionId,
+          game_id: result.gameKey,
+          run_number: input.run.runNumber,
+          score: input.run.score,
+          level: input.run.level,
+          plank_sec: input.run.plankSec,
+          run_sec: input.run.runSec,
+          cut_short: input.run.cutShort,
+        },
+      })
+    }
+
+    return result.run
+  })
+
+const EndGameSessionSchema = z.object({
+  sessionId: z.string(),
+  endReason: z.enum(GAME_SESSION_END_REASONS),
+})
+
+// Ends a Game Session: `STOPPED` on `onGameEndAck`, `INTERRUPTED` when the
+// headset is lost. Ending a session that already ended changes nothing.
+const endGameSession = authed
+  .route({ path: '/patient-session/end-game', method: 'POST' })
+  .input(EndGameSessionSchema)
+  .handler(async ({ context, input }) => {
+    const { prisma, user } = context
+
+    const result = await endGamePatientSession(
+      { patientSession: prisma.patientSession },
+      user.id,
+      input,
+    )
+
+    if (!result.alreadyEnded) {
+      context.analytics?.capture({
+        distinctId: user.id,
+        event: 'game_session_ended',
+        properties: {
+          patient_session_id: result.session.id,
+          game_id: result.gameKey,
+          end_reason: input.endReason === 'STOPPED' ? 'stopped' : 'interrupted',
+          run_count: result.runCount,
+          duration_sec: result.durationSec,
+        },
+      })
+    }
+
+    return result.session
+  })
+
 const SyncSessionWorkingCopySchema = z.object({
   id: z.string(),
   exercises: z.array(
@@ -439,5 +627,8 @@ export const patientSession = {
   interrupt: interruptSession,
   startImmersive: startImmersiveSession,
   endImmersive: endImmersiveSession,
+  startGame: startGameSession,
+  recordGameRun: recordGameRunProcedure,
+  endGame: endGameSession,
   syncWorkingCopy,
 }

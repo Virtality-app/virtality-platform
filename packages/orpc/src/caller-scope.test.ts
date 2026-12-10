@@ -122,6 +122,7 @@ function seed() {
         completedAt: t0,
       }),
       sessionRow('session-a-video', 'patient-a', { kind: 'IMMERSIVE_VIDEO' }),
+      sessionRow('session-a-game', 'patient-a', { kind: 'GAME' }),
       sessionRow('session-b-active', 'patient-b'),
     ],
     sessionExercise: [
@@ -140,6 +141,55 @@ function seed() {
         endedAt: null,
         lastPositionSec: null,
         endReason: null,
+      },
+    ],
+    sessionGame: [
+      {
+        id: 'game-run-set-a',
+        patientSessionId: 'session-a-game',
+        gameId: 'game-1',
+        gameTitle: 'Plank Object Catcher',
+        gameKey: 'PlankObjectCatcher',
+        startedAt: t0,
+        endedAt: null,
+        endReason: null,
+      },
+    ],
+    gameRun: [
+      {
+        id: 'run-1',
+        sessionGameId: 'game-run-set-a',
+        runNumber: 1,
+        score: 100,
+        level: 2,
+        bestCombo: 4,
+        cubesPlaced: 12,
+        bombsDefused: 2,
+        bombsExploded: 0,
+        runSec: 60,
+        plankSec: 48,
+        cutShort: false,
+      },
+    ],
+    game: [
+      {
+        id: 'game-1',
+        gameKey: 'PlankObjectCatcher',
+        title: 'Plank Object Catcher',
+        state: 'Published',
+      },
+    ],
+    // Clinician A holds an open Access Gate, so the paid gate on loading a
+    // game lets A through. B holds none.
+    accessGrant: [
+      {
+        id: 'gate-a',
+        userId: A,
+        status: 'trialing',
+        trialStart: t0,
+        trialEnd: new Date('2099-01-01T00:00:00Z'),
+        hasSeenWelcome: true,
+        createdAt: t0,
       },
     ],
     immersiveVideo: [
@@ -346,6 +396,38 @@ const CASES: Case[] = [
     refusal: 'NOT_FOUND',
   },
   {
+    path: 'patientSession.startGame',
+    name: "a game session for A's patient",
+    input: { id: 'session-new', patientId: 'patient-a', gameId: 'game-1' },
+    refusal: 'NOT_FOUND',
+  },
+  {
+    path: 'patientSession.recordGameRun',
+    name: "a run on A's game session",
+    input: {
+      sessionId: 'session-a-game',
+      run: {
+        runNumber: 1,
+        score: 10,
+        level: 1,
+        bestCombo: 1,
+        cubesPlaced: 1,
+        bombsDefused: 0,
+        bombsExploded: 0,
+        runSec: 30,
+        plankSec: 20,
+        cutShort: false,
+      },
+    },
+    refusal: 'NOT_FOUND',
+  },
+  {
+    path: 'patientSession.endGame',
+    name: "A's game session",
+    input: { sessionId: 'session-a-game', endReason: 'STOPPED' },
+    refusal: 'NOT_FOUND',
+  },
+  {
     path: 'patientSessionData.upsertMany',
     name: "progress on A's session",
     input: [
@@ -527,6 +609,7 @@ const NO_OWNED_RECORD_ID = [
   'exercise.listItems',
   'favoriteExercise.add',
   'favoriteExercise.list',
+  'game.list',
   'immersiveVideo.list',
   'map.list',
   'me',
@@ -674,6 +757,33 @@ describe('device.create', () => {
       (device) => device.id === 'device-new',
     )
     expect(created).toMatchObject({ userId: B, deviceId: null })
+  })
+})
+
+describe('Game Sessions in the patient session history', () => {
+  it('returns the game and its runs with the session', async () => {
+    const { output } = await run('patientSession.find', A, {
+      id: 'session-a-game',
+    })
+
+    expect(output).toMatchObject({
+      kind: 'GAME',
+      sessionGame: {
+        gameKey: 'PlankObjectCatcher',
+        runs: [{ runNumber: 1, plankSec: 48, cutShort: false }],
+      },
+    })
+  })
+
+  it('lists them with the patient’s other sessions', async () => {
+    const { output } = await run('patientSession.list', A, {
+      patientId: 'patient-a',
+      kind: 'GAME',
+    })
+
+    expect((output as { id: string }[]).map((s) => s.id)).toEqual([
+      'session-a-game',
+    ])
   })
 })
 

@@ -17,7 +17,7 @@ export type HomeSessionRow = {
   completedAt: Date | string | null
   sourceReusableProgramId: string | null
   sourceProgramName: string | null
-  kind: 'EXERCISE' | 'IMMERSIVE_VIDEO'
+  kind: 'EXERCISE' | 'IMMERSIVE_VIDEO' | 'GAME'
   sessionImmersiveVideo: {
     videoTitle: string
     startedAt: Date | string
