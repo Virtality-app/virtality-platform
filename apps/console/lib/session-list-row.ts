@@ -2,8 +2,10 @@ import type { ExtendedPatientSession } from '@/types/models'
 import {
   getClinicalHistorySessionDate,
   getSessionDisplayName,
+  isGameSession,
   isImmersiveSession,
 } from '@/lib/session-history'
+import { getGameSessionFigures } from '@/lib/game-session-display'
 import {
   getExerciseQualityScore,
   getPeakCapability,
@@ -11,10 +13,17 @@ import {
   type ImmersiveVideoActivity,
 } from '@/lib/session-metrics'
 
+/** What a Game Session's row shows: runs and the best completed score. */
+export type GameRowSummary = {
+  runCount: number
+  /** `null` when no run was ended by the game's clock. */
+  bestScore: number | null
+}
+
 /**
  * Row model for the patient sessions table: one session plus the numbers the
- * list shows. An Immersive Session has no exercise numbers (`null`), so its
- * row shows "—" there and never moves the progress delta.
+ * list shows. An Immersive or Game Session has no exercise numbers (`null`),
+ * so its row shows "—" there and never moves the progress delta.
  */
 export type SessionListRowModel = {
   id: string
@@ -24,6 +33,8 @@ export type SessionListRowModel = {
   programName: string
   /** The video's activity on an Immersive Session; `null` otherwise. */
   activity: ImmersiveVideoActivity | null
+  /** Set on a Game Session; `null` otherwise. */
+  game: GameRowSummary | null
   durationMin: number | null
   exercisesDone: number | null
   exercisesPlanned: number | null
@@ -37,6 +48,24 @@ export type SessionListRowModel = {
 function buildRowWithoutDelta(
   session: ExtendedPatientSession,
 ): Omit<SessionListRowModel, 'progressDeltaPct'> {
+  if (isGameSession(session)) {
+    const figures = getGameSessionFigures(session.sessionGame?.runs ?? [])
+    return {
+      id: session.id,
+      session,
+      date: getClinicalHistorySessionDate(session),
+      programName: getSessionDisplayName(session),
+      activity: null,
+      game: { runCount: figures.runCount, bestScore: figures.bestScore },
+      durationMin: getSessionDurationMinutes(session),
+      exercisesDone: null,
+      exercisesPlanned: null,
+      avgProgressPct: null,
+      bestRepPct: null,
+      hasNotes: false,
+    }
+  }
+
   if (isImmersiveSession(session)) {
     return {
       id: session.id,
@@ -44,6 +73,7 @@ function buildRowWithoutDelta(
       date: getClinicalHistorySessionDate(session),
       programName: getSessionDisplayName(session),
       activity: session.sessionImmersiveVideo?.activity ?? null,
+      game: null,
       durationMin: getSessionDurationMinutes(session),
       exercisesDone: null,
       exercisesPlanned: null,
@@ -65,6 +95,7 @@ function buildRowWithoutDelta(
     date: getClinicalHistorySessionDate(session),
     programName: getSessionDisplayName(session),
     activity: null,
+    game: null,
     durationMin: getSessionDurationMinutes(session),
     exercisesDone: quality.length,
     exercisesPlanned: session.sessionExercise?.length ?? 0,

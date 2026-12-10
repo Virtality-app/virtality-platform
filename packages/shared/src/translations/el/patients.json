@@ -103,6 +103,44 @@
         "WALKING": "Περπάτημα"
       },
       "notInCatalog": "Εκτός καταλόγου"
+    },
+    "game": {
+      "badge": "Παιχνίδι",
+      "notInCatalog": "Εκτός καταλόγου",
+      "endedBy": "Πώς τελείωσε:",
+      "runs": "Γύροι:",
+      "totalPlankTime": "Συνολικός Plank Time:",
+      "bestScore": "Καλύτερο σκορ:",
+      "bestPlankTime": "Καλύτερος Plank Time:",
+      "bestLevel": "Υψηλότερο επίπεδο:",
+      "endReason": {
+        "STOPPED": "Διακόπηκε από τον θεραπευτή",
+        "INTERRUPTED": "Χάθηκε η σύνδεση"
+      },
+      "runsTitle": "Γύροι",
+      "columns": {
+        "run": "Γύρος",
+        "score": "Σκορ",
+        "level": "Επίπεδο",
+        "bestCombo": "Καλύτερο combo",
+        "cubesPlaced": "Κύβοι που τοποθετήθηκαν",
+        "bombsDefused": "Εξουδετερωμένες βόμβες",
+        "bombsExploded": "Βόμβες που εξερράγησαν",
+        "runTime": "Διάρκεια γύρου",
+        "plankTime": "Plank Time"
+      },
+      "plankTimeHint": "Ο Plank Time είναι ο χρόνος που ο ασθενής έμεινε στη θέση πλανκ. Δεν είναι η διάρκεια του γύρου.",
+      "bestRun": "Καλύτερος",
+      "cutShort": "Διακόπηκε",
+      "cutShortHint": "Το παιχνίδι έκλεισε ενώ ο γύρος ήταν σε εξέλιξη. Τα καλύτερα στοιχεία τον αγνοούν.",
+      "emptyTitle": "Κανένας γύρος σε αυτή τη συνεδρία",
+      "emptyBody": "Ο ασθενής δεν πήρε θέση, οπότε το παιχνίδι δεν κατέγραψε γύρους. Η συνεδρία διατηρείται στο ιστορικό.",
+      "runsCount_one": "{{count}} γύρος",
+      "runsCount_other": "{{count}} γύροι",
+      "bestScoreShort": "καλύτερο {{score}}",
+      "noRuns": "Κανένας γύρος",
+      "bestScoreRun": "{{score}} (γύρος {{run}})",
+      "unknownTitle": "Παιχνίδι"
     }
   },
   "sessionsTable": {

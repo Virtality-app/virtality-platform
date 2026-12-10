@@ -103,6 +103,44 @@
         "WALKING": "Walking"
       },
       "notInCatalog": "Not in catalog"
+    },
+    "game": {
+      "badge": "Game",
+      "notInCatalog": "Not in catalog",
+      "endedBy": "How it ended:",
+      "runs": "Runs:",
+      "totalPlankTime": "Total Plank Time:",
+      "bestScore": "Best score:",
+      "bestPlankTime": "Best Plank Time:",
+      "bestLevel": "Highest level:",
+      "endReason": {
+        "STOPPED": "Stopped by therapist",
+        "INTERRUPTED": "Connection lost"
+      },
+      "runsTitle": "Runs",
+      "columns": {
+        "run": "Run",
+        "score": "Score",
+        "level": "Level",
+        "bestCombo": "Best combo",
+        "cubesPlaced": "Cubes placed",
+        "bombsDefused": "Bombs defused",
+        "bombsExploded": "Bombs exploded",
+        "runTime": "Run time",
+        "plankTime": "Plank Time"
+      },
+      "plankTimeHint": "Plank Time is the time the patient spent in the plank. It is not the length of the run.",
+      "bestRun": "Best",
+      "cutShort": "Cut short",
+      "cutShortHint": "The game was unloaded while this run was still going. Best figures ignore it.",
+      "emptyTitle": "No runs in this session",
+      "emptyBody": "The patient didn't take position, so the game recorded no runs. The session is kept in the history.",
+      "runsCount_one": "{{count}} run",
+      "runsCount_other": "{{count}} runs",
+      "bestScoreShort": "best {{score}}",
+      "noRuns": "No runs",
+      "bestScoreRun": "{{score}} (run {{run}})",
+      "unknownTitle": "Game"
     }
   },
   "sessionsTable": {

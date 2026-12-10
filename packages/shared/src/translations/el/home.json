@@ -91,7 +91,8 @@
     "hours": "{{hours}} ω",
     "sameAsLastWeek": "Ίδιο με την προηγούμενη εβδομάδα",
     "vsLastWeek": "{{sign}}{{count}} σε σχέση με την προηγούμενη εβδομάδα",
-    "immersiveVideo": "Εμβυθιστικό βίντεο"
+    "immersiveVideo": "Εμβυθιστικό βίντεο",
+    "game": "Παιχνίδι"
   },
   "startSession": {
     "title": "Έναρξη συνεδρίας",

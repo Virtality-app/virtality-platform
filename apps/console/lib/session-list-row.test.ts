@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ExtendedPatientSession, ProgressDataPoint } from '@/types/models'
 import { buildSessionListRows } from './session-list-row'
 import { immersiveSessionFixture } from './immersive-session-fixture'
+import { gameRunFixture, gameSessionFixture } from './game-session-fixture'
 
 function session(
   id: string,
@@ -148,5 +149,37 @@ describe('buildSessionListRows with immersive sessions', () => {
     expect(rows.map((row) => row.id)).toEqual(['first', 'video', 'second'])
     expect(rows[1].progressDeltaPct).toBeNull()
     expect(rows[2].progressDeltaPct).toBe(10)
+  })
+})
+
+describe('buildSessionListRows with game sessions', () => {
+  it('shows the game, its duration, runs and best score, with no exercise numbers', () => {
+    const [row] = buildSessionListRows([
+      gameSessionFixture('game', '2026-10-01T09:00:00.000Z', {
+        minutes: 15,
+        runs: [
+          gameRunFixture(1, { score: 300 }),
+          gameRunFixture(2, { score: 900, cutShort: true }),
+        ],
+      }),
+    ])
+    expect(row.programName).toBe('Plank Object Catcher')
+    expect(row.game).toEqual({ runCount: 2, bestScore: 300 })
+    expect(row.activity).toBeNull()
+    expect(row.durationMin).toBe(15)
+    expect(row.exercisesDone).toBeNull()
+    expect(row.avgProgressPct).toBeNull()
+  })
+
+  it('keeps a session with no runs, with no best score', () => {
+    const [row] = buildSessionListRows([
+      gameSessionFixture('game', '2026-10-01T09:00:00.000Z', {
+        status: 'INTERRUPTED',
+        minutes: 4,
+        runs: [],
+      }),
+    ])
+    expect(row.game).toEqual({ runCount: 0, bestScore: null })
+    expect(row.durationMin).toBe(4)
   })
 })

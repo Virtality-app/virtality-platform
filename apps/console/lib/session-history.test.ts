@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { ExtendedPatientSession } from '@/types/models'
 import { immersiveSessionFixture } from './immersive-session-fixture'
+import { gameSessionFixture } from './game-session-fixture'
 import {
   filterClinicalHistorySessions,
+  filterExerciseSessions,
+  isGameSession,
   filterCompletedClinicalSessions,
   filterSessionsBySearch,
   getSessionDisplayName,
@@ -157,5 +160,22 @@ describe('immersive sessions in the history list', () => {
 
   it('names an immersive session after its video', () => {
     expect(getSessionDisplayName(ride)).toBe('Lakeside ride')
+  })
+})
+
+describe('game sessions in session history', () => {
+  const game = gameSessionFixture('game', '2026-10-01T09:00:00.000Z')
+
+  it('is a game session, not an exercise one', () => {
+    expect(isGameSession(game)).toBe(true)
+    expect(isGameSession(baseSession)).toBe(false)
+    expect(
+      filterExerciseSessions([baseSession, game]).map((s) => s.id),
+    ).toEqual(['session-1'])
+  })
+
+  it('names the session after the game and finds it by that name', () => {
+    expect(getSessionDisplayName(game)).toBe('Plank Object Catcher')
+    expect(filterSessionsBySearch([baseSession, game], 'plank')).toEqual([game])
   })
 })

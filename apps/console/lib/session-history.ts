@@ -35,23 +35,41 @@ export function isImmersiveSession(
   return session.kind === 'IMMERSIVE_VIDEO'
 }
 
+type GameTitle = {
+  sessionGame?: { gameTitle: string } | null
+}
+
+/** A **Game Session**: one game played, with no exercises. */
+export function isGameSession(session: Pick<PatientSession, 'kind'>): boolean {
+  return session.kind === 'GAME'
+}
+
 /** Sessions that ran exercises, for every exercise-only number. */
 export function filterExerciseSessions<T extends Pick<PatientSession, 'kind'>>(
   sessions: T[],
 ): T[] {
-  return sessions.filter((session) => !isImmersiveSession(session))
+  return sessions.filter(
+    (session) => !isImmersiveSession(session) && !isGameSession(session),
+  )
 }
 
-/** The video title for an Immersive Session, the program name otherwise. */
+/**
+ * The video title for an Immersive Session, the game title for a Game
+ * Session, the program name otherwise.
+ */
 export function getSessionDisplayName(
   session: Pick<
     PatientSession,
     'kind' | 'sourceProgramName' | 'sourceReusableProgramId'
   > &
-    ImmersiveVideoTitle,
+    ImmersiveVideoTitle &
+    GameTitle,
 ): string {
   if (isImmersiveSession(session) && session.sessionImmersiveVideo) {
     return session.sessionImmersiveVideo.videoTitle
+  }
+  if (isGameSession(session) && session.sessionGame) {
+    return session.sessionGame.gameTitle
   }
   return getSessionSourceProgramDisplayName(session)
 }
@@ -96,7 +114,8 @@ export type SessionListRow = Pick<
   PatientSession,
   'id' | 'status' | 'sourceProgramName' | 'sourceReusableProgramId' | 'kind'
 > &
-  ImmersiveVideoTitle
+  ImmersiveVideoTitle &
+  GameTitle
 
 export function filterSessionsBySearch<T extends SessionListRow>(
   sessions: T[],

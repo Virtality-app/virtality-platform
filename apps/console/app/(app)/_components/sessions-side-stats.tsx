@@ -14,6 +14,7 @@ import HomeSectionLabel from './home-section-label'
 import PatientInitialsAvatar from './patient-initials-avatar'
 import SessionsStat from './sessions-stat'
 import ImmersiveSessionMark from './immersive-session-mark'
+import GameSessionMark from './game-session-mark'
 
 const SessionsSideStats = ({
   summary,
@@ -75,11 +76,12 @@ const SessionsSideStats = ({
           <div className='flex flex-col gap-2'>
             {summary.byProgram.slice(0, 4).map((program) => (
               <div
-                key={`${program.immersive}:${program.name}`}
+                key={`${program.immersive}:${program.game}:${program.name}`}
                 className='grid grid-cols-[minmax(0,1fr)_88px_20px] items-center gap-2.5 text-[13px]'
               >
                 <span className='flex min-w-0 items-center gap-1.5'>
                   {program.immersive ? <ImmersiveSessionMark /> : null}
+                  {program.game ? <GameSessionMark /> : null}
                   <span className='truncate'>{program.name}</span>
                 </span>
                 <span className='bg-muted h-2 overflow-hidden rounded-full'>
@@ -116,6 +118,7 @@ const SessionsSideStats = ({
               </div>
               <small className='text-muted-foreground flex min-w-0 items-center gap-1'>
                 {last.immersive ? <ImmersiveSessionMark /> : null}
+                {last.game ? <GameSessionMark /> : null}
                 <span className='truncate'>
                   {formatRelative(last.at, new Date())}
                   {last.durationMin !== null
