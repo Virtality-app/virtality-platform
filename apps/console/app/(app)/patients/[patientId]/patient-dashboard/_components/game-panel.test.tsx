@@ -57,6 +57,9 @@ describe('GamePanel', () => {
   it('shows the run in progress', () => {
     show({ status: 'loaded', currentRunNumber: 2 })
     expect(screen.getByText('Run 2 in progress')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Waiting for the patient to start a run.'),
+    ).not.toBeInTheDocument()
   })
 
   it('shows finished runs with best-of that ignore a cut-short run', () => {

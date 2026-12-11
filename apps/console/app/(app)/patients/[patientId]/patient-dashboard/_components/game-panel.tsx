@@ -121,7 +121,7 @@ export function GamePanel({
               <GameSummaryFigures summary={summary} />
               <GameRunList runs={state.runs} />
             </>
-          ) : state.status === 'loaded' ? (
+          ) : state.status === 'loaded' && state.currentRunNumber == null ? (
             <p className='text-muted-foreground text-sm'>
               {t('game.waitingForRun')}
             </p>
