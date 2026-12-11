@@ -1,5 +1,5 @@
 import { Avatar, Map } from '@virtality/db'
-import { useReducer, useEffect } from 'react'
+import { useReducer, useEffect, useRef } from 'react'
 import {
   CompleteExercise,
   CompleteReusableProgram,
@@ -125,9 +125,16 @@ const usePatientDashboardState = ({
   const { data: patient } = usePatient({ patientId })
   const { rememberedMode, rememberMode } = useRememberedDashboardMode(patientId)
 
+  // Set once the mode is chosen on purpose (the clinician, or a Launch
+  // Intent) for this patient, so a late restore never overrides it.
+  const modeChosenRef = useRef<string | null>(null)
+
   // Restore this patient's last mode once the persisted store has loaded;
-  // a patient with no memory yet opens in Exercise mode.
+  // a patient with no memory yet opens in Exercise mode. The persisted store
+  // can load after a Launch Intent has picked the mode (Games is never
+  // remembered), so a chosen mode wins.
   useEffect(() => {
+    if (modeChosenRef.current === patientId) return
     dispatch({ type: 'setSelectedMode', payload: rememberedMode ?? 'main' })
   }, [rememberedMode, patientId])
 
@@ -173,6 +180,7 @@ const usePatientDashboardState = ({
   })
 
   const setSelectedMode = (value: State['selectedMode']) => {
+    modeChosenRef.current = patientId
     dispatch({ type: 'setSelectedMode', payload: value })
     rememberMode(value)
   }
