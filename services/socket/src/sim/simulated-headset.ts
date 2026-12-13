@@ -157,6 +157,10 @@ type GameState = {
   runs: GameRunEndPayload[]
   /** When the last run ended, or the game loaded; for the inactivity unload. */
   idleSince: number | null
+  /** `onGamePause` toggles it; while paused nothing on the game's clock moves. */
+  paused: boolean
+  /** When the pause began, set by the first tick after it. */
+  pausedAt: number | null
 }
 
 function isProgramStart(
@@ -531,6 +535,8 @@ export function createSimulatedHeadset(
           runStartedAt: null,
           runs: [],
           idleSince: null,
+          paused: false,
+          pausedAt: null,
         }
         return [{ event: GAME_EVENT.LoadAck }]
       }
@@ -543,6 +549,12 @@ export function createSimulatedHeadset(
             runs: game?.runs ?? [],
           } satisfies GameStatePayload),
         ]
+      // A toggle, like `programPause`. With no game loaded there is nothing
+      // to pause, so no answer.
+      case GAME_EVENT.Pause:
+        if (!game) return []
+        game.paused = !game.paused
+        return [{ event: GAME_EVENT.PauseAck }]
       case GAME_EVENT.End: {
         const emits: Emit[] = []
         // A run still going is reported cut short before the ack (ADR 0012).
@@ -563,6 +575,19 @@ export function createSimulatedHeadset(
 
   function tickGame(now: number): Emit[] {
     if (!game) return []
+    if (game.paused) {
+      game.pausedAt ??= now
+      return []
+    }
+    if (game.pausedAt !== null) {
+      // Resumed: the run clock and the inactivity wait carry on where they
+      // stopped.
+      const pausedFor = now - game.pausedAt
+      game.pausedAt = null
+      if (game.runStartedAt !== null) game.runStartedAt += pausedFor
+      if (game.nextStartAt !== null) game.nextStartAt += pausedFor
+      if (game.idleSince !== null) game.idleSince += pausedFor
+    }
     game.idleSince ??= now
     // No run started for too long: unload and tell the console.
     if (

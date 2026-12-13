@@ -457,6 +457,57 @@ describe('game', () => {
       JSON.parse(headset.handle(GAME_EVENT.StateRequest)[0]!.payload as string),
     ).toMatchObject({ game: null })
   })
+
+  it('acks each pause toggle, and does not answer with nothing loaded', () => {
+    const headset = createSimulatedHeadset(options)
+    expect(headset.handle(GAME_EVENT.Pause)).toEqual([])
+
+    headset.handle(GAME_EVENT.Load, load)
+    expect(headset.handle(GAME_EVENT.Pause)).toEqual<Emit[]>([
+      { event: GAME_EVENT.PauseAck },
+    ])
+    expect(headset.handle(GAME_EVENT.Pause)).toEqual<Emit[]>([
+      { event: GAME_EVENT.PauseAck },
+    ])
+  })
+
+  it('stops the run clock while paused and carries on after a resume', () => {
+    const headset = createSimulatedHeadset(options)
+    headset.handle(GAME_EVENT.Load, load)
+    // Run 1 starts at 100 ms; 250 ms of it have gone by at the pause.
+    expect(collect(headset, 0, 300, 50).map((emit) => emit.event)).toEqual([
+      GAME_EVENT.RoundStart,
+    ])
+
+    headset.handle(GAME_EVENT.Pause)
+    expect(collect(headset, 350, 5000, 50)).toEqual([])
+
+    headset.handle(GAME_EVENT.Pause)
+    // 750 ms left on the run's clock from the resume at 5050 ms.
+    expect(collect(headset, 5050, 5750, 50)).toEqual([])
+    expect(collect(headset, 5800, 5800, 50).map((emit) => emit.event)).toEqual([
+      GAME_EVENT.RoundEnd,
+    ])
+  })
+
+  it('does not unload a paused game for inactivity', () => {
+    const headset = createSimulatedHeadset({
+      ...options,
+      gameRunLimit: 0,
+      gameIdleUnloadMs: 2000,
+    })
+    headset.handle(GAME_EVENT.Load, load)
+    collect(headset, 0, 1000, 50)
+    headset.handle(GAME_EVENT.Pause)
+    expect(collect(headset, 1050, 10_000, 50)).toEqual([])
+
+    headset.handle(GAME_EVENT.Pause)
+    // 1000 ms of the 2000 ms wait were left at the pause.
+    expect(collect(headset, 10_050, 10_950, 50)).toEqual([])
+    expect(
+      collect(headset, 11_000, 11_100, 50).map((emit) => emit.event),
+    ).toEqual([GAME_EVENT.End])
+  })
 })
 
 describe('room scan', () => {
