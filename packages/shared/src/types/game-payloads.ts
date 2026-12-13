@@ -1,8 +1,12 @@
 import { z } from 'zod'
 import type {
+  GameLoadFailedPayload,
   GameLoadPayload,
+  GameStatePayload,
   GameRunEndPayload,
   GameRunStartPayload,
+  SpaceSetupStartAckPayload,
+  SpaceStatusPayload,
 } from './socket-events.js'
 
 const count = z.number().int().nonnegative()
@@ -28,6 +32,27 @@ export const GameRunEndPayloadSchema = z.object({
 export const GameLoadPayloadSchema = z.object({
   game: z.string().min(1),
   language: z.string(),
+})
+
+export const GameLoadFailedPayloadSchema = z.object({
+  reason: z.enum(['busy', 'unknownGame', 'roomNotUsable']),
+})
+
+export const GameStatePayloadSchema = z.object({
+  game: z.string().min(1).nullable(),
+  currentRunNumber: z.number().int().positive().nullable(),
+  runs: z.array(GameRunEndPayloadSchema),
+})
+
+export const SpaceStatusPayloadSchema = z.object({
+  access: z.boolean(),
+  scanned: z.boolean().nullable(),
+  usable: z.boolean().nullable(),
+})
+
+export const SpaceSetupStartAckPayloadSchema = z.object({
+  started: z.boolean(),
+  reason: z.literal('busy').optional(),
 })
 
 /**
@@ -60,4 +85,26 @@ export function parseGameRunEndPayload(raw: unknown): GameRunEndPayload | null {
 
 export function parseGameLoadPayload(raw: unknown): GameLoadPayload | null {
   return parseWith(GameLoadPayloadSchema, raw)
+}
+
+export function parseGameLoadFailedPayload(
+  raw: unknown,
+): GameLoadFailedPayload | null {
+  return parseWith(GameLoadFailedPayloadSchema, raw)
+}
+
+export function parseGameStatePayload(raw: unknown): GameStatePayload | null {
+  return parseWith(GameStatePayloadSchema, raw)
+}
+
+export function parseSpaceStatusPayload(
+  raw: unknown,
+): SpaceStatusPayload | null {
+  return parseWith(SpaceStatusPayloadSchema, raw)
+}
+
+export function parseSpaceSetupStartAckPayload(
+  raw: unknown,
+): SpaceSetupStartAckPayload | null {
+  return parseWith(SpaceSetupStartAckPayloadSchema, raw)
 }

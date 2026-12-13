@@ -24,6 +24,29 @@ The VR team is building scored **Games** (the first is **Plank Object Catcher**)
 6. **Staff manage the Game catalog in Adminboard** as a database table: Game ID, title, description, thumbnail, whether it needs a room scan, and a `Draft` / `Published` / `Unpublished` state. The **Game ID** must equal the identifier the headset build uses, and it is fixed once the game is published. A Game Session copies the game's title at start and links to the Game row loosely (set to null on delete).
 7. **Loading a game is behind the paid gate.** The console uses `canLaunchVr`, and the server procedure that opens the session checks entitlement too.
 
+## Amendment: room scans, failed loads, picking a session back up, inactivity unload
+
+Agreed with the VR team on #462 (CORE-453); the platform work is #480 (CORE-469).
+
+8. **The headset reports its room scan, and only the physio starts a scan.** The console asks for `spaceStatus` whenever the headset joins the room. The headset also sends it unasked when Space Setup closes or room access changes. Load is held back only for a game that needs a room scan, and only when the headset says it has none. "Unknown" (no answer yet) is a warning: the headset checks the room again when it loads the game. The game never opens Space Setup by itself. **Scans happen only in the waiting room:** the headset refuses `spaceSetupStart` (`busy`) from Load until the game is unloaded, so there is no rescan between runs. Pressing Rescan with a game loaded asks the physio to go back to the waiting room: confirming unloads the game (the session ends `STOPPED`, a run in progress is kept as cut short) and starts the scan once the headset confirms the unload. While a game is loaded the headset can still report `usable: false`; the remedy is the same rescan.
+9. **The headset can refuse a load** with `onGameLoadFailed`. No session opens, and the console says why at once instead of waiting for its load timeout. These failures are counted by the `game_load_failed` client event, since they no longer leave a session with no runs.
+10. **The headset is the truth about what is loaded.** The session stores the headset it runs on (`SessionGame.deviceId`). Whenever the headset joins the room the console sends `onGameStateRequest`. With a session open on the page, it carries on if the headset still runs that game and ends `INTERRUPTED` if not. With none, it compares the answer with the sessions the database still holds open on that headset: the newest is picked back up when it is the same game for the same patient, the rest are closed `INTERRUPTED`, and a loaded game nothing can take is unloaded. This covers a console reload mid-game and closes sessions left open by a closed tab.
+11. **A headset that drops for a moment does not end the session.** The headset ignores `memberLeft`, so the game keeps running. The console waits 15 s for it to rejoin. A scan can't be running then (scans happen only in the waiting room), so no longer wait is needed. While the headset is scanning, with no game loaded, the console keeps showing it as scanning for a few minutes after it drops, because Space Setup may pause the app and drop its connection.
+12. **The headset unloads a game nobody plays.** With a game loaded and no run started for a while, the headset sends any run in progress as cut short, unloads, and sends `onGameEnd` to the console. The console closes the session `TIMED_OUT` and does not answer. With no console in the room for a while it unloads without a word; reconciliation closes the session later. The headset answers every console `onGameEnd` with `onGameEndAck`, even with no game loaded. The headset's timeouts must be well longer than a page reload plus the console's 15 s wait.
+
+| Direction         | Event                | Payload                                                                                 |
+| ----------------- | -------------------- | --------------------------------------------------------------------------------------- |
+| console → headset | `spaceStatusRequest` | (none)                                                                                  |
+| headset → console | `spaceStatus`        | `{ access: boolean, scanned: boolean \| null, usable: boolean \| null }`                |
+| console → headset | `spaceSetupStart`    | (none)                                                                                  |
+| headset → console | `spaceSetupStartAck` | `{ started: boolean, reason?: 'busy' }`                                                 |
+| headset → console | `onGameLoadFailed`   | `{ reason: 'busy' \| 'unknownGame' \| 'roomNotUsable' }`                                |
+| console → headset | `onGameStateRequest` | (none)                                                                                  |
+| headset → console | `onGameState`        | `{ game: string \| null, currentRunNumber: number \| null, runs: GameRunEndPayload[] }` |
+| headset → console | `onGameEnd`          | (none). The headset unloaded the game because the patient was inactive                  |
+
+`onGameEnd` is the one event that goes both ways. Its direction tells the two meanings apart: from the console it asks for an unload, from the headset it reports one. A second reason for a headset-side unload would need a payload or an event of its own.
+
 ## Considered Options
 
 | Alternative                                                                      | Why rejected                                                                                                                                                                      |
@@ -34,6 +57,8 @@ The VR team is building scored **Games** (the first is **Plank Object Catcher**)
 | Derive hold time on the platform from run timestamps                             | The run clock keeps going while the patient is up, so the result would overstate the plank.                                                                                       |
 | Game list as a code constant in `@virtality/shared`                              | Simpler, but staff want to publish and unpublish games, with a thumbnail, without a platform release. The Adminboard catalog building blocks already exist.                       |
 | Headset echoes the loaded game in `onGameLoadAck`, as a guard against old builds | Headsets are managed and updated with the VR build, so an old build that starts the wrong game isn't a case we need to handle.                                                    |
+| Console sends a session id in `onGameLoad`, echoed in `onGameState`              | Needs more from the headset, and is lost with the page. The open session in the database, keyed by headset, survives a closed tab.                                                |
+| A new `onGameUnloaded { reason }` event for the inactivity unload                | Clearer on the wire, but inactivity is the only reason today, so we kept `onGameEnd` without a payload.                                                                           |
 
 ## Consequences
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  parseGameLoadFailedPayload,
   parseGameLoadPayload,
+  parseGameStatePayload,
+  parseSpaceSetupStartAckPayload,
+  parseSpaceStatusPayload,
   parseGameRunEndPayload,
   parseGameRunStartPayload,
 } from './game-payloads.js'
@@ -50,5 +54,57 @@ describe('game payload parsers', () => {
       parseGameLoadPayload({ game: 'PlankObjectCatcher', language: 'English' }),
     ).toEqual({ game: 'PlankObjectCatcher', language: 'English' })
     expect(parseGameLoadPayload({ game: '', language: 'English' })).toBeNull()
+  })
+
+  it('parses onGameLoadFailed', () => {
+    expect(parseGameLoadFailedPayload('{"reason":"roomNotUsable"}')).toEqual({
+      reason: 'roomNotUsable',
+    })
+    expect(parseGameLoadFailedPayload({ reason: 'tired' })).toBeNull()
+  })
+
+  it('parses onGameState with a run in progress and finished runs', () => {
+    const state = {
+      game: 'PlankObjectCatcher',
+      currentRunNumber: 3,
+      runs: [roundEnd],
+    }
+    expect(parseGameStatePayload(JSON.stringify(state))).toEqual(state)
+  })
+
+  it('parses onGameState with no game loaded', () => {
+    expect(
+      parseGameStatePayload({ game: null, currentRunNumber: null, runs: [] }),
+    ).toEqual({ game: null, currentRunNumber: null, runs: [] })
+  })
+
+  it('rejects onGameState with a broken run', () => {
+    expect(
+      parseGameStatePayload({
+        game: 'PlankObjectCatcher',
+        currentRunNumber: null,
+        runs: [{ ...roundEnd, score: -1 }],
+      }),
+    ).toBeNull()
+  })
+
+  it('parses spaceStatus', () => {
+    expect(
+      parseSpaceStatusPayload('{"access":true,"scanned":true,"usable":null}'),
+    ).toEqual({ access: true, scanned: true, usable: null })
+    expect(
+      parseSpaceStatusPayload({ access: false, scanned: null, usable: null }),
+    ).toEqual({ access: false, scanned: null, usable: null })
+    expect(parseSpaceStatusPayload({ access: 'yes' })).toBeNull()
+  })
+
+  it('parses spaceSetupStartAck', () => {
+    expect(parseSpaceSetupStartAckPayload({ started: true })).toEqual({
+      started: true,
+    })
+    expect(
+      parseSpaceSetupStartAckPayload('{"started":false,"reason":"busy"}'),
+    ).toEqual({ started: false, reason: 'busy' })
+    expect(parseSpaceSetupStartAckPayload({ started: 'no' })).toBeNull()
   })
 })

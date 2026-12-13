@@ -5,6 +5,7 @@ import {
   DEVICE_RELAY,
   VIDEO_RELAY,
   GAME_RELAY,
+  SPACE_RELAY,
   CONNECTION_EVENT,
   ROOM_EVENT,
   ROOM_PEER_ROLE,
@@ -105,7 +106,8 @@ function logRelayBlocked(
 /**
  * The Relay Families a seated peer's events are forwarded from. `GAME_RELAY`
  * carries Game Sessions (ADR 0012): `onGameLoad` down to the headset, and
- * `onRoundStart` / `onRoundEnd` up to the console.
+ * `onRoundStart` / `onRoundEnd` up to the console. `SPACE_RELAY` carries the
+ * headset's room scan status and the physio's request to scan.
  */
 const RELAY_TABLE = buildRelayTable([
   PROGRAM_RELAY,
@@ -113,6 +115,7 @@ const RELAY_TABLE = buildRelayTable([
   DEVICE_RELAY,
   VIDEO_RELAY,
   GAME_RELAY,
+  SPACE_RELAY,
 ])
 
 /**

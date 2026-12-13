@@ -12,6 +12,7 @@ import {
   ROOM_PEER_ROLE,
   GAME_EVENT,
   GAME_RELAY,
+  SPACE_RELAY,
 } from '@virtality/shared/types'
 import { createRoleSlotRoomRegistry } from '../domain/role-slot-room-registry'
 import { createServerDeviceController } from './server-device-controller'
@@ -25,12 +26,13 @@ import {
 // The headset sends an object payload as the JSON text it serialised (ADR 0003).
 const samplePayload = JSON.stringify({ runNumber: 1 })
 
-const payloadRelayEntries = Object.entries(GAME_RELAY).filter(
-  ([, entry]) => entry.payload,
-)
-const noPayloadRelayEntries = Object.entries(GAME_RELAY).filter(
-  ([, entry]) => !entry.payload,
-)
+// Games and the room scan they depend on.
+const relayEntries = [
+  ...Object.entries(GAME_RELAY),
+  ...Object.entries(SPACE_RELAY),
+]
+const payloadRelayEntries = relayEntries.filter(([, entry]) => entry.payload)
+const noPayloadRelayEntries = relayEntries.filter(([, entry]) => !entry.payload)
 
 describe('game relay', () => {
   const registry = createRoleSlotRoomRegistry()

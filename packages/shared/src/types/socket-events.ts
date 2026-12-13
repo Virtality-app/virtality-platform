@@ -73,16 +73,52 @@ export const GAME_EVENT = {
   LoadAck: 'onGameLoadAck',
   Start: 'onGameStart',
   StartAck: 'onGameStartAck',
+  /**
+   * Two ways. Console → headset: unload, answered by `onGameEndAck` even when
+   * no game is loaded. Headset → console: the headset unloaded the game
+   * itself because the patient was inactive; the console closes the session
+   * and does not answer.
+   */
   End: 'onGameEnd',
   EndAck: 'onGameEndAck',
   /** The wire calls a Game Run a "round". Headset → console, payload `GameRunStartPayload`. */
   RoundStart: 'onRoundStart',
   /** Headset → console, payload `GameRunEndPayload`. */
   RoundEnd: 'onRoundEnd',
+  /** Headset → console, payload `GameLoadFailedPayload`: the load was refused, no session opens. */
+  LoadFailed: 'onGameLoadFailed',
+  /** Console → headset: ask what is loaded (after a reload, or when the headset rejoins). */
+  StateRequest: 'onGameStateRequest',
+  /** Headset → console, payload `GameStatePayload`. */
+  State: 'onGameState',
   OnHit: 'onHit',
 } as const
 
 export type GameEventKey = keyof typeof GAME_EVENT
+
+// ── Room scan (Space Setup) events ─────────────────────────────────────────
+
+/**
+ * The headset's room scan, which games that need floor space depend on. Only
+ * the physio starts a scan, from the console; the game never opens Space
+ * Setup by itself.
+ */
+export const SPACE_EVENT = {
+  /** Console → headset: ask for the room scan status. */
+  StatusRequest: 'spaceStatusRequest',
+  /**
+   * Headset → console, payload `SpaceStatusPayload`. The answer to
+   * `spaceStatusRequest`, and also sent unasked when Space Setup closes or
+   * room access changes.
+   */
+  Status: 'spaceStatus',
+  /** Console → headset: open Space Setup in the headset. */
+  SetupStart: 'spaceSetupStart',
+  /** Headset → console, payload `SpaceSetupStartAckPayload`. */
+  SetupStartAck: 'spaceSetupStartAck',
+} as const
+
+export type SpaceEventKey = keyof typeof SPACE_EVENT
 
 // ── WebRTC / casting events ────────────────────────────────────────────────
 
@@ -189,7 +225,17 @@ export const GAME_RELAY: RelayEventMap = {
   RoundStart: { name: GAME_EVENT.RoundStart, payload: true },
   RoundEnd: { name: GAME_EVENT.RoundEnd, payload: true },
   OnHit: { name: GAME_EVENT.OnHit, payload: true },
-} as const
+  LoadFailed: { name: GAME_EVENT.LoadFailed, payload: true },
+  StateRequest: { name: GAME_EVENT.StateRequest, payload: false },
+  State: { name: GAME_EVENT.State, payload: true },
+} as const satisfies Record<GameEventKey, RelayEntry>
+
+export const SPACE_RELAY = {
+  StatusRequest: { name: SPACE_EVENT.StatusRequest, payload: false },
+  Status: { name: SPACE_EVENT.Status, payload: true },
+  SetupStart: { name: SPACE_EVENT.SetupStart, payload: false },
+  SetupStartAck: { name: SPACE_EVENT.SetupStartAck, payload: true },
+} as const satisfies Record<SpaceEventKey, RelayEntry>
 
 export const CASTING_RELAY: RelayEventMap = {
   RequestOffer: { name: CASTING_EVENT.RequestOffer, payload: true },
@@ -310,6 +356,46 @@ export type GameRunEndPayload = {
   runSec: number
   plankSec: number
   cutShort: boolean
+}
+
+/** Why the headset refused an `onGameLoad`. */
+export type GameLoadFailedReason = 'busy' | 'unknownGame' | 'roomNotUsable'
+
+/** `onGameLoadFailed`, headset → console. No Game Session opens. */
+export type GameLoadFailedPayload = {
+  reason: GameLoadFailedReason
+}
+
+/**
+ * `onGameState`, headset → console: the answer to `onGameStateRequest`.
+ * `game` is the loaded Game ID, or `null` when no game is loaded.
+ * `currentRunNumber` is the run in progress. `runs` holds every run finished
+ * since the load, so the console can save the ones it missed; saving a run
+ * twice is safe.
+ */
+export type GameStatePayload = {
+  game: string | null
+  currentRunNumber: number | null
+  runs: GameRunEndPayload[]
+}
+
+/**
+ * `spaceStatus`, headset → console. `access`: the app may use the room scan.
+ * `scanned`: the headset holds a room scan (`null` without access); it does
+ * not say the headset stands in that room. `usable`: only while a game is
+ * loaded, whether the headset is in a scanned room with enough clear floor
+ * for it; `null` when no game is loaded.
+ */
+export type SpaceStatusPayload = {
+  access: boolean
+  scanned: boolean | null
+  usable: boolean | null
+}
+
+/** `spaceSetupStartAck`, headset → console. */
+export type SpaceSetupStartAckPayload = {
+  started: boolean
+  reason?: 'busy'
 }
 
 export type SDPDescription = {
@@ -512,6 +598,16 @@ export type GameEventPayloads = {
   RoundStart: [payload: GameRunStartPayload]
   RoundEnd: [payload: GameRunEndPayload]
   OnHit: [payload: unknown]
+  LoadFailed: [payload: GameLoadFailedPayload]
+  StateRequest: []
+  State: [payload: GameStatePayload]
+}
+
+export type SpaceEventPayloads = {
+  StatusRequest: []
+  Status: [payload: SpaceStatusPayload]
+  SetupStart: []
+  SetupStartAck: [payload: SpaceSetupStartAckPayload]
 }
 
 export type CastingEventPayloads = {
