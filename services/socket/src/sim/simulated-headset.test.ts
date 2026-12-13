@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { GAME_EVENT, PROGRAM_EVENT, VIDEO_EVENT } from '@virtality/shared/types'
+import {
+  GAME_EVENT,
+  PROGRAM_EVENT,
+  SPACE_EVENT,
+  VIDEO_EVENT,
+} from '@virtality/shared/types'
 import { createSimulatedHeadset, type Emit } from './simulated-headset'
 
 const exercises = [
@@ -383,5 +388,143 @@ describe('game', () => {
     expect(headset.handle(GAME_EVENT.End)).toEqual<Emit[]>([
       { event: GAME_EVENT.EndAck },
     ])
+  })
+
+  it('acks an unload with nothing loaded', () => {
+    expect(createSimulatedHeadset(options).handle(GAME_EVENT.End)).toEqual<
+      Emit[]
+    >([{ event: GAME_EVENT.EndAck }])
+  })
+
+  it.each<[string, Parameters<typeof createSimulatedHeadset>[0], unknown]>([
+    ['busy with a loaded game', options, 'busy'],
+    ['no room scan', { ...options, roomScan: 'missing' }, 'roomNotUsable'],
+    ['no room access', { ...options, roomScan: 'noAccess' }, 'roomNotUsable'],
+    ['no clear floor', { ...options, roomNotUsable: true }, 'roomNotUsable'],
+  ])('refuses a load: %s', (name, headsetOptions, reason) => {
+    const headset = createSimulatedHeadset(headsetOptions)
+    if (name.startsWith('busy')) headset.handle(GAME_EVENT.Load, load)
+    expect(headset.handle(GAME_EVENT.Load, load)).toEqual([
+      jsonEmitted(GAME_EVENT.LoadFailed, { reason }),
+    ])
+  })
+
+  it('refuses a game that is not in the build', () => {
+    expect(
+      createSimulatedHeadset(options).handle(GAME_EVENT.Load, {
+        ...load,
+        game: 'fail-Nope',
+      }),
+    ).toEqual([jsonEmitted(GAME_EVENT.LoadFailed, { reason: 'unknownGame' })])
+  })
+
+  it('reports what is loaded, the run in progress and finished runs', () => {
+    const headset = createSimulatedHeadset(options)
+    expect(headset.handle(GAME_EVENT.StateRequest)).toEqual([
+      jsonEmitted(GAME_EVENT.State, {
+        game: null,
+        currentRunNumber: null,
+        runs: [],
+      }),
+    ])
+
+    headset.handle(GAME_EVENT.Load, load)
+    // Run 1 ends at ~1100 ms; run 2 starts at ~1200 ms.
+    collect(headset, 0, 1300, 50)
+    const [state] = headset.handle(GAME_EVENT.StateRequest)
+    expect(JSON.parse(state!.payload as string)).toMatchObject({
+      game: 'PlankObjectCatcher',
+      currentRunNumber: 2,
+      runs: [{ runNumber: 1, cutShort: false }],
+    })
+  })
+
+  it('unloads by itself and tells the console when no run starts for too long', () => {
+    const headset = createSimulatedHeadset({
+      ...options,
+      gameRunLimit: 1,
+      gameIdleUnloadMs: 2000,
+    })
+    headset.handle(GAME_EVENT.Load, load)
+
+    const emits = collect(headset, 0, 3500, 50)
+    expect(emits.map((emit) => emit.event)).toEqual([
+      GAME_EVENT.RoundStart,
+      GAME_EVENT.RoundEnd,
+      GAME_EVENT.End,
+    ])
+    expect(
+      JSON.parse(headset.handle(GAME_EVENT.StateRequest)[0]!.payload as string),
+    ).toMatchObject({ game: null })
+  })
+})
+
+describe('room scan', () => {
+  const status = (
+    access: boolean,
+    scanned: boolean | null,
+    usable: boolean | null,
+  ) => jsonEmitted(SPACE_EVENT.Status, { access, scanned, usable })
+
+  it.each<[Parameters<typeof createSimulatedHeadset>[0], Emit]>([
+    [{}, status(true, true, null)],
+    [{ roomScan: 'missing' }, status(true, false, null)],
+    [{ roomScan: 'noAccess' }, status(false, null, null)],
+  ])('answers a status request (%o)', (headsetOptions, expected) => {
+    expect(
+      createSimulatedHeadset(headsetOptions).handle(SPACE_EVENT.StatusRequest),
+    ).toEqual([expected])
+  })
+
+  it('says whether the room is usable only while a game is loaded', () => {
+    const headset = createSimulatedHeadset({ gameRunStartDelayMs: 100_000 })
+    headset.handle(GAME_EVENT.Load, {
+      game: 'PlankObjectCatcher',
+      language: 'English',
+    })
+    expect(headset.handle(SPACE_EVENT.StatusRequest)).toEqual([
+      status(true, true, true),
+    ])
+  })
+
+  it('opens Space Setup and sends the new status when it closes', () => {
+    const headset = createSimulatedHeadset({
+      roomScan: 'missing',
+      spaceSetupDurationMs: 1000,
+    })
+    expect(headset.handle(SPACE_EVENT.SetupStart)).toEqual([
+      jsonEmitted(SPACE_EVENT.SetupStartAck, { started: true }),
+    ])
+    expect(collect(headset, 0, 1200, 100)).toEqual([status(true, true, null)])
+  })
+
+  it('refuses to scan outside the waiting room: a program or a loaded game', () => {
+    const refused = [
+      jsonEmitted(SPACE_EVENT.SetupStartAck, {
+        started: false,
+        reason: 'busy',
+      }),
+    ]
+    const inProgram = createSimulatedHeadset()
+    inProgram.handle(PROGRAM_EVENT.Start, programStart)
+    expect(inProgram.handle(SPACE_EVENT.SetupStart)).toEqual(refused)
+
+    const inGame = createSimulatedHeadset({ gameRunStartDelayMs: 100_000 })
+    inGame.handle(GAME_EVENT.Load, {
+      game: 'PlankObjectCatcher',
+      language: 'English',
+    })
+    expect(inGame.handle(SPACE_EVENT.SetupStart)).toEqual(refused)
+  })
+
+  it('refuses a load while Space Setup is open', () => {
+    const headset = createSimulatedHeadset()
+    headset.handle(SPACE_EVENT.SetupStart)
+    expect(
+      headset.handle(GAME_EVENT.Load, {
+        game: 'PlankObjectCatcher',
+        language: 'English',
+      }),
+    ).toEqual([jsonEmitted(GAME_EVENT.LoadFailed, { reason: 'busy' })])
   })
 })

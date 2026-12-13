@@ -1,31 +1,30 @@
 import { io } from 'socket.io-client'
 import { CONNECTION_EVENT, ROOM_PEER_ROLE } from '@virtality/shared/types'
-import { createSimulatedHeadset, type Emit } from './simulated-headset'
+import {
+  createSimulatedHeadset,
+  type Emit,
+  type SimulatedHeadsetOptions,
+} from './simulated-headset'
 
 const TICK_MS = 100
 
 export type HeadsetConnectionOptions = {
   socketUrl: string
   roomCode: string
-  ignoreVideoStop: boolean
-  videoDurationSec?: number
+  headset: SimulatedHeadsetOptions
 }
 
 /** Joins `roomCode` as the `vr` peer and answers events with a Simulated Headset. */
 export function connectSimulatedHeadset({
   socketUrl,
   roomCode,
-  ignoreVideoStop,
-  videoDurationSec,
+  headset: headsetOptions,
 }: HeadsetConnectionOptions) {
   const tag = `[sim ${roomCode}]`
   const socket = io(socketUrl, {
     query: { roomCode, role: ROOM_PEER_ROLE.Vr },
   })
-  const headset = createSimulatedHeadset({
-    ignoreVideoStop,
-    videoDurationSec,
-  })
+  const headset = createSimulatedHeadset(headsetOptions)
 
   function send(emits: Emit[]) {
     for (const { event, payload } of emits) {

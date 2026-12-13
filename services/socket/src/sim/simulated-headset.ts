@@ -1,12 +1,17 @@
 import {
   GAME_EVENT,
   PROGRAM_EVENT,
+  SPACE_EVENT,
   VIDEO_DEVICE_STATUS,
   VIDEO_DOWNLOAD_FAILURE_REASON,
   VIDEO_EVENT,
   type ExercisePayload,
+  type GameLoadFailedPayload,
   type GameRunEndPayload,
   type GameRunStartPayload,
+  type GameStatePayload,
+  type SpaceSetupStartAckPayload,
+  type SpaceStatusPayload,
   type VideoDownloadFailedPayload,
   type VideoDownloadProgressPayload,
   type VideoLibraryStatePayload,
@@ -36,6 +41,19 @@ export type SimulatedHeadsetOptions = {
   gameRunStartDelayMs?: number
   /** A loaded game: how long a run lasts on the game's clock. */
   gameRunDurationMs?: number
+  /** Stop starting runs after this many, so the inactivity unload can fire. */
+  gameRunLimit?: number
+  /**
+   * A loaded game with no run started for this long is unloaded by the
+   * headset, which sends `onGameEnd`. Off by default.
+   */
+  gameIdleUnloadMs?: number
+  /** The room scan the headset starts with. Default `found`. */
+  roomScan?: 'found' | 'missing' | 'noAccess'
+  /** The scanned room has no clear floor for a game until it is rescanned. */
+  roomNotUsable?: boolean
+  /** How long Space Setup stays open before it closes with a fresh scan. */
+  spaceSetupDurationMs?: number
 }
 
 // ── Timing and sizes (the only place these live) ───────────────────────────
@@ -45,6 +63,9 @@ export const DOWNLOAD_DURATION_MS = 10_000
 export const PROGRESS_INTERVAL_MS = 500
 export const GAME_RUN_START_DELAY_MS = 3_000
 export const GAME_RUN_DURATION_MS = 8_000
+export const SPACE_SETUP_DURATION_MS = 5_000
+/** A `game` with this prefix is not in the build, so `onGameLoadFailed` needs no setup. */
+const UNKNOWN_GAME_PREFIX = 'fail-'
 /** The headset contract allows at most one playback progress report a second. */
 export const PLAYBACK_PROGRESS_INTERVAL_MS = 1_000
 /** Every simulated bundle reports this size; the console draws from the catalog anyway. */
@@ -132,6 +153,10 @@ type GameState = {
   /** Armed lazily by the first tick, like the rep timer. */
   nextStartAt: number | null
   runStartedAt: number | null
+  /** Runs the clock ended or the unload cut short, for `onGameState`. */
+  runs: GameRunEndPayload[]
+  /** When the last run ended, or the game loaded; for the inactivity unload. */
+  idleSince: number | null
 }
 
 function isProgramStart(
@@ -156,6 +181,18 @@ export function createSimulatedHeadset(
   const gameRunStartDelayMs =
     options.gameRunStartDelayMs ?? GAME_RUN_START_DELAY_MS
   const gameRunDurationMs = options.gameRunDurationMs ?? GAME_RUN_DURATION_MS
+  const gameRunLimit = options.gameRunLimit ?? Infinity
+  const gameIdleUnloadMs = options.gameIdleUnloadMs
+  const spaceSetupDurationMs =
+    options.spaceSetupDurationMs ?? SPACE_SETUP_DURATION_MS
+
+  const scan = {
+    access: options.roomScan !== 'noAccess',
+    scanned: (options.roomScan ?? 'found') === 'found',
+    usable: !options.roomNotUsable,
+  }
+  /** Space Setup is open: armed lazily by the first tick. */
+  let spaceSetup: { startedAt: number | null } | null = null
 
   let playback: Playback | null = null
   let game: GameState | null = null
@@ -406,19 +443,106 @@ export function createSimulatedHeadset(
     }
   }
 
+  function loadFailed(reason: GameLoadFailedPayload['reason']): Emit[] {
+    return [
+      jsonEmit(GAME_EVENT.LoadFailed, {
+        reason,
+      } satisfies GameLoadFailedPayload),
+    ]
+  }
+
+  /**
+   * Out of the waiting room: a program, a video, a scan or a loaded game.
+   * A game loads, and a scan starts, only from the waiting room.
+   */
+  function isBusy(): boolean {
+    return (
+      program.status !== 'idle' ||
+      playback !== null ||
+      spaceSetup !== null ||
+      game !== null
+    )
+  }
+
+  function spaceStatus(): Emit {
+    return jsonEmit(SPACE_EVENT.Status, {
+      access: scan.access,
+      scanned: scan.access ? scan.scanned : null,
+      usable: game ? scan.access && scan.scanned && scan.usable : null,
+    } satisfies SpaceStatusPayload)
+  }
+
+  function handleSpace(event: string): Emit[] {
+    switch (event) {
+      case SPACE_EVENT.StatusRequest:
+        return [spaceStatus()]
+      case SPACE_EVENT.SetupStart: {
+        if (isBusy()) {
+          return [
+            jsonEmit(SPACE_EVENT.SetupStartAck, {
+              started: false,
+              reason: 'busy',
+            } satisfies SpaceSetupStartAckPayload),
+          ]
+        }
+        spaceSetup = { startedAt: null }
+        return [
+          jsonEmit(SPACE_EVENT.SetupStartAck, {
+            started: true,
+          } satisfies SpaceSetupStartAckPayload),
+        ]
+      }
+      default:
+        return []
+    }
+  }
+
+  /** Space Setup closes with a fresh scan of a clear room. */
+  function tickSpace(now: number): Emit[] {
+    if (!spaceSetup) return []
+    if (spaceSetup.startedAt === null) {
+      spaceSetup.startedAt = now
+      return []
+    }
+    if (now - spaceSetup.startedAt < spaceSetupDurationMs) return []
+    spaceSetup = null
+    scan.access = true
+    scan.scanned = true
+    scan.usable = true
+    return [spaceStatus()]
+  }
+
   function handleGame(event: string, payload: unknown): Emit[] {
     switch (event) {
       case GAME_EVENT.Load: {
         const gameId = (payload as { game?: unknown } | null)?.game
         if (typeof gameId !== 'string' || !gameId) return []
+        if (isBusy()) return loadFailed('busy')
+        if (gameId.startsWith(UNKNOWN_GAME_PREFIX)) {
+          return loadFailed('unknownGame')
+        }
+        if (!scan.access || !scan.scanned || !scan.usable) {
+          return loadFailed('roomNotUsable')
+        }
         game = {
           game: gameId,
           runsStarted: 0,
           nextStartAt: null,
           runStartedAt: null,
+          runs: [],
+          idleSince: null,
         }
         return [{ event: GAME_EVENT.LoadAck }]
       }
+      case GAME_EVENT.StateRequest:
+        return [
+          jsonEmit(GAME_EVENT.State, {
+            game: game?.game ?? null,
+            currentRunNumber:
+              game?.runStartedAt != null ? game.runsStarted : null,
+            runs: game?.runs ?? [],
+          } satisfies GameStatePayload),
+        ]
       case GAME_EVENT.End: {
         const emits: Emit[] = []
         // A run still going is reported cut short before the ack (ADR 0012).
@@ -428,6 +552,7 @@ export function createSimulatedHeadset(
           )
         }
         game = null
+        // Answered even with no game loaded.
         emits.push({ event: GAME_EVENT.EndAck })
         return emits
       }
@@ -438,6 +563,19 @@ export function createSimulatedHeadset(
 
   function tickGame(now: number): Emit[] {
     if (!game) return []
+    game.idleSince ??= now
+    // No run started for too long: unload and tell the console.
+    if (
+      gameIdleUnloadMs != null &&
+      game.runStartedAt === null &&
+      now - game.idleSince >= gameIdleUnloadMs
+    ) {
+      game = null
+      return [{ event: GAME_EVENT.End }]
+    }
+    if (game.runsStarted >= gameRunLimit && game.runStartedAt === null) {
+      return []
+    }
     if (game.nextStartAt === null && game.runStartedAt === null) {
       game.nextStartAt = now + gameRunStartDelayMs
       return []
@@ -455,9 +593,12 @@ export function createSimulatedHeadset(
     }
     if (now - game.runStartedAt < gameRunDurationMs) return []
     const runNumber = game.runsStarted
+    const results = runResults(runNumber, false)
     game.runStartedAt = null
     game.nextStartAt = now + gameRunStartDelayMs
-    return [jsonEmit(GAME_EVENT.RoundEnd, runResults(runNumber, false))]
+    game.idleSince = now
+    game.runs.push(results)
+    return [jsonEmit(GAME_EVENT.RoundEnd, results)]
   }
 
   // ── Public API ───────────────────────────────────────────────────────────
@@ -469,6 +610,8 @@ export function createSimulatedHeadset(
     if (ack) return [{ event: ack }]
     const gameEmits = handleGame(event, payload)
     if (gameEmits.length > 0) return gameEmits
+    const spaceEmits = handleSpace(event)
+    if (spaceEmits.length > 0) return spaceEmits
     return handleVideo(event, payload)
   }
 
@@ -477,6 +620,7 @@ export function createSimulatedHeadset(
       ...tickProgram(now),
       ...tickDownloads(now),
       ...tickPlayback(now),
+      ...tickSpace(now),
       ...tickGame(now),
     ]
   }

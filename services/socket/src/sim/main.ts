@@ -1,5 +1,6 @@
 import { prisma } from '@virtality/db'
 import { connectSimulatedHeadset } from './headset-connection'
+import type { SimulatedHeadsetOptions } from './simulated-headset'
 import {
   createHttpClaim,
   createPairingWatcher,
@@ -21,6 +22,10 @@ const {
   SERVER_URL = 'http://localhost:8080',
   SIM_IGNORE_VIDEO_STOP,
   SIM_VIDEO_DURATION_SEC,
+  SIM_ROOM_SCAN,
+  SIM_ROOM_NOT_USABLE,
+  SIM_GAME_RUN_LIMIT,
+  SIM_GAME_IDLE_UNLOAD_SEC,
 } = process.env
 
 const ignoreVideoStop = SIM_IGNORE_VIDEO_STOP === '1'
@@ -30,6 +35,33 @@ const videoDurationSec = SIM_VIDEO_DURATION_SEC
 if (videoDurationSec !== undefined && !(videoDurationSec > 0)) {
   throw new Error('SIM_VIDEO_DURATION_SEC must be a positive number of seconds')
 }
+function positiveNumber(name: string, value: string | undefined) {
+  if (value === undefined) return undefined
+  const parsed = Number(value)
+  if (!(parsed > 0)) throw new Error(`${name} must be a positive number`)
+  return parsed
+}
+
+const ROOM_SCANS = ['found', 'missing', 'noAccess'] as const
+const roomScan = SIM_ROOM_SCAN as (typeof ROOM_SCANS)[number] | undefined
+if (roomScan !== undefined && !ROOM_SCANS.includes(roomScan)) {
+  throw new Error(`SIM_ROOM_SCAN must be one of ${ROOM_SCANS.join(', ')}`)
+}
+const gameIdleUnloadSec = positiveNumber(
+  'SIM_GAME_IDLE_UNLOAD_SEC',
+  SIM_GAME_IDLE_UNLOAD_SEC,
+)
+
+const headsetOptions: SimulatedHeadsetOptions = {
+  ignoreVideoStop,
+  videoDurationSec,
+  roomScan,
+  roomNotUsable: SIM_ROOM_NOT_USABLE === '1',
+  gameRunLimit: positiveNumber('SIM_GAME_RUN_LIMIT', SIM_GAME_RUN_LIMIT),
+  gameIdleUnloadMs:
+    gameIdleUnloadSec === undefined ? undefined : gameIdleUnloadSec * 1000,
+}
+
 const headsets: { close(): void }[] = []
 let pairingPoller: NodeJS.Timeout | undefined
 
@@ -38,8 +70,7 @@ function connect(roomCode: string) {
     connectSimulatedHeadset({
       socketUrl: SOCKET_URL,
       roomCode,
-      ignoreVideoStop,
-      videoDurationSec,
+      headset: headsetOptions,
     }),
   )
 }
