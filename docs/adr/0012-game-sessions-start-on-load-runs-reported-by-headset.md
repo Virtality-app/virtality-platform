@@ -47,6 +47,17 @@ Agreed with the VR team on #462 (CORE-453); the platform work is #480 (CORE-469)
 
 `onGameEnd` is the one event that goes both ways. Its direction tells the two meanings apart: from the console it asks for an unload, from the headset it reports one. A second reason for a headset-side unload would need a payload or an event of its own.
 
+## Amendment: pause
+
+13. **The physio can pause and resume a loaded game.** `onGamePause` is a toggle with no payload, like `programPause`: the headset pauses a running game or resumes a paused one, and answers `onGamePauseAck`. The console changes what it shows only on the ack, sends one request at a time, and stops waiting after 10 s. With no game loaded the headset ignores it. While paused, the run in progress and the inactivity unload (decision 12) stand still. The **Game Session** keeps counting, because the headset is still in use. Unload works while paused, and a run in progress is still reported cut short.
+
+| Direction         | Event            | Payload                                    |
+| ----------------- | ---------------- | ------------------------------------------ |
+| console → headset | `onGamePause`    | (none). Pause if running, resume if paused |
+| headset → console | `onGamePauseAck` | (none). The pause or resume took effect    |
+
+`onGameState` does not say whether the game is paused. A console that reloads while the game is paused shows it as running, and its next Pause resumes the game. The headset would have to add `paused` to `onGameState` to close that gap.
+
 ## Considered Options
 
 | Alternative                                                                      | Why rejected                                                                                                                                                                      |
@@ -59,6 +70,7 @@ Agreed with the VR team on #462 (CORE-453); the platform work is #480 (CORE-469)
 | Headset echoes the loaded game in `onGameLoadAck`, as a guard against old builds | Headsets are managed and updated with the VR build, so an old build that starts the wrong game isn't a case we need to handle.                                                    |
 | Console sends a session id in `onGameLoad`, echoed in `onGameState`              | Needs more from the headset, and is lost with the page. The open session in the database, keyed by headset, survives a closed tab.                                                |
 | A new `onGameUnloaded { reason }` event for the inactivity unload                | Clearer on the wire, but inactivity is the only reason today, so we kept `onGameEnd` without a payload.                                                                           |
+| `onGamePause { paused }` with the state echoed in the ack                        | A repeated or lost message could not desync the two sides, but we kept the toggle the program flow already uses on the headset.                                                   |
 
 ## Consequences
 

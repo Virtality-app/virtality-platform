@@ -91,6 +91,14 @@ export const GAME_EVENT = {
   StateRequest: 'onGameStateRequest',
   /** Headset → console, payload `GameStatePayload`. */
   State: 'onGameState',
+  /**
+   * Console → headset, no payload: a toggle, like `programPause`. Pauses a
+   * loaded game, or resumes a paused one; the headset answers `onGamePauseAck`.
+   * While paused the run clock and the inactivity unload stand still.
+   */
+  Pause: 'onGamePause',
+  /** Headset → console, no payload: the pause or resume took effect. */
+  PauseAck: 'onGamePauseAck',
   OnHit: 'onHit',
 } as const
 
@@ -228,6 +236,8 @@ export const GAME_RELAY: RelayEventMap = {
   LoadFailed: { name: GAME_EVENT.LoadFailed, payload: true },
   StateRequest: { name: GAME_EVENT.StateRequest, payload: false },
   State: { name: GAME_EVENT.State, payload: true },
+  Pause: { name: GAME_EVENT.Pause, payload: false },
+  PauseAck: { name: GAME_EVENT.PauseAck, payload: false },
 } as const satisfies Record<GameEventKey, RelayEntry>
 
 export const SPACE_RELAY = {
@@ -601,6 +611,8 @@ export type GameEventPayloads = {
   LoadFailed: [payload: GameLoadFailedPayload]
   StateRequest: []
   State: [payload: GameStatePayload]
+  Pause: []
+  PauseAck: []
 }
 
 export type SpaceEventPayloads = {

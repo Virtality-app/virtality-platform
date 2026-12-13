@@ -37,7 +37,7 @@ The socket-side module that decides what happens to one inbound event from a sea
 _Avoid_: Relay handler, per-event listener, forwarder closure
 
 **Relay Family**:
-One of the per-domain `RelayEventMap`s in shared (`PROGRAM_RELAY`, `CASTING_RELAY`, `DEVICE_RELAY`, `VIDEO_RELAY`) that the **Relay** table is built from. `GAME_RELAY` carries Game Sessions (`onGameLoad`, `onRoundStart`, `onRoundEnd`, `onGameState`) and `SPACE_RELAY` the headset's room scan (`spaceStatus`, `spaceSetupStart`); both are registered.
+One of the per-domain `RelayEventMap`s in shared (`PROGRAM_RELAY`, `CASTING_RELAY`, `DEVICE_RELAY`, `VIDEO_RELAY`) that the **Relay** table is built from. `GAME_RELAY` carries Game Sessions (`onGameLoad`, `onGamePause`, `onRoundStart`, `onRoundEnd`, `onGameState`) and `SPACE_RELAY` the headset's room scan (`spaceStatus`, `spaceSetupStart`); both are registered.
 _Avoid_: Event group, relay category, event map (when the merged table is meant)
 
 **Presence Check**:
