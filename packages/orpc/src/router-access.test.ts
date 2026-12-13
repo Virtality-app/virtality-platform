@@ -79,6 +79,7 @@ const SIGNED_IN: Record<string, string[]> = {
     'interrupt',
     'list',
     'listRecent',
+    'openGameSessions',
     'recordGameRun',
     'startFromAck',
     'startGame',

@@ -150,6 +150,7 @@ function seed() {
         gameId: 'game-1',
         gameTitle: 'Plank Object Catcher',
         gameKey: 'PlankObjectCatcher',
+        deviceId: 'device-a',
         startedAt: t0,
         endedAt: null,
         endReason: null,
@@ -426,6 +427,12 @@ const CASES: Case[] = [
     name: "A's game session",
     input: { sessionId: 'session-a-game', endReason: 'STOPPED' },
     refusal: 'NOT_FOUND',
+  },
+  {
+    path: 'patientSession.openGameSessions',
+    name: "A's open game session on A's headset",
+    input: { deviceId: 'device-a' },
+    refusal: 'nothing',
   },
   {
     path: 'patientSessionData.upsertMany',

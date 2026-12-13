@@ -21,8 +21,10 @@ import {
 import {
   GAME_SESSION_END_REASONS,
   endGamePatientSession,
+  findOpenGameSessionsOnDevice,
   recordGameRun,
   startGamePatientSession,
+  type GameSessionEndReason,
 } from './session-game.ts'
 import { isBillingGateEnforced } from './billing-gate.ts'
 import { loadEntitlementStandingForSession } from './entitlement-clock.ts'
@@ -452,8 +454,8 @@ const StartGameSessionSchema = z.object({
   patientId: z.string(),
   /** The Game's catalog id (`game.list` → `id`), not its Game ID. */
   gameId: z.string(),
-  // The socket room the game runs in (the headset's deviceId). Logged, not
-  // stored, like `startFromAck`.
+  // The socket room the game runs in (the headset's deviceId). Stored, so a
+  // reloaded console can find the open session on that headset.
   roomCode: z.string().optional(),
 })
 
@@ -486,7 +488,7 @@ const startGameSession = authed
         },
       },
       user.id,
-      input,
+      { ...input, deviceId: input.roomCode },
     )
 
     if (!alreadyStarted) {
@@ -574,8 +576,15 @@ const EndGameSessionSchema = z.object({
   endReason: z.enum(GAME_SESSION_END_REASONS),
 })
 
+const GAME_END_REASON_PROPERTY = {
+  STOPPED: 'stopped',
+  INTERRUPTED: 'interrupted',
+  TIMED_OUT: 'timed_out',
+} as const satisfies Record<GameSessionEndReason, string>
+
 // Ends a Game Session: `STOPPED` on `onGameEndAck`, `INTERRUPTED` when the
-// headset is lost. Ending a session that already ended changes nothing.
+// headset is lost, `TIMED_OUT` when the headset unloaded it for inactivity.
+// Ending a session that already ended changes nothing.
 const endGameSession = authed
   .route({ path: '/patient-session/end-game', method: 'POST' })
   .input(EndGameSessionSchema)
@@ -600,7 +609,7 @@ const endGameSession = authed
         properties: {
           patient_session_id: result.session.id,
           game_id: result.gameKey,
-          end_reason: input.endReason === 'STOPPED' ? 'stopped' : 'interrupted',
+          end_reason: GAME_END_REASON_PROPERTY[input.endReason],
           run_count: result.runCount,
           duration_sec: result.durationSec,
         },
@@ -608,6 +617,25 @@ const endGameSession = authed
     }
 
     return result.session
+  })
+
+const OpenGameSessionsSchema = z.object({
+  /** The headset, which is also its socket room code. */
+  deviceId: z.string().min(1),
+})
+
+// The caller's Game Sessions still open on a headset, newest first, so a
+// reloaded console can reconcile them with what the headset has loaded.
+const openGameSessions = authed
+  .route({ path: '/patient-session/open-game-sessions', method: 'GET' })
+  .input(OpenGameSessionsSchema)
+  .handler(async ({ context, input }) => {
+    const { prisma, user } = context
+    return findOpenGameSessionsOnDevice(
+      { patientSession: prisma.patientSession },
+      user.id,
+      input,
+    )
   })
 
 const SyncSessionWorkingCopySchema = z.object({
@@ -649,5 +677,6 @@ export const patientSession = {
   startGame: startGameSession,
   recordGameRun: recordGameRunProcedure,
   endGame: endGameSession,
+  openGameSessions,
   syncWorkingCopy,
 }

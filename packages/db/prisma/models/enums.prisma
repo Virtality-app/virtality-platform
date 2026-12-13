@@ -43,8 +43,11 @@ enum ImmersiveSessionEndReason {
 enum GameSessionEndReason {
   /// `onGameEndAck` after the physio unloaded the game.
   STOPPED
-  /// The headset left the room and did not come back.
+  /// The headset left the room and did not come back, or the console found
+  /// the session no longer matched what the headset had loaded.
   INTERRUPTED
+  /// The headset unloaded the game itself because the patient was inactive.
+  TIMED_OUT
 }
 
 /// Publication state of a Game in the Adminboard catalog.

@@ -45,7 +45,9 @@ export type ImmersiveSessionEndReason =
   | 'stopped'
   | 'time_limit'
   | 'interrupted'
-export type GameSessionEndReason = 'stopped' | 'interrupted'
+export type GameSessionEndReason = 'stopped' | 'interrupted' | 'timed_out'
+/** Why the headset refused to load a Game (`onGameLoadFailed`). */
+export type GameLoadFailedReason = 'busy' | 'unknown_game' | 'room_not_usable'
 
 export type ClientEventPayloadMap = {
   console_session_started: Record<string, never>
@@ -127,6 +129,11 @@ export type ClientEventPayloadMap = {
   immersive_video_download_requested: { video_id: string }
   /** The physio pressed Load on a Game; the session only opens once the headset confirms. `game_id` is the Game ID. */
   game_load_requested: { game_id: string }
+  /**
+   * The headset refused a Load (`onGameLoadFailed`), so no session opened.
+   * Failed setups leave no Game Session, so this is where they are counted.
+   */
+  game_load_failed: { game_id: string; reason: GameLoadFailedReason }
 }
 
 export type ServerEventPayloadMap = {
@@ -239,6 +246,7 @@ const clientEventNames: Record<ClientEventName, true> = {
   immersive_video_play_requested: true,
   immersive_video_download_requested: true,
   game_load_requested: true,
+  game_load_failed: true,
 }
 
 /** Runtime list of client event names, for validating events the API receives. */

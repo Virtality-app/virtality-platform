@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   endGamePatientSession,
+  findOpenGameSessionsOnDevice,
   recordGameRun,
   startGamePatientSession,
   type GameRunInput,
@@ -81,6 +82,7 @@ describe('startGamePatientSession', () => {
             gameId: 'game-1',
             gameTitle: 'Plank Object Catcher',
             gameKey: 'PlankObjectCatcher',
+            deviceId: null,
           },
         },
       },
@@ -90,6 +92,19 @@ describe('startGamePatientSession', () => {
       gameKey: 'PlankObjectCatcher',
       alreadyStarted: false,
     })
+  })
+
+  it('stores the headset the game runs on', async () => {
+    const deps = startDeps()
+
+    await startGamePatientSession(deps, 'user-1', {
+      ...startInput,
+      deviceId: 'device-1',
+    })
+
+    expect(
+      deps.patientSession.create.mock.calls[0]![0].data.sessionGame.create,
+    ).toMatchObject({ deviceId: 'device-1' })
   })
 
   it('refuses a patient the caller does not own, before anything else', async () => {
@@ -440,6 +455,27 @@ describe('endGamePatientSession', () => {
     })
   })
 
+  it('completes the session when the headset unloads it for inactivity', async () => {
+    const deps = endDeps(foundSession())
+
+    await endGamePatientSession(
+      deps,
+      'user-1',
+      { sessionId: 'session-1', endReason: 'TIMED_OUT' },
+      now,
+    )
+
+    expect(deps.patientSession.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          status: 'COMPLETED',
+          completedAt: now,
+          sessionGame: { update: { endedAt: now, endReason: 'TIMED_OUT' } },
+        },
+      }),
+    )
+  })
+
   it('keeps a session with no runs and counts zero runs', async () => {
     const deps = endDeps(foundSession())
 
@@ -526,5 +562,31 @@ describe('endGamePatientSession', () => {
       ),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
     expect(deps.patientSession.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('findOpenGameSessionsOnDevice', () => {
+  it("asks for the caller's open game sessions on the headset, newest first", async () => {
+    const open = [
+      { id: 'session-2', patientId: 'patient-1', sessionGame: null },
+    ]
+    const deps = {
+      patientSession: { findMany: vi.fn().mockResolvedValue(open) },
+    }
+
+    const result = await findOpenGameSessionsOnDevice(deps, 'user-1', {
+      deviceId: 'device-1',
+    })
+
+    expect(result).toBe(open)
+    const args = deps.patientSession.findMany.mock.calls[0]![0]
+    expect(args.where).toEqual({
+      kind: 'GAME',
+      status: 'ACTIVE',
+      deletedAt: null,
+      patient: { userId: 'user-1' },
+      sessionGame: { is: { deviceId: 'device-1', endedAt: null } },
+    })
+    expect(args.orderBy).toEqual({ createdAt: 'desc' })
   })
 })

@@ -45,13 +45,16 @@ model SessionImmersiveVideo {
 
 /// The game played in one Game Session. Title and Game ID are copied at start
 /// so history survives the game leaving the catalog. Opened by `onGameLoadAck`,
-/// closed by unload (STOPPED) or a lost headset (INTERRUPTED).
+/// closed by unload (STOPPED), a lost headset (INTERRUPTED) or the headset's
+/// inactivity unload (TIMED_OUT). `deviceId` is the headset the game runs on,
+/// so a reloaded console can find the open session again.
 model SessionGame {
   id               String                @id @default(cuid())
   patientSessionId String                @unique
   gameId           String?
   gameTitle        String
   gameKey          String
+  deviceId         String?
   startedAt        DateTime              @default(now()) @db.Timestamp(6)
   endedAt          DateTime?             @db.Timestamp(6)
   endReason        GameSessionEndReason?
@@ -61,6 +64,7 @@ model SessionGame {
   runs           GameRun[]
 
   @@index([gameId])
+  @@index([deviceId, endedAt])
 }
 
 /// One Game Run (the wire's "round") in a Game Session, as the headset

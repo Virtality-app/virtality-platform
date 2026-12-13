@@ -3,7 +3,11 @@ import type { GameState } from '@virtality/db'
 import type { GameRunEndPayload } from '@virtality/shared/types'
 import { ownedSessionWhere } from './caller-scope.ts'
 
-export const GAME_SESSION_END_REASONS = ['STOPPED', 'INTERRUPTED'] as const
+export const GAME_SESSION_END_REASONS = [
+  'STOPPED',
+  'INTERRUPTED',
+  'TIMED_OUT',
+] as const
 
 export type GameSessionEndReason = (typeof GAME_SESSION_END_REASONS)[number]
 
@@ -52,7 +56,12 @@ type StartGameDelegates<TPatientSession extends ExistingGameSession> = {
         kind: 'GAME'
         status: 'ACTIVE'
         sessionGame: {
-          create: { gameId: string; gameTitle: string; gameKey: string }
+          create: {
+            gameId: string
+            gameTitle: string
+            gameKey: string
+            deviceId: string | null
+          }
         }
       }
       include: { sessionGame: true }
@@ -77,7 +86,8 @@ function isUniqueViolation(error: unknown): boolean {
 /**
  * Opens a Game Session once the headset confirms the game has loaded
  * (`onGameLoadAck`). The game's title and Game ID are copied onto the session
- * so its history survives the game leaving the catalog.
+ * so its history survives the game leaving the catalog. `deviceId` is the
+ * headset it runs on, so a reloaded console can find the session again.
  *
  * Starting again with an id that is already this patient's game session
  * returns that session before any gate runs, so a retry cannot fail on a
@@ -89,7 +99,7 @@ export async function startGamePatientSession<
 >(
   deps: StartGameDelegates<TPatientSession>,
   userId: string,
-  input: { id: string; patientId: string; gameId: string },
+  input: { id: string; patientId: string; gameId: string; deviceId?: string },
 ): Promise<{
   session: TPatientSession
   gameKey: string
@@ -164,6 +174,7 @@ export async function startGamePatientSession<
             gameId: game.id,
             gameTitle: game.title,
             gameKey: game.gameKey,
+            deviceId: input.deviceId ?? null,
           },
         },
       },
@@ -338,9 +349,10 @@ type EndGameDelegates<TSession extends FoundGameSession> = SessionLock & {
 }
 
 /**
- * Ends a Game Session: the physio unloaded the game (STOPPED) or the headset
- * was lost (INTERRUPTED). A lost headset leaves it INTERRUPTED with no
- * completion time, like an exercise session; an unload completes it.
+ * Ends a Game Session: the physio unloaded the game (STOPPED), the headset
+ * was lost (INTERRUPTED), or the headset unloaded it because the patient was
+ * inactive (TIMED_OUT). A lost headset leaves it INTERRUPTED with no
+ * completion time, like an exercise session; the other two complete it.
  * `endedAt` is set either way. Ending a session that already ended changes
  * nothing and reports `alreadyEnded`, so a repeated ack or a late disconnect
  * cannot overwrite how it ended.
@@ -411,4 +423,87 @@ export async function endGamePatientSession<TSession extends FoundGameSession>(
     durationSec,
     alreadyEnded: false,
   }
+}
+
+/** An open Game Session as a reloaded console needs it to pick it back up. */
+export type OpenGameSession = {
+  id: string
+  patientId: string
+  sessionGame: {
+    gameId: string | null
+    gameKey: string
+    gameTitle: string
+    startedAt: Date
+    runs: GameRunInput[]
+  } | null
+}
+
+type OpenGameSessionDelegates<TSession extends OpenGameSession> = {
+  patientSession: {
+    findMany: (args: {
+      where: {
+        kind: 'GAME'
+        status: 'ACTIVE'
+        deletedAt: null
+        patient: { userId: string }
+        sessionGame: { is: { deviceId: string; endedAt: null } }
+      }
+      orderBy: { createdAt: 'desc' }
+      select: typeof openGameSessionSelect
+    }) => Promise<TSession[]>
+  }
+}
+
+const gameRunSelect = {
+  runNumber: true,
+  score: true,
+  level: true,
+  bestCombo: true,
+  cubesPlaced: true,
+  bombsDefused: true,
+  bombsExploded: true,
+  runSec: true,
+  plankSec: true,
+  cutShort: true,
+} as const
+
+const openGameSessionSelect = {
+  id: true,
+  patientId: true,
+  sessionGame: {
+    select: {
+      gameId: true,
+      gameKey: true,
+      gameTitle: true,
+      startedAt: true,
+      runs: { orderBy: { runNumber: 'asc' }, select: gameRunSelect },
+    },
+  },
+} as const
+
+/**
+ * The caller's Game Sessions still open on a headset, newest first. Normally
+ * there is at most one; more means a console went away without closing them.
+ * The console compares them with what the headset says is loaded
+ * (`onGameState`) and the headset wins: it picks up the newest one if the
+ * game matches and closes the rest.
+ */
+export async function findOpenGameSessionsOnDevice<
+  TSession extends OpenGameSession,
+>(
+  deps: OpenGameSessionDelegates<TSession>,
+  userId: string,
+  input: { deviceId: string },
+): Promise<TSession[]> {
+  return deps.patientSession.findMany({
+    where: {
+      kind: 'GAME',
+      status: 'ACTIVE',
+      deletedAt: null,
+      ...ownedSessionWhere(userId),
+      sessionGame: { is: { deviceId: input.deviceId, endedAt: null } },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: openGameSessionSelect,
+  })
 }
