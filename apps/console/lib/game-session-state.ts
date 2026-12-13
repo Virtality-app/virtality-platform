@@ -21,6 +21,11 @@ export type GameSessionState = {
   currentRunNumber: number | null
   /** Finished **Game Runs**, in run order. */
   runs: GameRunEndPayload[]
+  /**
+   * When a session picked back up after a reload started (epoch ms), so its
+   * timer counts from there. `null` for a session this page opened.
+   */
+  sessionStartedAt: number | null
 }
 
 export type GameSessionAction =
@@ -33,6 +38,21 @@ export type GameSessionAction =
   | { type: 'reconnecting' }
   | { type: 'reconnected' }
   | { type: 'ended' }
+  /** A reloaded console picked up the session the headset is still running. */
+  | {
+      type: 'resumed'
+      gameKey: string
+      gameTitle: string
+      sessionStartedAt: number
+      currentRunNumber: number | null
+      runs: GameRunEndPayload[]
+    }
+  /** The headset said where it is (`onGameState`) after rejoining. */
+  | {
+      type: 'headsetSynced'
+      currentRunNumber: number | null
+      runs: GameRunEndPayload[]
+    }
 
 export const initialGameSessionState: GameSessionState = {
   status: 'idle',
@@ -42,6 +62,7 @@ export const initialGameSessionState: GameSessionState = {
   reconnecting: false,
   currentRunNumber: null,
   runs: [],
+  sessionStartedAt: null,
 }
 
 export function isGameSessionActive(status: GameSessionStatus): boolean {
@@ -90,17 +111,42 @@ export function reduceGameSession(
       return { ...state, currentRunNumber: action.runNumber }
     case 'runEnded': {
       if (!isGameLoaded(state.status)) return state
-      const others = state.runs.filter(
-        (run) => run.runNumber !== action.run.runNumber,
-      )
       return {
         ...state,
         currentRunNumber:
           state.currentRunNumber === action.run.runNumber
             ? null
             : state.currentRunNumber,
-        runs: [...others, action.run].sort((a, b) => a.runNumber - b.runNumber),
+        runs: mergeRuns(state.runs, [action.run]),
       }
     }
+    case 'resumed':
+      if (state.status !== 'idle') return state
+      return {
+        ...initialGameSessionState,
+        status: 'loaded',
+        gameKey: action.gameKey,
+        gameTitle: action.gameTitle,
+        sessionStartedAt: action.sessionStartedAt,
+        currentRunNumber: action.currentRunNumber,
+        runs: mergeRuns([], action.runs),
+      }
+    case 'headsetSynced':
+      if (!isGameLoaded(state.status)) return state
+      return {
+        ...state,
+        currentRunNumber: action.currentRunNumber,
+        runs: mergeRuns(state.runs, action.runs),
+      }
   }
+}
+
+/** Runs by run number, in order; a run reported again replaces the old one. */
+function mergeRuns(
+  runs: GameRunEndPayload[],
+  incoming: GameRunEndPayload[],
+): GameRunEndPayload[] {
+  const byNumber = new Map(runs.map((run) => [run.runNumber, run]))
+  for (const run of incoming) byNumber.set(run.runNumber, run)
+  return [...byNumber.values()].sort((a, b) => a.runNumber - b.runNumber)
 }

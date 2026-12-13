@@ -115,7 +115,8 @@
       "bestLevel": "Highest level:",
       "endReason": {
         "STOPPED": "Stopped by therapist",
-        "INTERRUPTED": "Connection lost"
+        "INTERRUPTED": "Connection lost",
+        "TIMED_OUT": "Ended for inactivity"
       },
       "runsTitle": "Runs",
       "columns": {

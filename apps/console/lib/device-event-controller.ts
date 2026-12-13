@@ -6,11 +6,13 @@ import {
   CASTING_EVENT,
   CONNECTION_EVENT,
   VIDEO_EVENT,
+  SPACE_EVENT,
   type ProgramEventPayloads,
   type DeviceEventPayloads,
   type GameEventPayloads,
   type CastingEventPayloads,
   type VideoEventPayloads,
+  type SpaceEventPayloads,
   type DeviceStatusResponse,
 } from '@virtality/shared/types'
 
@@ -115,6 +117,7 @@ export type DeviceEmitter = {
   game: EmitterGroup<typeof GAME_EVENT, GameEventPayloads>
   casting: EmitterGroup<typeof CASTING_EVENT, CastingEventPayloads>
   video: EmitterGroup<typeof VIDEO_EVENT, VideoEventPayloads>
+  space: EmitterGroup<typeof SPACE_EVENT, SpaceEventPayloads>
   checkDeviceStatus: (ack: (res: DeviceStatusResponse) => void) => void
 }
 
@@ -146,6 +149,7 @@ export function createDeviceEmitter(socket: Socket): DeviceEmitter {
     game: createEmitterGroup(socket, GAME_EVENT),
     casting: createEmitterGroup(socket, CASTING_EVENT),
     video: createEmitterGroup(socket, VIDEO_EVENT),
+    space: createEmitterGroup(socket, SPACE_EVENT),
     checkDeviceStatus: (ack) =>
       socket.emit(CONNECTION_EVENT.DEVICE_STATUS, null, ack),
   } as DeviceEmitter

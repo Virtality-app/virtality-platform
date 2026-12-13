@@ -2,7 +2,7 @@ import { generateUUID } from '@virtality/shared/utils'
 import type { GameRunEndPayload } from '@virtality/shared/types'
 
 /** Mirrors the server's `endGame` reasons. */
-export type GameSessionEndReason = 'STOPPED' | 'INTERRUPTED'
+export type GameSessionEndReason = 'STOPPED' | 'INTERRUPTED' | 'TIMED_OUT'
 
 export type GameSessionRecorderDeps = {
   start: (input: { id: string; gameId: string }) => Promise<unknown>
@@ -74,6 +74,37 @@ export function createGameSessionRecorder(deps: GameSessionRecorderDeps) {
         }
       })
       return opened.id
+    },
+
+    /**
+     * Carries on with a session an earlier page opened (a reload mid-game).
+     * It already exists on the server, so nothing is started.
+     */
+    adopt(sessionId: string): boolean {
+      if (session) return false
+      session = { id: sessionId, dead: false, runKeys: new Set() }
+      return true
+    },
+
+    /**
+     * Closes sessions this page never held: ones a console left open that
+     * the headset is no longer running.
+     */
+    closeStale(sessionIds: string[]) {
+      if (sessionIds.length === 0) return
+      enqueue(async () => {
+        try {
+          for (const sessionId of sessionIds) {
+            try {
+              await deps.end({ sessionId, endReason: 'INTERRUPTED' })
+            } catch (error) {
+              deps.onError?.(error)
+            }
+          }
+        } finally {
+          deps.onSettled()
+        }
+      })
     },
 
     /** A finished run. Dropped when no session is open; repeats are saved once. */

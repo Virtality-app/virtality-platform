@@ -12,6 +12,7 @@ import { summarizeGameRuns } from '@virtality/shared/utils'
 import { usePatientDashboard } from '@/context/patient-dashboard-context'
 import { useGameSession, type GameLoadRequest } from '@/hooks/use-game-session'
 import { useImmersiveSessionTimer } from '@/hooks/use-immersive-session-timer'
+import { useRoomScan, type RoomScan } from '@/hooks/use-room-scan'
 import type { GameSessionState } from '@/lib/game-session-state'
 
 type GameListData = NonNullable<ReturnType<typeof useGameList>['data']>
@@ -36,6 +37,8 @@ export type GameSessionValue = {
   unload: () => void
   /** After a silent unload: close the session as interrupted. */
   closeSession: () => void
+  /** The headset's room scan, for games that need one. */
+  roomScan: RoomScan
 }
 
 const GameSessionContext = createContext<GameSessionValue | null>(null)
@@ -45,12 +48,14 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const { data, isSuccess, isLoading, isError, refetch } = useGameList()
   const games = useMemo(() => data?.games ?? [], [data?.games])
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null)
+  const roomScan = useRoomScan(dashboard.selectedDevice)
   const { state, load, unload, closeSession } = useGameSession(
     dashboard.selectedDevice,
     patientId,
   )
   const sessionElapsedSec = useImmersiveSessionTimer(
     state.status === 'loaded' || state.status === 'unloading',
+    state.sessionStartedAt,
   )
 
   const value: GameSessionValue = {
@@ -69,6 +74,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     load,
     unload,
     closeSession,
+    roomScan,
   }
 
   return (

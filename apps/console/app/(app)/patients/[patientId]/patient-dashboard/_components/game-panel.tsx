@@ -15,9 +15,12 @@ import { useClientT } from '@/i18n/use-client-t'
 import { cn } from '@/lib/utils'
 import { useGameSessionContext } from '@/context/game-session-context'
 import { formatSessionTimer } from '@/lib/immersive-video-status'
+import { GameRescanConfirmDialog } from './game-rescan-confirm-dialog'
+import { GameRoomScan } from './game-room-scan'
 import { GameRunList } from './game-run-list'
 import { GameSummaryFigures } from './game-summary-figures'
 import { GameThumbnail } from './game-thumbnail'
+import { useWaitingRoomRescan } from './use-waiting-room-rescan'
 
 /**
  * The Games mode view: the chosen game, and while one is loaded the session
@@ -40,11 +43,17 @@ export function GamePanel({
     summary,
     unload,
     closeSession,
+    roomScan,
   } = useGameSessionContext()
   const game = activeGame ?? selectedGame
   const loading = state.status === 'loading'
   const unloading = state.status === 'unloading'
   const active = state.status !== 'idle'
+  const rescan = useWaitingRoomRescan({
+    status: state.status,
+    unload,
+    roomScan,
+  })
   const statusLabel = state.reconnecting
     ? t('game.status.reconnecting')
     : loading
@@ -89,9 +98,6 @@ export function GamePanel({
                 </p>
               ) : null}
               <div className='flex flex-wrap items-center gap-2'>
-                {game?.needsRoomScan ? (
-                  <Badge variant='outline'>{t('game.needsRoomScan')}</Badge>
-                ) : null}
                 {active ? (
                   <Badge variant='outline' aria-live='polite'>
                     {loading ? (
@@ -103,6 +109,14 @@ export function GamePanel({
               </div>
             </div>
           </div>
+
+          {game?.needsRoomScan ? (
+            <GameRoomScan
+              roomScan={roomScan}
+              scanDisabled={loading || unloading}
+              onScan={rescan.requestScan}
+            />
+          ) : null}
 
           {unloading && state.unresponsive ? (
             <div className='flex flex-wrap items-center gap-2' role='alert'>
@@ -128,6 +142,12 @@ export function GamePanel({
           ) : null}
         </CardContent>
       </Card>
+      <GameRescanConfirmDialog
+        open={rescan.confirmOpen}
+        runInProgress={state.currentRunNumber != null}
+        onConfirm={rescan.confirm}
+        onCancel={rescan.cancel}
+      />
       {children}
     </div>
   )

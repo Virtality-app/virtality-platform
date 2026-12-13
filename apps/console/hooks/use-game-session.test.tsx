@@ -15,18 +15,29 @@ const mocks = vi.hoisted(() => ({
   end: vi.fn(),
   invalidate: vi.fn(),
   notifyError: vi.fn(),
+  notifyInfo: vi.fn(),
+  openGameSessions: vi.fn(),
+  track: vi.fn(),
 }))
 
 vi.mock('@virtality/react-query', () => ({
   getQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
   useORPC: () => ({
-    patientSession: { list: { key: () => ['patientSession', 'list'] } },
+    patientSession: {
+      list: { key: () => ['patientSession', 'list'] },
+      openGameSessions: { call: mocks.openGameSessions },
+    },
   }),
   useStartGameSession: () => ({ mutateAsync: mocks.start }),
   useRecordGameRun: () => ({ mutateAsync: mocks.record }),
   useEndGameSession: () => ({ mutateAsync: mocks.end }),
 }))
-vi.mock('@/lib/notify', () => ({ notify: { error: mocks.notifyError } }))
+vi.mock('@/lib/notify', () => ({
+  notify: { error: mocks.notifyError, info: mocks.notifyInfo },
+}))
+vi.mock('@/lib/analytics-contract', () => ({
+  trackAnalyticsEvent: mocks.track,
+}))
 
 const run = (runNumber: number, cutShort = false) => ({
   runNumber,
@@ -43,9 +54,9 @@ const run = (runNumber: number, cutShort = false) => ({
 
 function makeDevice(id = 'device-1') {
   const socket = Object.assign(new EventEmitter(), { connected: true })
-  const game = { Load: vi.fn(), End: vi.fn() }
+  const game = { Load: vi.fn(), End: vi.fn(), StateRequest: vi.fn() }
   const device = {
-    data: { id },
+    data: { id, deviceId: `room-${id}` },
     socket,
     events: { game },
   } as unknown as VRDevice
@@ -69,6 +80,7 @@ beforeEach(() => {
   mocks.start.mockResolvedValue({})
   mocks.record.mockResolvedValue({})
   mocks.end.mockResolvedValue({})
+  mocks.openGameSessions.mockResolvedValue([])
 })
 
 afterEach(async () => {
@@ -156,19 +168,176 @@ describe('useGameSession', () => {
     expect(mocks.record).not.toHaveBeenCalled()
   })
 
-  it('ends the session INTERRUPTED when the headset leaves', async () => {
-    const { result, socket } = setup()
+  it('closes the session TIMED_OUT when the headset unloads it for inactivity', async () => {
+    const { result, socket, game } = setup()
     act(() => void result.current.load(request))
     act(() => void socket.emit('onGameLoadAck'))
-    act(() => void socket.emit('onRoundEnd', JSON.stringify(run(1))))
-    act(() => void socket.emit('memberLeft'))
+    act(() => {
+      socket.emit('onRoundEnd', JSON.stringify(run(1, true)))
+      socket.emit('onGameEnd')
+    })
 
     await waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1))
     expect(mocks.end).toHaveBeenCalledWith(
-      expect.objectContaining({ endReason: 'INTERRUPTED' }),
+      expect.objectContaining({ endReason: 'TIMED_OUT' }),
     )
     expect(mocks.record).toHaveBeenCalledTimes(1)
+    expect(mocks.notifyInfo).toHaveBeenCalledWith({
+      key: 'game.timedOut',
+      ns: 'patient-dashboard',
+    })
+    expect(game.End).not.toHaveBeenCalled()
     expect(result.current.state.status).toBe('idle')
+  })
+
+  it('ignores a headset-sent onGameEnd while nothing is loaded', () => {
+    const { result, socket } = setup()
+    act(() => void result.current.load(request))
+    act(() => void socket.emit('onGameEnd'))
+    expect(result.current.state.status).toBe('loading')
+    expect(mocks.notifyInfo).not.toHaveBeenCalled()
+  })
+
+  it('says why at once when the headset refuses the load, and opens nothing', () => {
+    const { result, socket, game } = setup()
+    act(() => void result.current.load(request))
+    act(
+      () =>
+        void socket.emit(
+          'onGameLoadFailed',
+          JSON.stringify({ reason: 'roomNotUsable' }),
+        ),
+    )
+
+    expect(result.current.state.status).toBe('idle')
+    expect(mocks.notifyError).toHaveBeenCalledWith({
+      key: 'game.loadRefused.roomNotUsable',
+      ns: 'patient-dashboard',
+    })
+    expect(mocks.track).toHaveBeenCalledWith('game_load_failed', {
+      game_id: 'PlankObjectCatcher',
+      reason: 'room_not_usable',
+    })
+    expect(mocks.start).not.toHaveBeenCalled()
+    expect(game.End).not.toHaveBeenCalled()
+  })
+
+  it('stores the headset on the session it opens', async () => {
+    const { result, socket } = setup()
+    act(() => void result.current.load(request))
+    act(() => void socket.emit('onGameLoadAck'))
+
+    await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1))
+    expect(mocks.start).toHaveBeenCalledWith(
+      expect.objectContaining({ roomCode: 'room-device-1' }),
+    )
+  })
+
+  it('asks the headset what it has loaded on mount and when it rejoins', () => {
+    const { socket, game } = setup()
+    expect(game.StateRequest).toHaveBeenCalledTimes(1)
+    act(() => void socket.emit('roomComplete'))
+    expect(game.StateRequest).toHaveBeenCalledTimes(2)
+  })
+
+  describe('after a reload', () => {
+    const openSession = {
+      id: 'session-open',
+      patientId: 'patient-1',
+      sessionGame: {
+        gameId: 'cat-1',
+        gameKey: 'PlankObjectCatcher',
+        gameTitle: 'Plank Object Catcher',
+        startedAt: new Date(1_000).toISOString(),
+        runs: [{ runNumber: 1 }],
+      },
+    }
+    const gameState = (game: string | null, runs = [run(1), run(2)]) =>
+      JSON.stringify({ game, currentRunNumber: game ? 3 : null, runs })
+
+    it('picks up the open session and saves the runs it missed', async () => {
+      mocks.openGameSessions.mockResolvedValue([openSession])
+      const { result, socket } = setup()
+
+      act(
+        () => void socket.emit('onGameState', gameState('PlankObjectCatcher')),
+      )
+
+      await waitFor(() => expect(result.current.state.status).toBe('loaded'))
+      expect(mocks.openGameSessions).toHaveBeenCalledWith({
+        deviceId: 'room-device-1',
+      })
+      expect(result.current.state).toMatchObject({
+        gameKey: 'PlankObjectCatcher',
+        gameTitle: 'Plank Object Catcher',
+        currentRunNumber: 3,
+        sessionStartedAt: 1_000,
+      })
+      expect(result.current.state.runs).toHaveLength(2)
+      await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(1))
+      expect(mocks.record).toHaveBeenCalledWith({
+        sessionId: 'session-open',
+        run: run(2),
+      })
+      expect(mocks.start).not.toHaveBeenCalled()
+
+      // It is this page's session now: an unload closes it.
+      act(() => result.current.unload())
+      act(() => void socket.emit('onGameEndAck'))
+      await waitFor(() =>
+        expect(mocks.end).toHaveBeenCalledWith({
+          sessionId: 'session-open',
+          endReason: 'STOPPED',
+        }),
+      )
+    })
+
+    it('closes a session the headset is no longer running', async () => {
+      mocks.openGameSessions.mockResolvedValue([openSession])
+      const { result, socket, game } = setup()
+
+      act(() => void socket.emit('onGameState', gameState(null, [])))
+
+      await waitFor(() =>
+        expect(mocks.end).toHaveBeenCalledWith({
+          sessionId: 'session-open',
+          endReason: 'INTERRUPTED',
+        }),
+      )
+      expect(game.End).not.toHaveBeenCalled()
+      expect(result.current.state.status).toBe('idle')
+    })
+
+    it('unloads a game that has no open session, and saves nothing', async () => {
+      const { result, socket, game } = setup()
+
+      act(
+        () => void socket.emit('onGameState', gameState('PlankObjectCatcher')),
+      )
+
+      await waitFor(() => expect(game.End).toHaveBeenCalledTimes(1))
+      expect(mocks.end).not.toHaveBeenCalled()
+      expect(mocks.record).not.toHaveBeenCalled()
+      expect(result.current.state.status).toBe('idle')
+    })
+
+    it('holds a load until the check is done', async () => {
+      let answer!: (value: unknown) => void
+      mocks.openGameSessions.mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      )
+      const { result, socket, game } = setup()
+      act(() => void socket.emit('onGameState', gameState(null, [])))
+
+      let sent = true
+      act(() => void (sent = result.current.load(request)))
+      expect(sent).toBe(false)
+      expect(game.Load).not.toHaveBeenCalled()
+
+      await act(async () => answer([]))
+      act(() => void (sent = result.current.load(request)))
+      expect(sent).toBe(true)
+    })
   })
 
   it('tells the physio and unloads when the server refuses the start', async () => {
@@ -248,6 +417,77 @@ describe('useGameSession', () => {
       await waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1))
       expect(mocks.end).toHaveBeenCalledWith(
         expect.objectContaining({ endReason: 'INTERRUPTED' }),
+      )
+      expect(result.current.state.status).toBe('idle')
+    })
+
+    it('waits for a headset that drops mid-game, and carries on when it rejoins with the game', async () => {
+      const { result, socket, game } = setup()
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      act(() => void socket.emit('onRoundEnd', JSON.stringify(run(1))))
+
+      act(() => void socket.emit('memberLeft'))
+      expect(result.current.state).toMatchObject({
+        status: 'loaded',
+        reconnecting: true,
+      })
+      act(() => void vi.advanceTimersByTime(GAME_REATTACH_WAIT_MS - 1000))
+      act(() => void socket.emit('roomComplete'))
+      expect(result.current.state.reconnecting).toBe(false)
+      expect(game.StateRequest).toHaveBeenCalledTimes(2)
+
+      act(
+        () =>
+          void socket.emit(
+            'onGameState',
+            JSON.stringify({
+              game: 'PlankObjectCatcher',
+              currentRunNumber: null,
+              runs: [run(1), run(2)],
+            }),
+          ),
+      )
+      expect(result.current.state.runs).toHaveLength(2)
+      await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(2))
+      act(() => void vi.advanceTimersByTime(GAME_REATTACH_WAIT_MS))
+      expect(mocks.end).not.toHaveBeenCalled()
+    })
+
+    it('ends the session INTERRUPTED when the headset does not come back', async () => {
+      const { result, socket } = setup()
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      act(() => void socket.emit('onRoundEnd', JSON.stringify(run(1))))
+      act(() => void socket.emit('memberLeft'))
+      act(() => void vi.advanceTimersByTime(GAME_REATTACH_WAIT_MS))
+
+      await waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1))
+      expect(mocks.end).toHaveBeenCalledWith(
+        expect.objectContaining({ endReason: 'INTERRUPTED' }),
+      )
+      expect(mocks.record).toHaveBeenCalledTimes(1)
+      expect(result.current.state.status).toBe('idle')
+    })
+
+    it('ends the session when the headset rejoins without the game', async () => {
+      const { result, socket } = setup()
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      act(() => void socket.emit('memberLeft'))
+      act(() => void socket.emit('roomComplete'))
+      act(
+        () =>
+          void socket.emit(
+            'onGameState',
+            JSON.stringify({ game: null, currentRunNumber: null, runs: [] }),
+          ),
+      )
+
+      await waitFor(() =>
+        expect(mocks.end).toHaveBeenCalledWith(
+          expect.objectContaining({ endReason: 'INTERRUPTED' }),
+        ),
       )
       expect(result.current.state.status).toBe('idle')
     })

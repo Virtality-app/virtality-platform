@@ -3,6 +3,8 @@ import type {
   ConsoleGame,
   GameSessionValue,
 } from '@/context/game-session-context'
+import type { RoomScan } from '@/hooks/use-room-scan'
+import { roomScanView } from '@/lib/room-scan-status'
 import {
   initialGameSessionState,
   type GameSessionState,
@@ -73,6 +75,19 @@ export function gameSessionValue(
     load: () => true,
     unload: () => {},
     closeSession: () => {},
+    roomScan: roomScanValue(),
+    ...overrides,
+  }
+}
+
+export function roomScanValue(overrides: Partial<RoomScan> = {}): RoomScan {
+  const status = overrides.status ?? null
+  return {
+    status,
+    view: roomScanView(status),
+    scanning: false,
+    starting: false,
+    startScan: () => {},
     ...overrides,
   }
 }

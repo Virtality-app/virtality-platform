@@ -37,6 +37,7 @@ import { resolveSkipControlUiState } from '@/lib/session-exercise-change-ui'
 import { useImmersiveVideoSession } from '@/context/immersive-video-session-context'
 import { useGameSessionContext } from '@/context/game-session-context'
 import { isGameSessionActive } from '@/lib/game-session-state'
+import { isLoadBlockedByRoomScan } from '@/lib/room-scan-status'
 import {
   toLastActivityCells,
   LAST_ACTIVITY_KIND,
@@ -239,16 +240,28 @@ const useControlPanel = () => {
     setSelectedGameId,
     load,
     unload,
+    roomScan,
   } = gameSession
   const gameActive = isGameSessionActive(gameSession.state.status)
+  // A game that needs a room scan waits for one. An unknown status doesn't
+  // block: the headset checks the room again when it loads the game.
+  const roomScanBlockedReason = !selectedGame?.needsRoomScan
+    ? null
+    : roomScan.scanning || roomScan.starting
+      ? i18next.t('game.scan.loadWhileScanning', { ns: 'patient-dashboard' })
+      : isLoadBlockedByRoomScan(true, roomScan.status)
+        ? i18next.t('game.scan.loadBlocked', { ns: 'patient-dashboard' })
+        : null
   // Same rule as Exercise Mode: console connected, headset present, and the
   // Entitlement Clock (or an admin/tester) allows VR.
-  const gameLoadReady = treatmentLaunchReady && !gameActive
+  const gameLoadReady =
+    treatmentLaunchReady && !gameActive && roomScanBlockedReason == null
 
   const loadGame = () => {
     if (!selectedGame) return
     const launchError = getTreatmentLaunchError(launchReadiness)
     if (launchError) return notify.error(launchError)
+    if (roomScanBlockedReason) return notify.error(roomScanBlockedReason)
     const sent = load({
       gameId: selectedGame.id,
       gameKey: selectedGame.gameKey,
@@ -285,7 +298,7 @@ const useControlPanel = () => {
     gameExists: games.some((game) => game.id === intentGameId),
     gameSelected: selectedGameId === intentGameId,
     gameIdle: !gameActive,
-    launchReady: treatmentLaunchReady,
+    launchReady: treatmentLaunchReady && roomScanBlockedReason == null,
   })
 
   const { autoLaunchArmed } = useLaunchIntentFromUrl({
@@ -430,7 +443,7 @@ const useControlPanel = () => {
       ? null
       : selectedGame == null
         ? i18next.t('game.selectGameFirst', { ns: 'patient-dashboard' })
-        : getTreatmentLaunchError(launchReadiness),
+        : (getTreatmentLaunchError(launchReadiness) ?? roomScanBlockedReason),
     loadGame,
     unloadGame: unload,
   }

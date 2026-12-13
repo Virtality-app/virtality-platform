@@ -115,7 +115,8 @@
       "bestLevel": "Υψηλότερο επίπεδο:",
       "endReason": {
         "STOPPED": "Διακόπηκε από τον θεραπευτή",
-        "INTERRUPTED": "Χάθηκε η σύνδεση"
+        "INTERRUPTED": "Χάθηκε η σύνδεση",
+        "TIMED_OUT": "Τερματίστηκε λόγω αδράνειας"
       },
       "runsTitle": "Γύροι",
       "columns": {

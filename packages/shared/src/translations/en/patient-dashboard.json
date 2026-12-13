@@ -341,6 +341,33 @@
     "tryAgain": "Try again",
     "endSession": "End session",
     "notRespondingHint": "The headset is not answering. Try again, or end the session if it is gone.",
-    "loadLost": "The headset disconnected before the game loaded."
+    "loadLost": "The headset disconnected before the game loaded.",
+    "timedOut": "The headset unloaded the game because the patient was inactive. The game session was ended.",
+    "loadRefused": {
+      "busy": "The headset is busy. Try loading the game again when it is free.",
+      "unknownGame": "This game is not on the headset. Update the headset and try again.",
+      "roomNotUsable": "Room scan not usable here: clear the floor or rescan."
+    },
+    "scan": {
+      "found": "Room scan found",
+      "missing": "No room scan",
+      "noAccess": "No room scan: room access is off in the headset",
+      "unknown": "Room scan: unknown",
+      "scan": "Scan room",
+      "rescan": "Rescan",
+      "scanning": "Scanning in the headset: finish the steps there",
+      "notUsable": "Room scan not usable here: clear the floor or rescan.",
+      "busy": "The headset is busy. Try scanning again when it is free.",
+      "noAnswer": "The headset did not answer. Try scanning again.",
+      "loadBlocked": "Scan the room before loading this game.",
+      "loadWhileScanning": "Finish the room scan in the headset first.",
+      "leaveGame": {
+        "title": "Go back to the waiting room to rescan?",
+        "description": "Rescanning unloads the game and returns the headset to the waiting room. This ends the game session, and its runs are saved.",
+        "runInProgress": "The run in progress is saved as cut short.",
+        "confirm": "Unload and rescan",
+        "cancel": "Keep playing"
+      }
+    }
   }
 }

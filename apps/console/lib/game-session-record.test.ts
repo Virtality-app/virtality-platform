@@ -168,4 +168,53 @@ describe('createGameSessionRecorder', () => {
     expect(second).not.toBe(first)
     expect(deps.start).toHaveBeenCalledTimes(2)
   })
+
+  it('carries on with an adopted session without starting it again', async () => {
+    const { calls, deps, recorder } = setup()
+
+    expect(recorder.adopt('existing')).toBe(true)
+    recorder.recordRun(run(3))
+    recorder.end('TIMED_OUT')
+    await recorder.flush()
+
+    expect(deps.start).not.toHaveBeenCalled()
+    expect(deps.recordRun).toHaveBeenCalledWith({
+      sessionId: 'existing',
+      run: run(3),
+    })
+    expect(deps.end).toHaveBeenCalledWith({
+      sessionId: 'existing',
+      endReason: 'TIMED_OUT',
+    })
+    expect(calls).toEqual(['run3', 'end:TIMED_OUT'])
+  })
+
+  it('does not adopt over an open session', () => {
+    const { recorder } = setup()
+    recorder.open('game-1')
+    expect(recorder.adopt('existing')).toBe(false)
+  })
+
+  it('closes stale sessions as interrupted, one failure not stopping the rest', async () => {
+    const end = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('gone'))
+      .mockResolvedValue(undefined)
+    const { deps, recorder } = setup({ end })
+
+    recorder.closeStale(['a', 'b'])
+    await recorder.flush()
+
+    expect(end).toHaveBeenCalledWith({
+      sessionId: 'a',
+      endReason: 'INTERRUPTED',
+    })
+    expect(end).toHaveBeenCalledWith({
+      sessionId: 'b',
+      endReason: 'INTERRUPTED',
+    })
+    expect(deps.onError).toHaveBeenCalledTimes(1)
+    expect(deps.onSettled).toHaveBeenCalledTimes(1)
+    expect(recorder.isOpen()).toBe(false)
+  })
 })

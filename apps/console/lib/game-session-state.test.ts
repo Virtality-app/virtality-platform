@@ -115,4 +115,54 @@ describe('reduceGameSession', () => {
       false,
     )
   })
+
+  it('picks up a session the headset is still running, with its runs', () => {
+    const state = apply({
+      type: 'resumed',
+      gameKey: 'G',
+      gameTitle: 'Game',
+      sessionStartedAt: 1_000,
+      currentRunNumber: 3,
+      runs: [run(2), run(1)],
+    })
+    expect(state).toMatchObject({
+      status: 'loaded',
+      gameKey: 'G',
+      gameTitle: 'Game',
+      sessionStartedAt: 1_000,
+      currentRunNumber: 3,
+    })
+    expect(state.runs.map((r) => r.runNumber)).toEqual([1, 2])
+  })
+
+  it('does not resume over a game this page is already running', () => {
+    const loading = apply({ type: 'loadSent', gameKey: 'G', gameTitle: 'Game' })
+    expect(
+      reduceGameSession(loading, {
+        type: 'resumed',
+        gameKey: 'H',
+        gameTitle: 'Other',
+        sessionStartedAt: 1,
+        currentRunNumber: null,
+        runs: [],
+      }),
+    ).toBe(loading)
+  })
+
+  it('merges the runs the headset reports after it rejoins', () => {
+    const state = apply(
+      { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
+      { type: 'loadAck' },
+      { type: 'runEnded', run: run(1) },
+      { type: 'headsetSynced', currentRunNumber: 3, runs: [run(1), run(2)] },
+    )
+    expect(state.runs.map((r) => r.runNumber)).toEqual([1, 2])
+    expect(state.currentRunNumber).toBe(3)
+  })
+
+  it('ignores a headset sync while idle', () => {
+    expect(
+      apply({ type: 'headsetSynced', currentRunNumber: 1, runs: [run(1)] }),
+    ).toEqual(initialGameSessionState)
+  })
 })

@@ -4,8 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   GAME_EVENT,
   ROOM_EVENT,
+  parseGameLoadFailedPayload,
   parseGameRunEndPayload,
   parseGameRunStartPayload,
+  parseGameStatePayload,
+  type GameLoadFailedReason,
+  type GameStatePayload,
 } from '@virtality/shared/types'
 import {
   getQueryClient,
@@ -16,10 +20,17 @@ import {
 } from '@virtality/react-query'
 import { subscribe } from '@/lib/device-event-controller'
 import { notify } from '@/lib/notify'
+import { trackAnalyticsEvent } from '@/lib/analytics-contract'
 import {
   createGameSessionRecorder,
+  type GameSessionEndReason,
   type GameSessionRecorder,
 } from '@/lib/game-session-record'
+import {
+  decideGameReconcile,
+  decideLoadedGameSync,
+  type OpenGameSessionRecord,
+} from '@/lib/game-session-reconcile'
 import {
   initialGameSessionState,
   isGameLoaded,
@@ -32,8 +43,17 @@ import type { VRDevice } from '@/types/models'
 /** How long the headset has to confirm a load, or an unload. */
 export const GAME_LOAD_ACK_TIMEOUT_MS = 20_000
 export const GAME_END_ACK_TIMEOUT_MS = 10_000
-/** How long a dropped console socket may take to rejoin before the headset counts as lost. */
+/**
+ * How long a dropped connection (the console's or the headset's) may take to
+ * rejoin before the headset counts as lost.
+ */
 export const GAME_REATTACH_WAIT_MS = 15_000
+
+const LOAD_FAILED_ANALYTICS_REASON = {
+  busy: 'busy',
+  unknownGame: 'unknown_game',
+  roomNotUsable: 'room_not_usable',
+} as const satisfies Record<GameLoadFailedReason, string>
 
 export type GameLoadRequest = {
   /** The catalog id; the Game Session links to it. */
@@ -48,9 +68,15 @@ export type GameLoadRequest = {
 /**
  * Loads and unloads a **Game** on the headset and saves each load as a
  * **Game Session**: opened on `onGameLoadAck`, one **Game Run** per
- * `onRoundEnd`, closed on `onGameEndAck` (`STOPPED`) or headset loss
- * (`INTERRUPTED`). The physio only loads and unloads; the headset runs the
- * game.
+ * `onRoundEnd`, closed on `onGameEndAck` (`STOPPED`), headset loss
+ * (`INTERRUPTED`) or the headset's own inactivity unload, a headset-sent
+ * `onGameEnd` (`TIMED_OUT`). The physio only loads and unloads; the headset
+ * runs the game.
+ *
+ * Whenever the headset joins the room the console asks what it has loaded
+ * (`onGameStateRequest`). The answer is the truth: a session this page holds
+ * carries on or ends, and with none, the sessions the database still holds
+ * open on the headset are picked back up (a reload mid-game) or closed.
  */
 export function useGameSession(
   device: VRDevice | null | undefined,
@@ -79,8 +105,13 @@ export function useGameSession(
   // keeps later loads timing out (each resends the end) until it does or
   // leaves the room.
   const orphanEndPendingRef = useRef(false)
+  // Comparing the headset's state with the open sessions on the server; a
+  // load waits until that is settled.
+  const reconcilingRef = useRef(false)
   const deviceRef = useRef(device)
   deviceRef.current = device
+  const orpcRef = useRef(orpc)
+  orpcRef.current = orpc
 
   const apply = useCallback((action: GameSessionAction) => {
     const next = reduceGameSession(stateRef.current, action)
@@ -105,7 +136,11 @@ export function useGameSession(
   const [recorder] = useState<GameSessionRecorder>(() =>
     createGameSessionRecorder({
       start: (input) =>
-        latest.current.startGame({ ...input, patientId: patientIdRef.current }),
+        latest.current.startGame({
+          ...input,
+          patientId: patientIdRef.current,
+          roomCode: deviceRef.current?.data.deviceId ?? undefined,
+        }),
       recordRun: (input) => latest.current.recordGameRun(input),
       end: (input) => latest.current.endGame(input),
       onForbidden: (sessionId) => forbiddenRef.current(sessionId),
@@ -147,7 +182,7 @@ export function useGameSession(
   }
 
   /** The session is over: save it and go back to idle. */
-  const finish = (reason: 'STOPPED' | 'INTERRUPTED') => {
+  const finish = (reason: GameSessionEndReason) => {
     clearTimers()
     sessionIdRef.current = null
     recorder.end(reason)
@@ -201,15 +236,58 @@ export function useGameSession(
         orphanEndPendingRef.current = false
         finish('STOPPED')
       },
+      // The headset refused the load: nothing opened, say why at once.
+      LoadFailed: (raw: unknown) => {
+        const payload = parseGameLoadFailedPayload(raw)
+        if (!payload || stateRef.current.status !== 'loading') return
+        const gameKey = stateRef.current.gameKey
+        pendingGameIdRef.current = null
+        clearTimers()
+        apply({ type: 'ended' })
+        notify.error({
+          key: `game.loadRefused.${payload.reason}`,
+          ns: 'patient-dashboard',
+        })
+        if (gameKey) {
+          trackAnalyticsEvent('game_load_failed', {
+            game_id: gameKey,
+            reason: LOAD_FAILED_ANALYTICS_REASON[payload.reason],
+          })
+        }
+      },
+      // Headset → console: it unloaded the game because the patient was
+      // inactive, sending any run in progress first. No answer is expected.
+      // Crossing our own unload, it still closes the session; the end ack
+      // that follows finds nothing to close.
+      End: () => {
+        if (!isGameLoaded(stateRef.current.status)) return
+        finish('TIMED_OUT')
+        notify.info({ key: 'game.timedOut', ns: 'patient-dashboard' })
+      },
+      State: (raw: unknown) => {
+        const payload = parseGameStatePayload(raw)
+        if (payload) void onHeadsetState(payload)
+      },
     })
 
     const lost = () => handleHeadsetLost()
     // `memberLeft` says the headset itself left, so whatever we asked of it
     // is moot. The reattach wait running out proves nothing about an end that
-    // may still be outstanding, so it leaves the flag alone.
+    // may still be outstanding, so it leaves the flag alone. A loaded game
+    // keeps running on a headset that drops for a moment, so the session
+    // waits for it to rejoin. Before the load is confirmed nothing was saved,
+    // so that fails at once.
     const onMemberLeft = () => {
       orphanEndPendingRef.current = false
-      handleHeadsetLost()
+      const { status } = stateRef.current
+      if (status === 'idle') return
+      if (status === 'loading') {
+        handleHeadsetLost()
+        return
+      }
+      apply({ type: 'reconnecting' })
+      if (reattachTimeoutRef.current) clearTimeout(reattachTimeoutRef.current)
+      reattachTimeoutRef.current = setTimeout(lost, GAME_REATTACH_WAIT_MS)
     }
     // A dropped console socket is not a lost headset: the game keeps running
     // on it. Keep the session open for a bounded wait; the room completing
@@ -226,12 +304,16 @@ export function useGameSession(
       apply({ type: 'reconnected' })
       // The end ack may have been lost with the connection: ask again.
       if (stateRef.current.status === 'unloading') resendEnd()
+      requestHeadsetState()
     }
     const unsubscribeRoom = subscribe(socket, ROOM_EVENT, {
       MemberLeft: onMemberLeft,
       RoomComplete: onRoomComplete,
     })
     socket.on('disconnect', onDisconnect)
+    // The connection outlives the page, so the room may already be complete:
+    // ask now, for a game an earlier page left running.
+    if (socket.connected) requestHeadsetState()
 
     return () => {
       unsubscribeGame()
@@ -259,6 +341,71 @@ export function useGameSession(
     handleHeadsetLost()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [device])
+
+  function requestHeadsetState() {
+    deviceRef.current?.events.game.StateRequest()
+  }
+
+  /**
+   * The headset said what it has loaded. With a session open here, carry on
+   * if it is the same game, otherwise the session is over. With none, compare
+   * it with the sessions the server still holds open on this headset.
+   */
+  async function onHeadsetState(headset: GameStatePayload) {
+    const { status, gameKey } = stateRef.current
+    if (status === 'loaded') {
+      const sync = decideLoadedGameSync(gameKey, headset)
+      if (sync.kind === 'sync') {
+        sync.runs.forEach((run) => recorder.recordRun(run))
+        apply({
+          type: 'headsetSynced',
+          currentRunNumber: sync.currentRunNumber,
+          runs: sync.runs,
+        })
+        return
+      }
+      if (sync.unloadHeadset) sendOrphanEnd(deviceRef.current)
+      finish('INTERRUPTED')
+      notify.error({ key: 'game.interrupted', ns: 'patient-dashboard' })
+      return
+    }
+    // A load or an unload in flight settles through its own ack.
+    if (status !== 'idle' || reconcilingRef.current) return
+    const deviceId = deviceRef.current?.data.deviceId
+    if (!deviceId) return
+
+    reconcilingRef.current = true
+    try {
+      const open = await orpcRef.current.patientSession.openGameSessions.call({
+        deviceId,
+      })
+      // The page may have moved on while we asked.
+      if (stateRef.current.status !== 'idle') return
+      const decision = decideGameReconcile(
+        headset,
+        open.flatMap(toOpenGameSessionRecord),
+        patientIdRef.current,
+      )
+      recorder.closeStale(decision.close)
+      if (decision.unloadHeadset) sendOrphanEnd(deviceRef.current)
+      const resume = decision.resume
+      if (!resume || !recorder.adopt(resume.session.id)) return
+      sessionIdRef.current = resume.session.id
+      apply({
+        type: 'resumed',
+        gameKey: resume.session.gameKey,
+        gameTitle: resume.session.gameTitle,
+        sessionStartedAt: resume.session.startedAt,
+        currentRunNumber: resume.currentRunNumber,
+        runs: resume.runs,
+      })
+      resume.missedRuns.forEach((run) => recorder.recordRun(run))
+    } catch (error) {
+      console.error('Game session check failed', error)
+    } finally {
+      reconcilingRef.current = false
+    }
+  }
 
   /** The headset is gone: end the session, and say which failure it was. */
   function handleHeadsetLost() {
@@ -290,6 +437,7 @@ export function useGameSession(
   const load = (request: GameLoadRequest): boolean => {
     const target = deviceRef.current
     if (!target || stateRef.current.status !== 'idle') return false
+    if (reconcilingRef.current) return false
     pendingGameIdRef.current = request.gameId
     apply({
       type: 'loadSent',
@@ -352,4 +500,34 @@ export function useGameSession(
   }
 
   return { state, load, unload, closeSession }
+}
+
+type OpenGameSessionResponse = {
+  id: string
+  patientId: string
+  sessionGame: {
+    gameId: string | null
+    gameKey: string
+    gameTitle: string
+    startedAt: Date | string
+    runs: { runNumber: number }[]
+  } | null
+}
+
+function toOpenGameSessionRecord(
+  session: OpenGameSessionResponse,
+): OpenGameSessionRecord[] {
+  const game = session.sessionGame
+  if (!game) return []
+  return [
+    {
+      id: session.id,
+      patientId: session.patientId,
+      gameId: game.gameId,
+      gameKey: game.gameKey,
+      gameTitle: game.gameTitle,
+      startedAt: new Date(game.startedAt).getTime(),
+      savedRunNumbers: game.runs.map((run) => run.runNumber),
+    },
+  ]
 }

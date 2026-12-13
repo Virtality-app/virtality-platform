@@ -7,6 +7,7 @@ import {
   gameSessionValue,
   gameState,
   plankGame,
+  roomScanValue,
 } from './game-test-fixtures'
 import type { GameSessionValue } from '@/context/game-session-context'
 import type { GameSessionState } from '@/lib/game-session-state'
@@ -100,5 +101,43 @@ describe('GamePanel', () => {
     )
     expect(screen.getByText('Original title')).toBeInTheDocument()
     expect(screen.queryByText('Renamed')).not.toBeInTheDocument()
+  })
+
+  it('shows the room scan for a game that needs one', () => {
+    show({})
+    expect(screen.getByText('Room scan: unknown')).toBeInTheDocument()
+  })
+
+  it('leaves the room scan out for a game that does not need one', () => {
+    const game = { ...plankGame, needsRoomScan: false }
+    show({}, { selectedGame: game })
+    expect(screen.queryByText('Room scan: unknown')).not.toBeInTheDocument()
+  })
+
+  it('asks to go back to the waiting room before a rescan with a game loaded', () => {
+    const unload = vi.fn()
+    const startScan = vi.fn()
+    show(
+      { status: 'loaded', currentRunNumber: 2 },
+      {
+        unload,
+        roomScan: roomScanValue({
+          status: { access: true, scanned: true, usable: true },
+          startScan,
+        }),
+      },
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan' }))
+    expect(
+      screen.getByText('Go back to the waiting room to rescan?'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/The run in progress is saved as cut short\./),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unload and rescan' }))
+    expect(unload).toHaveBeenCalled()
+    expect(startScan).not.toHaveBeenCalled()
   })
 })

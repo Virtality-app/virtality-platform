@@ -62,9 +62,13 @@ export function gameSessionFixture(
       gameId: options.gameId === undefined ? 'game-1' : options.gameId,
       gameTitle: options.title ?? 'Plank Object Catcher',
       gameKey: 'PlankObjectCatcher',
+      deviceId: 'device-1',
       startedAt,
       endedAt,
-      endReason: status === 'COMPLETED' ? 'STOPPED' : 'INTERRUPTED',
+      endReason: (status === 'COMPLETED' ? 'STOPPED' : 'INTERRUPTED') as
+        | 'STOPPED'
+        | 'INTERRUPTED'
+        | 'TIMED_OUT',
       runs: options.runs ?? [gameRunFixture(1), gameRunFixture(2)],
     },
   } as ExtendedPatientSession
