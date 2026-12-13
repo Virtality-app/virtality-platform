@@ -36,7 +36,10 @@ import {
 import { resolveSkipControlUiState } from '@/lib/session-exercise-change-ui'
 import { useImmersiveVideoSession } from '@/context/immersive-video-session-context'
 import { useGameSessionContext } from '@/context/game-session-context'
-import { isGameSessionActive } from '@/lib/game-session-state'
+import {
+  canToggleGamePause,
+  isGameSessionActive,
+} from '@/lib/game-session-state'
 import { isLoadBlockedByRoomScan } from '@/lib/room-scan-status'
 import {
   toLastActivityCells,
@@ -446,6 +449,10 @@ const useControlPanel = () => {
         : (getTreatmentLaunchError(launchReadiness) ?? roomScanBlockedReason),
     loadGame,
     unloadGame: unload,
+    gamePaused: gameSession.state.paused,
+    gamePausePending: gameSession.state.pausePending,
+    gamePauseEnabled: canToggleGamePause(gameSession.state),
+    toggleGamePause: gameSession.togglePause,
   }
 }
 

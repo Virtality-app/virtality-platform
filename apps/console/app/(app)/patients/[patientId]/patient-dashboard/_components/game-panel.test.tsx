@@ -63,6 +63,19 @@ describe('GamePanel', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows a paused game, and does not say it waits for a run', () => {
+    show({ status: 'loaded', paused: true })
+    expect(screen.getByText('Paused')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Waiting for the patient to start a run.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the paused run', () => {
+    show({ status: 'loaded', paused: true, currentRunNumber: 2 })
+    expect(screen.getByText('Run 2 paused')).toBeInTheDocument()
+  })
+
   it('shows finished runs with best-of that ignore a cut-short run', () => {
     show({
       status: 'loaded',

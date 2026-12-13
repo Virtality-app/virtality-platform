@@ -66,6 +66,10 @@ const ControlPanel = ({
     gameLoadBlockedReason,
     loadGame,
     unloadGame,
+    gamePaused,
+    gamePausePending,
+    gamePauseEnabled,
+    toggleGamePause,
   } = useControlPanel()
   const { playback, frozen } = useImmersiveVideoSession()
   const isImmersive = selectedMode === 'immersive'
@@ -128,6 +132,10 @@ const ControlPanel = ({
               loadBlockedReason={gameLoadBlockedReason}
               onLoad={loadGame}
               onUnload={unloadGame}
+              paused={gamePaused}
+              pausePending={gamePausePending}
+              pauseEnabled={gamePauseEnabled && !frozen}
+              onPauseToggle={toggleGamePause}
             />
           ) : (
             <>

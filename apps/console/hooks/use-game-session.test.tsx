@@ -5,6 +5,7 @@ import type { VRDevice } from '@/types/models'
 import {
   GAME_LOAD_ACK_TIMEOUT_MS,
   GAME_END_ACK_TIMEOUT_MS,
+  GAME_PAUSE_ACK_TIMEOUT_MS,
   GAME_REATTACH_WAIT_MS,
   useGameSession,
 } from './use-game-session'
@@ -54,7 +55,12 @@ const run = (runNumber: number, cutShort = false) => ({
 
 function makeDevice(id = 'device-1') {
   const socket = Object.assign(new EventEmitter(), { connected: true })
-  const game = { Load: vi.fn(), End: vi.fn(), StateRequest: vi.fn() }
+  const game = {
+    Load: vi.fn(),
+    End: vi.fn(),
+    StateRequest: vi.fn(),
+    Pause: vi.fn(),
+  }
   const device = {
     data: { id, deviceId: `room-${id}` },
     socket,
@@ -352,6 +358,58 @@ describe('useGameSession', () => {
     expect(mocks.end).not.toHaveBeenCalled()
   })
 
+  it('pauses and resumes on the headset, one request at a time', () => {
+    const { result, socket, game } = setup()
+    act(() => void result.current.load(request))
+    act(() => void socket.emit('onGameLoadAck'))
+
+    act(() => result.current.togglePause())
+    act(() => result.current.togglePause())
+    expect(game.Pause).toHaveBeenCalledTimes(1)
+    expect(result.current.state).toMatchObject({
+      paused: false,
+      pausePending: true,
+    })
+
+    act(() => void socket.emit('onGamePauseAck'))
+    expect(result.current.state).toMatchObject({
+      paused: true,
+      pausePending: false,
+    })
+
+    act(() => result.current.togglePause())
+    act(() => void socket.emit('onGamePauseAck'))
+    expect(game.Pause).toHaveBeenCalledTimes(2)
+    expect(result.current.state.paused).toBe(false)
+  })
+
+  it('does not pause before the game is loaded', () => {
+    const { result, socket, game } = setup()
+    act(() => result.current.togglePause())
+    act(() => void result.current.load(request))
+    act(() => result.current.togglePause())
+    act(() => void socket.emit('onGamePauseAck'))
+
+    expect(game.Pause).not.toHaveBeenCalled()
+    expect(result.current.state.paused).toBe(false)
+  })
+
+  it('forgets the pause when the session ends', async () => {
+    const { result, socket } = setup()
+    act(() => void result.current.load(request))
+    act(() => void socket.emit('onGameLoadAck'))
+    act(() => result.current.togglePause())
+    act(() => void socket.emit('onGamePauseAck'))
+    act(() => result.current.unload())
+    act(() => void socket.emit('onGameEndAck'))
+
+    await waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1))
+    expect(result.current.state).toMatchObject({
+      status: 'idle',
+      paused: false,
+    })
+  })
+
   it('ignores an end ack when nothing is loaded', () => {
     const { result, socket } = setup()
     act(() => void socket.emit('onGameEndAck'))
@@ -419,6 +477,26 @@ describe('useGameSession', () => {
         expect.objectContaining({ endReason: 'INTERRUPTED' }),
       )
       expect(result.current.state.status).toBe('idle')
+    })
+
+    it('says so when the headset does not answer a pause, and lets the physio try again', () => {
+      const { result, socket, game } = setup()
+      act(() => void result.current.load(request))
+      act(() => void socket.emit('onGameLoadAck'))
+      act(() => result.current.togglePause())
+
+      act(() => void vi.advanceTimersByTime(GAME_PAUSE_ACK_TIMEOUT_MS))
+      expect(mocks.notifyError).toHaveBeenCalledWith({
+        key: 'game.pauseNoAnswer',
+        ns: 'patient-dashboard',
+      })
+      expect(result.current.state).toMatchObject({
+        paused: false,
+        pausePending: false,
+      })
+
+      act(() => result.current.togglePause())
+      expect(game.Pause).toHaveBeenCalledTimes(2)
     })
 
     it('waits for a headset that drops mid-game, and carries on when it rejoins with the game', async () => {

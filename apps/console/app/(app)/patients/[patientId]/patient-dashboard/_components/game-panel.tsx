@@ -62,9 +62,13 @@ export function GamePanel({
         ? state.unresponsive
           ? t('game.status.notResponding')
           : t('game.status.unloading')
-        : state.currentRunNumber != null
-          ? t('game.status.runInProgress', { run: state.currentRunNumber })
-          : t('game.status.loaded')
+        : state.paused
+          ? state.currentRunNumber != null
+            ? t('game.status.runPaused', { run: state.currentRunNumber })
+            : t('game.status.paused')
+          : state.currentRunNumber != null
+            ? t('game.status.runInProgress', { run: state.currentRunNumber })
+            : t('game.status.loaded')
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
@@ -135,7 +139,9 @@ export function GamePanel({
               <GameSummaryFigures summary={summary} />
               <GameRunList runs={state.runs} />
             </>
-          ) : state.status === 'loaded' && state.currentRunNumber == null ? (
+          ) : state.status === 'loaded' &&
+            !state.paused &&
+            state.currentRunNumber == null ? (
             <p className='text-muted-foreground text-sm'>
               {t('game.waitingForRun')}
             </p>

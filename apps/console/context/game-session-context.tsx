@@ -35,6 +35,8 @@ export type GameSessionValue = {
   summary: ReturnType<typeof summarizeGameRuns>
   load: (request: GameLoadRequest) => boolean
   unload: () => void
+  /** Pause a loaded game, or resume a paused one. */
+  togglePause: () => void
   /** After a silent unload: close the session as interrupted. */
   closeSession: () => void
   /** The headset's room scan, for games that need one. */
@@ -49,7 +51,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const games = useMemo(() => data?.games ?? [], [data?.games])
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null)
   const roomScan = useRoomScan(dashboard.selectedDevice)
-  const { state, load, unload, closeSession } = useGameSession(
+  const { state, load, unload, togglePause, closeSession } = useGameSession(
     dashboard.selectedDevice,
     patientId,
   )
@@ -73,6 +75,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     summary: summarizeGameRuns(state.runs),
     load,
     unload,
+    togglePause,
     closeSession,
     roomScan,
   }

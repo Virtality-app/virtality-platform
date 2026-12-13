@@ -4,10 +4,11 @@ import { Loader2, Play, Square } from 'lucide-react'
 import { Button } from '@virtality/ui/components/button'
 import { useClientT } from '@/i18n/use-client-t'
 import type { GameSessionStatus } from '@/lib/game-session-state'
+import { GamePauseButton } from './game-pause-button'
 
 /**
- * Load and Unload. There is no end-run control: the headset runs the game
- * and its clock ends each run.
+ * Load, Pause/Resume and Unload. There is no end-run control: the headset
+ * runs the game and its clock ends each run.
  */
 export function GameTransport({
   className,
@@ -16,6 +17,10 @@ export function GameTransport({
   loadBlockedReason = null,
   onLoad,
   onUnload,
+  paused = false,
+  pausePending = false,
+  pauseEnabled = false,
+  onPauseToggle,
 }: {
   className?: string
   status: GameSessionStatus
@@ -25,6 +30,11 @@ export function GameTransport({
   loadBlockedReason?: string | null
   onLoad: () => void
   onUnload: () => void
+  /** The headset confirmed a pause. */
+  paused?: boolean
+  pausePending?: boolean
+  pauseEnabled?: boolean
+  onPauseToggle?: () => void
 }) {
   const { t } = useClientT('patient-dashboard')
 
@@ -50,20 +60,32 @@ export function GameTransport({
   }
 
   const unloading = status === 'unloading'
+  const loaded = status === 'loaded' || unloading
   return (
-    <Button
-      variant='destructive'
-      className={className}
-      disabled={unloading}
-      aria-busy={unloading}
-      onClick={onUnload}
-    >
-      {unloading ? (
-        <Loader2 className='size-4 animate-spin' />
-      ) : (
-        <Square className='size-4 fill-current' />
-      )}
-      {unloading ? t('game.unloading') : t('game.unload')}
-    </Button>
+    <>
+      {loaded && onPauseToggle ? (
+        <GamePauseButton
+          className={className}
+          paused={paused}
+          pending={pausePending}
+          disabled={!pauseEnabled}
+          onToggle={onPauseToggle}
+        />
+      ) : null}
+      <Button
+        variant='destructive'
+        className={className}
+        disabled={unloading}
+        aria-busy={unloading}
+        onClick={onUnload}
+      >
+        {unloading ? (
+          <Loader2 className='size-4 animate-spin' />
+        ) : (
+          <Square className='size-4 fill-current' />
+        )}
+        {unloading ? t('game.unloading') : t('game.unload')}
+      </Button>
+    </>
   )
 }

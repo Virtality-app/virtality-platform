@@ -8,16 +8,18 @@ afterEach(cleanup)
 function setup(props: Partial<ComponentProps<typeof GameTransport>>) {
   const onLoad = vi.fn()
   const onUnload = vi.fn()
+  const onPauseToggle = vi.fn()
   render(
     <GameTransport
       status='idle'
       loadEnabled
       onLoad={onLoad}
       onUnload={onUnload}
+      onPauseToggle={onPauseToggle}
       {...props}
     />,
   )
-  return { onLoad, onUnload }
+  return { onLoad, onUnload, onPauseToggle }
 }
 
 describe('GameTransport', () => {
@@ -47,6 +49,35 @@ describe('GameTransport', () => {
       expect(onUnload).toHaveBeenCalledTimes(1)
     },
   )
+
+  it('offers Pause while a game is loaded, not while it is loading', () => {
+    const { onPauseToggle } = setup({ status: 'loaded', pauseEnabled: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Pause game' }))
+    expect(onPauseToggle).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    setup({ status: 'loading', pauseEnabled: true })
+    expect(screen.queryByRole('button', { name: 'Pause game' })).toBeNull()
+  })
+
+  it('offers Resume when the headset confirmed a pause', () => {
+    const { onPauseToggle } = setup({
+      status: 'loaded',
+      paused: true,
+      pauseEnabled: true,
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Resume game' }))
+    expect(onPauseToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables Pause while a request is unanswered or pausing is not allowed', () => {
+    setup({ status: 'loaded', pausePending: true, pauseEnabled: false })
+    expect(screen.getByRole('button', { name: 'Pause game' })).toBeDisabled()
+    cleanup()
+
+    setup({ status: 'unloading', pauseEnabled: false })
+    expect(screen.getByRole('button', { name: 'Pause game' })).toBeDisabled()
+  })
 
   it('has no end-run control and disables the button while unloading', () => {
     setup({ status: 'unloading' })

@@ -74,6 +74,7 @@ export function gameSessionValue(
     },
     load: () => true,
     unload: () => {},
+    togglePause: () => {},
     closeSession: () => {},
     roomScan: roomScanValue(),
     ...overrides,

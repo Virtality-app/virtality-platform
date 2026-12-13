@@ -81,6 +81,7 @@ vi.mock('@/context/game-session-context', () => ({
     setSelectedGameId: vi.fn(),
     load: vi.fn(),
     unload: vi.fn(),
+    togglePause: vi.fn(),
     state: { status: 'idle', gameKey: null, currentRunNumber: null, runs: [] },
   }),
 }))

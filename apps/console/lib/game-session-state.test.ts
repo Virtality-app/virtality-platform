@@ -165,4 +165,55 @@ describe('reduceGameSession', () => {
       apply({ type: 'headsetSynced', currentRunNumber: 1, runs: [run(1)] }),
     ).toEqual(initialGameSessionState)
   })
+  describe('pause', () => {
+    const loaded = () =>
+      apply(
+        { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
+        { type: 'loadAck' },
+      )
+
+    it('flips on each ack: the wire is a toggle', () => {
+      const paused = [{ type: 'pauseSent' }, { type: 'pauseAck' }] as const
+      let state = loaded()
+      for (const action of paused) state = reduceGameSession(state, action)
+      expect(state).toMatchObject({ paused: true, pausePending: false })
+      for (const action of paused) state = reduceGameSession(state, action)
+      expect(state).toMatchObject({ paused: false, pausePending: false })
+    })
+
+    it('sends one request at a time, and none while reconnecting or unloading', () => {
+      const pending = reduceGameSession(loaded(), { type: 'pauseSent' })
+      expect(reduceGameSession(pending, { type: 'pauseSent' })).toBe(pending)
+      const reconnecting = reduceGameSession(loaded(), { type: 'reconnecting' })
+      expect(reduceGameSession(reconnecting, { type: 'pauseSent' })).toBe(
+        reconnecting,
+      )
+      const unloading = reduceGameSession(loaded(), { type: 'unloadSent' })
+      expect(reduceGameSession(unloading, { type: 'pauseSent' })).toBe(
+        unloading,
+      )
+    })
+
+    it('stops waiting on a timeout, and still flips on a late ack', () => {
+      const timedOut = apply(
+        { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
+        { type: 'loadAck' },
+        { type: 'pauseSent' },
+        { type: 'pauseTimedOut' },
+      )
+      expect(timedOut.pausePending).toBe(false)
+      expect(reduceGameSession(timedOut, { type: 'pauseAck' }).paused).toBe(
+        true,
+      )
+    })
+
+    it('ignores an ack with no game loaded, and forgets the pause on end', () => {
+      expect(apply({ type: 'pauseAck' })).toBe(initialGameSessionState)
+      const paused = reduceGameSession(
+        reduceGameSession(loaded(), { type: 'pauseSent' }),
+        { type: 'pauseAck' },
+      )
+      expect(reduceGameSession(paused, { type: 'ended' }).paused).toBe(false)
+    })
+  })
 })

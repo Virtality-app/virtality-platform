@@ -32,6 +32,7 @@ import {
   type OpenGameSessionRecord,
 } from '@/lib/game-session-reconcile'
 import {
+  canToggleGamePause,
   initialGameSessionState,
   isGameLoaded,
   reduceGameSession,
@@ -43,6 +44,8 @@ import type { VRDevice } from '@/types/models'
 /** How long the headset has to confirm a load, or an unload. */
 export const GAME_LOAD_ACK_TIMEOUT_MS = 20_000
 export const GAME_END_ACK_TIMEOUT_MS = 10_000
+/** How long the headset has to confirm a pause or resume. */
+export const GAME_PAUSE_ACK_TIMEOUT_MS = 10_000
 /**
  * How long a dropped connection (the console's or the headset's) may take to
  * rejoin before the headset counts as lost.
@@ -70,8 +73,9 @@ export type GameLoadRequest = {
  * **Game Session**: opened on `onGameLoadAck`, one **Game Run** per
  * `onRoundEnd`, closed on `onGameEndAck` (`STOPPED`), headset loss
  * (`INTERRUPTED`) or the headset's own inactivity unload, a headset-sent
- * `onGameEnd` (`TIMED_OUT`). The physio only loads and unloads; the headset
- * runs the game.
+ * `onGameEnd` (`TIMED_OUT`). The physio loads, pauses and unloads; the
+ * headset runs the game. Pause is a toggle on the wire (`onGamePause`), and
+ * each `onGamePauseAck` flips what the console shows.
  *
  * Whenever the headset joins the room the console asks what it has loaded
  * (`onGameStateRequest`). The answer is the truth: a session this page holds
@@ -94,6 +98,7 @@ export function useGameSession(
   const loadTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const endTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reattachTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pauseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // The open Game Session's id, so a late answer about an earlier one is
   // recognised.
   const sessionIdRef = useRef<string | null>(null)
@@ -123,9 +128,11 @@ export function useGameSession(
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
     if (endTimeoutRef.current) clearTimeout(endTimeoutRef.current)
     if (reattachTimeoutRef.current) clearTimeout(reattachTimeoutRef.current)
+    if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current)
     loadTimeoutRef.current = null
     endTimeoutRef.current = null
     reattachTimeoutRef.current = null
+    pauseTimeoutRef.current = null
   }
 
   // The recorder outlives renders; it reaches the latest mutations through
@@ -267,6 +274,12 @@ export function useGameSession(
       State: (raw: unknown) => {
         const payload = parseGameStatePayload(raw)
         if (payload) void onHeadsetState(payload)
+      },
+      PauseAck: () => {
+        if (!isGameLoaded(stateRef.current.status)) return
+        if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current)
+        pauseTimeoutRef.current = null
+        apply({ type: 'pauseAck' })
       },
     })
 
@@ -487,6 +500,24 @@ export function useGameSession(
   }
 
   /**
+   * Pauses a running game, or resumes a paused one. The wire is a toggle, so
+   * one request at a time; the badge changes only when the headset acks.
+   */
+  const togglePause = () => {
+    const target = deviceRef.current
+    if (!target || !canToggleGamePause(stateRef.current)) return
+    apply({ type: 'pauseSent' })
+    target.events.game.Pause()
+    if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current)
+    pauseTimeoutRef.current = setTimeout(() => {
+      pauseTimeoutRef.current = null
+      if (!stateRef.current.pausePending) return
+      apply({ type: 'pauseTimedOut' })
+      notify.error({ key: 'game.pauseNoAnswer', ns: 'patient-dashboard' })
+    }, GAME_PAUSE_ACK_TIMEOUT_MS)
+  }
+
+  /**
    * The headset never answered the unload: close the session as interrupted.
    * The session is closed for good here, so a cut-short run the headset
    * reports afterwards is dropped (no session is open to take it) and the
@@ -499,7 +530,7 @@ export function useGameSession(
     finish('INTERRUPTED')
   }
 
-  return { state, load, unload, closeSession }
+  return { state, load, unload, togglePause, closeSession }
 }
 
 type OpenGameSessionResponse = {

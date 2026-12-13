@@ -21,6 +21,10 @@ export type GameSessionState = {
   currentRunNumber: number | null
   /** Finished **Game Runs**, in run order. */
   runs: GameRunEndPayload[]
+  /** The headset confirmed a pause and no resume since. */
+  paused: boolean
+  /** A pause or resume was sent and not yet acked. */
+  pausePending: boolean
   /**
    * When a session picked back up after a reload started (epoch ms), so its
    * timer counts from there. `null` for a session this page opened.
@@ -35,6 +39,10 @@ export type GameSessionAction =
   | { type: 'runStarted'; runNumber: number }
   | { type: 'runEnded'; run: GameRunEndPayload }
   | { type: 'unloadTimedOut' }
+  /** `onGamePause` went out: a toggle, so it pauses or resumes. */
+  | { type: 'pauseSent' }
+  | { type: 'pauseAck' }
+  | { type: 'pauseTimedOut' }
   | { type: 'reconnecting' }
   | { type: 'reconnected' }
   | { type: 'ended' }
@@ -62,6 +70,8 @@ export const initialGameSessionState: GameSessionState = {
   reconnecting: false,
   currentRunNumber: null,
   runs: [],
+  paused: false,
+  pausePending: false,
   sessionStartedAt: null,
 }
 
@@ -72,6 +82,11 @@ export function isGameSessionActive(status: GameSessionStatus): boolean {
 /** A game is on the headset, so runs can happen. */
 export function isGameLoaded(status: GameSessionStatus): boolean {
   return status === 'loaded' || status === 'unloading'
+}
+
+/** Pause and resume: only a loaded game the console can reach, one at a time. */
+export function canToggleGamePause(state: GameSessionState): boolean {
+  return state.status === 'loaded' && !state.reconnecting && !state.pausePending
 }
 
 export function reduceGameSession(
@@ -102,6 +117,17 @@ export function reduceGameSession(
       return state.status === 'unloading'
         ? { ...state, unresponsive: true }
         : state
+    case 'pauseSent':
+      return canToggleGamePause(state)
+        ? { ...state, pausePending: true }
+        : state
+    case 'pauseAck':
+      // The wire is a toggle: each ack flips, even one that came after we
+      // stopped waiting, because the headset did flip.
+      if (!isGameLoaded(state.status)) return state
+      return { ...state, paused: !state.paused, pausePending: false }
+    case 'pauseTimedOut':
+      return state.pausePending ? { ...state, pausePending: false } : state
     case 'reconnecting':
       return state.status === 'idle' ? state : { ...state, reconnecting: true }
     case 'reconnected':

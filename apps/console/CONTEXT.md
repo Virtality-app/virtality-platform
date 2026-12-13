@@ -273,7 +273,7 @@ The headset's scan of the room (Meta's Space Setup), which a **Game** that needs
 _Avoid_: Space Setup (for the result), room setup, guardian
 
 **Game Run**:
-One attempt within a **Game Session**. The patient starts it by taking position on the headset (for **Plank Object Catcher**, holding a plank); the game's clock ends it. The physio neither starts nor ends a run: the physio loads the game, which opens the **Game Session**, and unloads it, which ends it. A **Game Session** can hold many runs. Results such as score and level reached are kept per run. A run still going when the physio unloads the game is kept as **cut short**; best-of figures count only runs the clock ended.
+One attempt within a **Game Session**. The patient starts it by taking position on the headset (for **Plank Object Catcher**, holding a plank); the game's clock ends it. The physio neither starts nor ends a run: the physio loads the game, which opens the **Game Session**, and unloads it, which ends it. The physio can pause and resume a loaded game; a pause freezes the run in progress and the headset's inactivity wait, and the session keeps counting time. A **Game Session** can hold many runs. Results such as score and level reached are kept per run. A run still going when the physio unloads the game is kept as **cut short**; best-of figures count only runs the clock ended.
 _Avoid_: Round (that is only the wire name), attempt, level (a level is a stage inside one run)
 
 **Plank Object Catcher**:
