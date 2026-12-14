@@ -135,6 +135,34 @@ Recommended Unity default attributes:
 - `buildType` (for example `debug`, `release`)
 - `appMode` (for example `vr`, `simulator`)
 
+## Console Producer
+
+The console runs in the browser, which can't reach the OTLP collector. It logs through `clientLog` (`apps/console/lib/client-log.ts`), which posts each record to the signed-in `clientLog.write` procedure. The server writes it under `service.name=console`, `runtime=browser`, adds the caller's `userId`, and Loki shows it as `{service_name="console"}`.
+
+- Event names must match `console.<subject>.<action>[.<outcome>]`; the server refuses others.
+- Attributes are flat strings, numbers, booleans or null: at most 30, with strings cut to 2000 characters.
+- Logging never throws or blocks the UI. A record sent before the oRPC client is set up is dropped.
+- Failures carry `errorCode` (the oRPC code), `errorName`, `errorMessage` and `errorStack` (`errorAttributes()`).
+- Never log form text such as session notes or free-text therapies. Log ids, counts and flags instead.
+
+Session end and completion events, for tracing a session that didn't finish:
+
+| Event                                                      | Level        | Where                                                                    |
+| ---------------------------------------------------------- | ------------ | ------------------------------------------------------------------------ |
+| `console.session_end.received`                             | info         | End or EndAck arrived for the running session                            |
+| `console.session_end.no_session`                           | warn         | End or EndAck arrived with no session: no dialog opens                   |
+| `console.session_end.progress_save.failed`                 | error        | Saving the last exercise's progress failed; the dialog still opens       |
+| `console.session_end.interrupted`                          | warn         | The headset dropped mid-session and the session was saved as interrupted |
+| `console.session_end.interrupt_save.failed`                | error        | Saving that interrupted session failed                                   |
+| `console.session_completion.finish.completed`              | info         | Finish saved the session                                                 |
+| `console.session_completion.finish.failed`                 | error        | Finish failed; the clinician saw an error and can retry                  |
+| `console.session_completion.finish.already_completed`      | warn         | A retry found the session already saved; the dialog closed               |
+| `console.session_completion.finish.invalid`                | warn         | The form didn't validate (`fields` names which)                          |
+| `console.session_completion.finish.no_session`             | warn         | Finish with no session id; the dialog closed                             |
+| `console.session_completion.discard.requested` / `.failed` | info / error | Discard session record, and its delete failing                           |
+
+On the server, `patientSession.complete` logs `patient_session.completed`, `patient_session.completion.already_completed` (warn) and `patient_session.completion.failed` (warn for a refused request, error for a broken save), all keyed by `patientSessionId`.
+
 ## Data Safety and Privacy
 
 Never log:
