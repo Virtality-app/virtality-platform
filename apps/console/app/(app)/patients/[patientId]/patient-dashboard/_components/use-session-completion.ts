@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -13,7 +13,6 @@ import {
 import {
   getQueryClient,
   useCompleteSession,
-  useCreateSupplementalTherapyRelMutation,
   useDeletePatientSession,
   useORPC,
   usePatientSession,
@@ -21,6 +20,8 @@ import {
 } from '@virtality/react-query'
 import { usePatientDashboard } from '@/context/patient-dashboard-context'
 import { trackAnalyticsEvent } from '@/lib/analytics-contract'
+import { clientLog, errorAttributes, errorCodeOf } from '@/lib/client-log'
+import { notify } from '@/lib/notify'
 import {
   buildInitialSessionCompletionDialogState,
   buildSessionCompletionPayload,
@@ -72,30 +73,23 @@ export function useSessionCompletion() {
     [isDialogOpen, session],
   )
 
-  const { mutateAsync: completeSession, isPending: isCompleting } =
-    useCompleteSession({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: orpc.patientSession.list.queryKey({
-            input: { patientId },
-          }),
-        })
-        queryClient.invalidateQueries({
-          queryKey: orpc.reusableProgram.list.key(),
-        })
-      },
+  const refreshSessionLists = () => {
+    queryClient.invalidateQueries({
+      queryKey: orpc.patientSession.list.queryKey({
+        input: { patientId },
+      }),
     })
+    queryClient.invalidateQueries({
+      queryKey: orpc.reusableProgram.list.key(),
+    })
+  }
 
-  const { mutateAsync: createSupplementalTherapyRel } =
-    useCreateSupplementalTherapyRelMutation({
-      onSuccess: (_, variables) => {
-        trackAnalyticsEvent('supplemental_therapy_selected', {
-          session_id: completionSessionId ?? '',
-          therapy_count: variables.methods?.length ?? 0,
-          includes_other: !!variables.otherEnabled,
-        })
-      },
-    })
+  const { mutateAsync: completeSession, isPending: isCompleting } =
+    useCompleteSession({ onSuccess: refreshSessionLists })
+
+  // Validation runs before the mutation is pending, so a quick second press
+  // (or Esc) could otherwise start a second save.
+  const submittingRef = useRef(false)
 
   const { mutate: deletePatientSession } = useDeletePatientSession({
     onSuccess: () => {
@@ -129,7 +123,15 @@ export function useSessionCompletion() {
   }
 
   const onSubmit = async (values: SessionCompletionValues) => {
-    if (!completionSessionId) return
+    if (!completionSessionId) {
+      // Nothing to save: close rather than leave a dialog no button can shut.
+      clientLog.warn('console.session_completion.finish.no_session', {
+        patientId,
+      })
+      closeDialog()
+      return
+    }
+    if (submittingRef.current) return
 
     if (
       completionState.saveChoice ===
@@ -143,6 +145,11 @@ export function useSessionCompletion() {
       return
     }
 
+    const therapies = {
+      methods: values.methods ?? [],
+      otherEnabled: values.otherEnabled ?? false,
+      otherText: values.otherText,
+    }
     const payload = buildSessionCompletionPayload({
       sessionId: completionSessionId,
       saveChoice: completionState.saveChoice,
@@ -156,27 +163,90 @@ export function useSessionCompletion() {
         })) ?? [],
       createId: generateUUID,
     })
-
-    await completeSession(payload)
-    await createSupplementalTherapyRel({
-      ...values,
+    const logAttributes = {
       patientSessionId: completionSessionId,
-    })
+      patientId,
+      saveChoice: completionState.saveChoice,
+      exerciseCount: payload.exercises.length,
+      therapyCount: therapies.methods.length,
+      otherTherapy: therapies.otherEnabled,
+    }
 
+    submittingRef.current = true
+    try {
+      // The session, its therapies and any program change save together.
+      await completeSession({ ...payload, supplementalTherapies: therapies })
+    } catch (error) {
+      if (errorCodeOf(error) === 'CONFLICT') {
+        // An earlier press saved everything but its answer never arrived.
+        clientLog.warn(
+          'console.session_completion.finish.already_completed',
+          logAttributes,
+        )
+        refreshSessionLists()
+        closeDialog()
+        return
+      }
+      clientLog.error('console.session_completion.finish.failed', {
+        ...logAttributes,
+        ...errorAttributes(error),
+      })
+      notify.error({
+        key: 'sessionDialog.finishFailed',
+        ns: 'patient-dashboard',
+      })
+      return
+    } finally {
+      submittingRef.current = false
+    }
+
+    trackAnalyticsEvent('supplemental_therapy_selected', {
+      session_id: completionSessionId,
+      therapy_count: therapies.methods.length,
+      includes_other: therapies.otherEnabled,
+    })
     trackAnalyticsEvent('session_notes_saved', {
       session_id: completionSessionId,
       notes_length: values.notes?.length ?? 0,
     })
+    clientLog.info('console.session_completion.finish.completed', logAttributes)
 
     closeDialog()
   }
 
-  const finish = form.handleSubmit(onSubmit)
+  const finish = form.handleSubmit(onSubmit, (errors) => {
+    clientLog.warn('console.session_completion.finish.invalid', {
+      patientSessionId: completionSessionId,
+      fields: Object.keys(errors).join(','),
+    })
+  })
 
   const discard = () => {
-    if (!completionSessionId) return
+    if (!completionSessionId) {
+      clientLog.warn('console.session_completion.discard.no_session', {
+        patientId,
+      })
+      closeDialog()
+      return
+    }
+    clientLog.info('console.session_completion.discard.requested', {
+      patientSessionId: completionSessionId,
+      patientId,
+    })
+    const patientSessionId = completionSessionId
     closeDialog()
-    deletePatientSession({ id: completionSessionId })
+    deletePatientSession(
+      { id: patientSessionId },
+      {
+        onError: (error) => {
+          clientLog.error('console.session_completion.discard.failed', {
+            patientSessionId,
+            patientId,
+            ...errorAttributes(error),
+          })
+        },
+      },
+    )
   }
 
   return {

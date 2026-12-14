@@ -1,6 +1,7 @@
 import { ProgramStatus } from '@/types/models'
 import { PROGRAM_EVENT } from '@virtality/shared/types'
 import { notify } from '@/lib/notify'
+import { clientLog, errorAttributes } from '@/lib/client-log'
 import {
   completeSessionInFlow,
   interruptSessionInFlow,
@@ -38,22 +39,50 @@ const useSessionEndHandlers = ({
     totalSets: 0,
   }
 
-  const openCompletionDialog = async () => {
+  const openCompletionDialog = async (trigger: 'end' | 'endAck') => {
     const sessionIdForCompletion = flow.patientSessionIdRef.current
 
-    if (
-      sessionIdForCompletion &&
-      flow.sessionExerciseRowsRef.current.length > 0
-    ) {
-      const result = completeSessionInFlow(flow.readFlowState())
-      await persistRemoteUpserts(result.remoteUpserts)
-      flow.writeFlowState(result.state)
+    if (!sessionIdForCompletion) {
+      // No session to finish: a second End/EndAck after the first opened the
+      // dialog, or a program that started before this page loaded. Opening
+      // the dialog would show one no button can close, and would clear the
+      // id of a dialog already open.
+      clientLog.warn('console.session_end.no_session', { trigger })
+      setProgramState(ProgramStatus.END)
+      return
+    }
+
+    clientLog.info('console.session_end.received', {
+      trigger,
+      patientSessionId: sessionIdForCompletion,
+      exerciseRowCount: flow.sessionExerciseRowsRef.current.length,
+    })
+
+    if (flow.sessionExerciseRowsRef.current.length > 0) {
+      try {
+        const result = completeSessionInFlow(flow.readFlowState())
+        await persistRemoteUpserts(result.remoteUpserts)
+        flow.writeFlowState(result.state)
+      } catch (error) {
+        // Still open the dialog: the session can be finished without the
+        // last exercise's progress, and it can't be finished at all if the
+        // dialog never shows.
+        clientLog.error('console.session_end.progress_save.failed', {
+          trigger,
+          patientSessionId: sessionIdForCompletion,
+          ...errorAttributes(error),
+        })
+        notify.error({
+          key: 'toast.endProgressSaveFailed',
+          ns: 'patient-dashboard',
+        })
+      }
     }
 
     resetSessionState()
     updatePatientDashboardState({
       programState: ProgramStatus.END,
-      completionSessionId: sessionIdForCompletion || null,
+      completionSessionId: sessionIdForCompletion,
       isDialogOpen: true,
       activeExerciseData: clearedActiveExerciseData,
     })
@@ -61,11 +90,11 @@ const useSessionEndHandlers = ({
 
   const handleEnd = async () => {
     socket?.emit(PROGRAM_EVENT.EndAck)
-    await openCompletionDialog()
+    await openCompletionDialog('end')
   }
 
   const handleEndAck = async () => {
-    await openCompletionDialog()
+    await openCompletionDialog('endAck')
   }
 
   const handleUnexpectedSessionEnd = async () => {
@@ -81,9 +110,15 @@ const useSessionEndHandlers = ({
       await persistRemoteUpserts(result.remoteUpserts)
       flow.writeFlowState(result.state)
       await interruptPatientSession({ id: sessionId })
+      clientLog.warn('console.session_end.interrupted', {
+        patientSessionId: sessionId,
+      })
       notify.error({ key: 'toast.sessionInterrupted', ns: 'patient-dashboard' })
     } catch (error) {
-      console.error(error)
+      clientLog.error('console.session_end.interrupt_save.failed', {
+        patientSessionId: sessionId,
+        ...errorAttributes(error),
+      })
       notify.error({
         key: 'toast.interruptedSaveFailed',
         ns: 'patient-dashboard',
