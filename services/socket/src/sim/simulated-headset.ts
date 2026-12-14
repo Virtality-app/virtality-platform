@@ -7,6 +7,7 @@ import {
   VIDEO_EVENT,
   type ExercisePayload,
   type GameLoadFailedPayload,
+  type GameRoomProblem,
   type GameRunEndPayload,
   type GameRunStartPayload,
   type GameStatePayload,
@@ -48,8 +49,12 @@ export type SimulatedHeadsetOptions = {
    * headset, which sends `onGameEnd`. Off by default.
    */
   gameIdleUnloadMs?: number
-  /** The room scan the headset starts with. Default `found`. */
-  roomScan?: 'found' | 'missing' | 'noAccess'
+  /**
+   * The room scan the headset starts with. Default `found`. `noAccessScanned`:
+   * room access is off but the scan is still there, as after the app's data
+   * was cleared.
+   */
+  roomScan?: 'found' | 'missing' | 'noAccess' | 'noAccessScanned'
   /** The scanned room has no clear floor for a game until it is rescanned. */
   roomNotUsable?: boolean
   /** How long Space Setup stays open before it closes with a fresh scan. */
@@ -190,9 +195,10 @@ export function createSimulatedHeadset(
   const spaceSetupDurationMs =
     options.spaceSetupDurationMs ?? SPACE_SETUP_DURATION_MS
 
+  const roomScan = options.roomScan ?? 'found'
   const scan = {
-    access: options.roomScan !== 'noAccess',
-    scanned: (options.roomScan ?? 'found') === 'found',
+    access: roomScan === 'found' || roomScan === 'missing',
+    scanned: roomScan === 'found' || roomScan === 'noAccessScanned',
     usable: !options.roomNotUsable,
   }
   /** Space Setup is open: armed lazily by the first tick. */
@@ -447,12 +453,24 @@ export function createSimulatedHeadset(
     }
   }
 
-  function loadFailed(reason: GameLoadFailedPayload['reason']): Emit[] {
+  function loadFailed(
+    reason: GameLoadFailedPayload['reason'],
+    problem?: GameRoomProblem,
+  ): Emit[] {
     return [
       jsonEmit(GAME_EVENT.LoadFailed, {
         reason,
+        ...(problem && { problem }),
       } satisfies GameLoadFailedPayload),
     ]
+  }
+
+  /** What the headset's room check finds missing first, if anything. */
+  function roomProblem(): GameRoomProblem | null {
+    if (!scan.access) return 'noRoomAccess'
+    if (!scan.scanned) return 'noScan'
+    if (!scan.usable) return 'noClearFloor'
+    return null
   }
 
   /**
@@ -489,12 +507,17 @@ export function createSimulatedHeadset(
             } satisfies SpaceSetupStartAckPayload),
           ]
         }
+        const started = jsonEmit(SPACE_EVENT.SetupStartAck, {
+          started: true,
+        } satisfies SpaceSetupStartAckPayload)
+        // Room access was all that was missing: the headset asks for it and
+        // finds the scan, so Space Setup doesn't open.
+        if (!scan.access && scan.scanned) {
+          scan.access = true
+          return [started, spaceStatus()]
+        }
         spaceSetup = { startedAt: null }
-        return [
-          jsonEmit(SPACE_EVENT.SetupStartAck, {
-            started: true,
-          } satisfies SpaceSetupStartAckPayload),
-        ]
+        return [started]
       }
       default:
         return []
@@ -525,9 +548,8 @@ export function createSimulatedHeadset(
         if (gameId.startsWith(UNKNOWN_GAME_PREFIX)) {
           return loadFailed('unknownGame')
         }
-        if (!scan.access || !scan.scanned || !scan.usable) {
-          return loadFailed('roomNotUsable')
-        }
+        const problem = roomProblem()
+        if (problem) return loadFailed('roomNotUsable', problem)
         game = {
           game: gameId,
           runsStarted: 0,
