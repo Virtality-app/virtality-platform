@@ -161,6 +161,14 @@ Session end and completion events, for tracing a session that didn't finish:
 | `console.session_completion.finish.no_session`             | warn         | Finish with no session id; the dialog closed                             |
 | `console.session_completion.discard.requested` / `.failed` | info / error | Discard session record, and its delete failing                           |
 
+Games and the room scan:
+
+| Event                               | Level | Where                                                                                          |
+| ----------------------------------- | ----- | ---------------------------------------------------------------------------------------------- |
+| `console.game.load.refused`         | warn  | The headset refused a load: `reason`, the room `problem` (or null) and the console status      |
+| `console.game.load_failed.unparsed` | warn  | An `onGameLoadFailed` this console can't parse, with the `payload` as sent                     |
+| `console.room_scan.status.unparsed` | warn  | A `spaceStatus` this console can't parse, with the `payload`: the card stays on its old answer |
+
 On the server, `patientSession.complete` logs `patient_session.completed`, `patient_session.completion.already_completed` (warn) and `patient_session.completion.failed` (warn for a refused request, error for a broken save), all keyed by `patientSessionId`.
 
 ## Data Safety and Privacy

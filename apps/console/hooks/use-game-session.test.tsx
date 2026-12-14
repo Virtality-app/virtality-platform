@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   notifyInfo: vi.fn(),
   openGameSessions: vi.fn(),
   track: vi.fn(),
+  clientLog: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
 vi.mock('@virtality/react-query', () => ({
@@ -39,6 +40,7 @@ vi.mock('@/lib/notify', () => ({
 vi.mock('@/lib/analytics-contract', () => ({
   trackAnalyticsEvent: mocks.track,
 }))
+vi.mock('@/lib/client-log', () => ({ clientLog: mocks.clientLog }))
 
 const run = (runNumber: number, cutShort = false) => ({
   runNumber,
@@ -223,6 +225,7 @@ describe('useGameSession', () => {
     expect(mocks.track).toHaveBeenCalledWith('game_load_failed', {
       game_id: 'PlankObjectCatcher',
       reason: 'room_not_usable',
+      room_problem: null,
     })
     expect(mocks.start).not.toHaveBeenCalled()
     expect(game.End).not.toHaveBeenCalled()
@@ -247,7 +250,29 @@ describe('useGameSession', () => {
     expect(mocks.track).toHaveBeenCalledWith('game_load_failed', {
       game_id: 'PlankObjectCatcher',
       reason: 'room_not_usable',
+      room_problem: 'no_room_access',
     })
+    expect(mocks.clientLog.warn).toHaveBeenCalledWith(
+      'console.game.load.refused',
+      {
+        gameKey: 'PlankObjectCatcher',
+        reason: 'roomNotUsable',
+        problem: 'noRoomAccess',
+        consoleStatus: 'loading',
+      },
+    )
+  })
+
+  it('logs a refusal it cannot read instead of dropping it silently', () => {
+    const { result, socket } = setup()
+    act(() => void result.current.load(request))
+    act(() => void socket.emit('onGameLoadFailed', '{"reason":"tired"}'))
+
+    expect(result.current.state.status).toBe('loading')
+    expect(mocks.clientLog.warn).toHaveBeenCalledWith(
+      'console.game.load_failed.unparsed',
+      { payload: '{"reason":"tired"}' },
+    )
   })
 
   it('stores the headset on the session it opens', async () => {

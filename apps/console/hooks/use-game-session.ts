@@ -9,6 +9,7 @@ import {
   parseGameRunStartPayload,
   parseGameStatePayload,
   type GameLoadFailedReason,
+  type GameRoomProblem,
   type GameStatePayload,
 } from '@virtality/shared/types'
 import {
@@ -21,6 +22,7 @@ import {
 import { subscribe } from '@/lib/device-event-controller'
 import { notify } from '@/lib/notify'
 import { trackAnalyticsEvent } from '@/lib/analytics-contract'
+import { clientLog } from '@/lib/client-log'
 import {
   createGameSessionRecorder,
   type GameSessionEndReason,
@@ -57,6 +59,15 @@ const LOAD_FAILED_ANALYTICS_REASON = {
   unknownGame: 'unknown_game',
   roomNotUsable: 'room_not_usable',
 } as const satisfies Record<GameLoadFailedReason, string>
+
+// Every problem needs an entry: the type check fails when one is added.
+const ROOM_PROBLEM_ANALYTICS = {
+  noRoomAccess: 'no_room_access',
+  roomLoadFailed: 'room_load_failed',
+  noScan: 'no_scan',
+  outsideScannedRoom: 'outside_scanned_room',
+  noClearFloor: 'no_clear_floor',
+} as const satisfies Record<GameRoomProblem, string>
 
 export type GameLoadRequest = {
   /** The catalog id; the Game Session links to it. */
@@ -246,7 +257,22 @@ export function useGameSession(
       // The headset refused the load: nothing opened, say why at once.
       LoadFailed: (raw: unknown) => {
         const payload = parseGameLoadFailedPayload(raw)
-        if (!payload || stateRef.current.status !== 'loading') return
+        if (!payload) {
+          // A headset build ahead of this console's parser: the refusal is
+          // dropped, so record what arrived.
+          clientLog.warn('console.game.load_failed.unparsed', {
+            payload: typeof raw === 'string' ? raw : JSON.stringify(raw),
+          })
+          return
+        }
+        clientLog.warn('console.game.load.refused', {
+          gameKey: stateRef.current.gameKey,
+          reason: payload.reason,
+          problem: payload.problem ?? null,
+          // A refusal outside a load is the answer to one we gave up on.
+          consoleStatus: stateRef.current.status,
+        })
+        if (stateRef.current.status !== 'loading') return
         const gameKey = stateRef.current.gameKey
         pendingGameIdRef.current = null
         clearTimers()
@@ -263,6 +289,9 @@ export function useGameSession(
           trackAnalyticsEvent('game_load_failed', {
             game_id: gameKey,
             reason: LOAD_FAILED_ANALYTICS_REASON[payload.reason],
+            room_problem: payload.problem
+              ? ROOM_PROBLEM_ANALYTICS[payload.problem]
+              : null,
           })
         }
       },

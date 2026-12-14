@@ -48,6 +48,16 @@ export type ImmersiveSessionEndReason =
 export type GameSessionEndReason = 'stopped' | 'interrupted' | 'timed_out'
 /** Why the headset refused to load a Game (`onGameLoadFailed`). */
 export type GameLoadFailedReason = 'busy' | 'unknown_game' | 'room_not_usable'
+/**
+ * What the headset's room check found missing, with `room_not_usable`. Null
+ * for the other reasons and from headset builds up to 0.1.19.
+ */
+export type GameRoomProblem =
+  | 'no_room_access'
+  | 'room_load_failed'
+  | 'no_scan'
+  | 'outside_scanned_room'
+  | 'no_clear_floor'
 
 export type ClientEventPayloadMap = {
   console_session_started: Record<string, never>
@@ -133,7 +143,11 @@ export type ClientEventPayloadMap = {
    * The headset refused a Load (`onGameLoadFailed`), so no session opened.
    * Failed setups leave no Game Session, so this is where they are counted.
    */
-  game_load_failed: { game_id: string; reason: GameLoadFailedReason }
+  game_load_failed: {
+    game_id: string
+    reason: GameLoadFailedReason
+    room_problem: GameRoomProblem | null
+  }
 }
 
 export type ServerEventPayloadMap = {
