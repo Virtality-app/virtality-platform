@@ -7,6 +7,8 @@ import {
 import type { PrismaClient } from '@virtality/db'
 import type { SaveChoice } from '@virtality/analytics'
 import { SessionCompletionSaveChoice } from '@virtality/shared/utils'
+import { PatientSessionSchema as SupplementalTherapiesSchema } from '@virtality/shared/types'
+import { ORPCError } from '@orpc/server'
 import { authed } from '../middleware/auth.ts'
 import { z } from 'zod'
 import { completePatientSessionWithSaveChoice } from './session-completion.ts'
@@ -274,6 +276,7 @@ const CompletePatientSessionSchema = z.object({
       }),
     )
     .optional(),
+  supplementalTherapies: SupplementalTherapiesSchema.optional(),
 })
 
 const completePatientSession = authed
@@ -283,16 +286,64 @@ const completePatientSession = authed
     const { prisma, user } = context
     await requireOwnedSession(prisma, user.id, input.id)
 
-    const completedSession = await completePatientSessionWithSaveChoice(
-      {
-        patientSession: prisma.patientSession,
-        sessionExercise: prisma.sessionExercise,
-        reusableProgram: prisma.reusableProgram,
-        reusableProgramExercise: prisma.reusableProgramExercise,
-      },
-      user.id,
-      input,
-    )
+    // Facts about the request only: the notes and therapy text stay out of
+    // the logs.
+    const logAttributes = {
+      patientSessionId: input.id,
+      userId: user.id,
+      saveChoice: input.saveChoice,
+      exerciseCount: input.exercises?.length,
+      therapyCount: input.supplementalTherapies?.methods.length,
+      otherTherapy: input.supplementalTherapies?.otherEnabled ?? false,
+      hasNotes: !!input.notes?.trim(),
+    }
+
+    let completedSession: Awaited<
+      ReturnType<typeof completePatientSessionWithSaveChoice>
+    >
+    try {
+      // One transaction: the session, its exercise rows, the therapies and
+      // any program change are saved together or not at all, so a retry
+      // never meets a half-completed session.
+      completedSession = await prisma.$transaction((tx) =>
+        completePatientSessionWithSaveChoice(
+          {
+            patientSession: tx.patientSession,
+            sessionExercise: tx.sessionExercise,
+            reusableProgram: tx.reusableProgram,
+            reusableProgramExercise: tx.reusableProgramExercise,
+            supplementalTherapyRel: tx.patientSessionSupplementalTherapyRel,
+          },
+          user.id,
+          input,
+        ),
+      )
+    } catch (error) {
+      const orpcError = error instanceof ORPCError ? error : undefined
+      if (orpcError?.code === 'CONFLICT') {
+        patientSessionLogger.warn(
+          'patient_session.completion.already_completed',
+          logAttributes,
+        )
+      } else {
+        // A refused request (4xx) is a handled state; anything else means the
+        // save itself broke.
+        const level = orpcError && orpcError.status < 500 ? 'warn' : 'error'
+        // The database error behind a 5xx, when there is one.
+        const cause =
+          orpcError?.cause instanceof Error ? orpcError.cause : error
+        patientSessionLogger[level]('patient_session.completion.failed', {
+          ...logAttributes,
+          errorCode: orpcError?.code,
+          errorName: cause instanceof Error ? cause.name : undefined,
+          errorMessage: cause instanceof Error ? cause.message : String(cause),
+          errorStack: cause instanceof Error ? cause.stack : undefined,
+        })
+      }
+      throw error
+    }
+
+    patientSessionLogger.info('patient_session.completed', logAttributes)
 
     if (context.analytics) {
       const started = await prisma.patientSession.findUnique({

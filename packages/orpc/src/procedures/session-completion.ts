@@ -12,6 +12,11 @@ import {
   type SessionExerciseSnapshotRow,
 } from '@virtality/shared/utils'
 import { ORPCError } from '@orpc/server'
+import type { PatientSessionForm } from '@virtality/shared/types'
+import {
+  buildSupplementalTherapyRelRows,
+  type SupplementalTherapyRelRow,
+} from './supplemental-therapy-rows.ts'
 
 type SessionExercisePersistRow = SessionExerciseSnapshotRow & {
   patientSessionId: string
@@ -93,12 +98,18 @@ type ReusableProgramDelegate = {
   }) => Promise<unknown>
 }
 
+type SupplementalTherapyRelDelegate = {
+  createMany: (args: { data: SupplementalTherapyRelRow[] }) => Promise<unknown>
+}
+
 export type CompletePatientSessionInput = {
   id: string
   saveChoice: SessionCompletionSaveChoice
   newProgramName?: string
   notes?: string | null
   exercises?: SessionExerciseSnapshotRow[]
+  /** Saved with the session, so a failure can't leave one without the other. */
+  supplementalTherapies?: PatientSessionForm
 }
 
 export type CompletePatientSessionDeps = {
@@ -106,6 +117,7 @@ export type CompletePatientSessionDeps = {
   sessionExercise: SessionExerciseDelegate
   reusableProgram: ReusableProgramDelegate
   reusableProgramExercise: ReusableProgramExerciseDelegate
+  supplementalTherapyRel: SupplementalTherapyRelDelegate
   now?: Date
   createId?: () => string
 }
@@ -113,6 +125,12 @@ export type CompletePatientSessionDeps = {
 function toOrpcError(error: unknown): ORPCError<string, unknown> {
   if (error instanceof ORPCError) {
     return error
+  }
+
+  // A database failure is ours, not the caller's: keep it a 5xx so it is
+  // logged as an error, and keep its message out of the response.
+  if (error instanceof Error && error.name.startsWith('PrismaClient')) {
+    return new ORPCError('INTERNAL_SERVER_ERROR', { cause: error })
   }
 
   const message = error instanceof Error ? error.message : 'Invalid request'
@@ -243,6 +261,14 @@ export async function completePatientSessionWithSaveChoice(
       throw new Error('Patient session not found')
     }
 
+    // A retry whose first attempt committed lands here. The console reads
+    // CONFLICT as "already done" rather than as a failure.
+    if (session.status === 'COMPLETED') {
+      throw new ORPCError('CONFLICT', {
+        message: 'Patient session already completed',
+      })
+    }
+
     assertSessionCanBeCompleted(session.status)
 
     const sourceProgram = session.sourceReusableProgramId
@@ -295,6 +321,17 @@ export async function completePatientSessionWithSaveChoice(
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
       },
     })
+
+    if (input.supplementalTherapies) {
+      const therapyRows = buildSupplementalTherapyRelRows(
+        session.id,
+        input.supplementalTherapies,
+        createId,
+      )
+      if (therapyRows.length > 0) {
+        await deps.supplementalTherapyRel.createMany({ data: therapyRows })
+      }
+    }
 
     if (
       input.saveChoice === SessionCompletionSaveChoice.UPDATE_SOURCE_PROGRAM &&

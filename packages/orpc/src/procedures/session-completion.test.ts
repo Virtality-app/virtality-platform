@@ -91,11 +91,16 @@ function createDeps(
     update: vi.fn().mockResolvedValue(undefined),
   }
 
+  const supplementalTherapyRel = {
+    createMany: vi.fn().mockResolvedValue(undefined),
+  }
+
   return {
     patientSession,
     sessionExercise,
     reusableProgram,
     reusableProgramExercise,
+    supplementalTherapyRel,
     now: new Date('2026-06-13T12:00:00.000Z'),
     createId: vi
       .fn()
@@ -124,6 +129,104 @@ describe('completePatientSessionWithSaveChoice', () => {
     })
     expect(deps.reusableProgram.update).not.toHaveBeenCalled()
     expect(deps.reusableProgram.create).not.toHaveBeenCalled()
+  })
+
+  it('saves the supplemental therapies with the session', async () => {
+    const deps = createDeps({
+      createId: vi
+        .fn()
+        .mockReturnValueOnce('rel-1')
+        .mockReturnValueOnce('rel-2')
+        .mockReturnValueOnce('rel-3'),
+    })
+
+    await completePatientSessionWithSaveChoice(deps, 'user-1', {
+      id: 'session-1',
+      saveChoice: SessionCompletionSaveChoice.FINISH_ONLY,
+      supplementalTherapies: {
+        methods: ['therapy-heat', 'therapy-tens'],
+        otherEnabled: true,
+        otherText: 'Dry needling',
+      },
+    })
+
+    expect(deps.supplementalTherapyRel.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          id: 'rel-1',
+          patientSessionId: 'session-1',
+          supplementalTherapyId: 'therapy-heat',
+          otherLabel: null,
+        },
+        {
+          id: 'rel-2',
+          patientSessionId: 'session-1',
+          supplementalTherapyId: 'therapy-tens',
+          otherLabel: null,
+        },
+        {
+          id: 'rel-3',
+          patientSessionId: 'session-1',
+          supplementalTherapyId: null,
+          otherLabel: 'Dry needling',
+        },
+      ],
+    })
+  })
+
+  it('writes no therapy rows when none were picked', async () => {
+    const deps = createDeps()
+
+    await completePatientSessionWithSaveChoice(deps, 'user-1', {
+      id: 'session-1',
+      saveChoice: SessionCompletionSaveChoice.FINISH_ONLY,
+      supplementalTherapies: { methods: [], otherEnabled: false },
+    })
+
+    expect(deps.supplementalTherapyRel.createMany).not.toHaveBeenCalled()
+  })
+
+  // A retry after a lost response finds the session already completed. The
+  // console treats CONFLICT as done, so it must differ from other rejections.
+  it('rejects an already completed session with CONFLICT', async () => {
+    const update = vi.fn()
+    const deps = createDeps({
+      patientSession: {
+        findFirst: vi.fn().mockResolvedValue({
+          ...baseSession,
+          status: 'COMPLETED',
+        }),
+        update,
+      },
+    })
+
+    await expect(
+      completePatientSessionWithSaveChoice(deps, 'user-1', {
+        id: 'session-1',
+        saveChoice: SessionCompletionSaveChoice.FINISH_ONLY,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('still rejects an interrupted session as a bad request', async () => {
+    const update = vi.fn()
+    const deps = createDeps({
+      patientSession: {
+        findFirst: vi.fn().mockResolvedValue({
+          ...baseSession,
+          status: 'INTERRUPTED',
+        }),
+        update,
+      },
+    })
+
+    await expect(
+      completePatientSessionWithSaveChoice(deps, 'user-1', {
+        id: 'session-1',
+        saveChoice: SessionCompletionSaveChoice.FINISH_ONLY,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
   })
 
   it('freezes the final working copy before completing', async () => {

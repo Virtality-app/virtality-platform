@@ -1,9 +1,9 @@
 import { PatientSessionSchema } from '@virtality/shared/types'
 import { authed } from '../middleware/auth.ts'
-import { PatientSessionSupplementalTherapyRel } from '@virtality/db'
 import { z } from 'zod'
 import { generateUUID } from '@virtality/shared/utils'
 import { requireOwnedSession } from './caller-scope.ts'
+import { buildSupplementalTherapyRelRows } from './supplemental-therapy-rows.ts'
 
 const listSupplementalTherapies = authed
   .route({ path: '/supplemental-therapy/list', method: 'GET' })
@@ -18,26 +18,15 @@ const createSupplementalTherapyRel = authed
   .input(PatientSessionSchema.extend({ patientSessionId: z.string() }))
   .handler(async ({ context, input }) => {
     const { prisma, user } = context
-    const { patientSessionId, otherEnabled, otherText: otherLabel } = input
+    const { patientSessionId } = input
     await requireOwnedSession(prisma, user.id, patientSessionId)
-    const data: PatientSessionSupplementalTherapyRel[] = []
-    input.methods.forEach((supplementalTherapyId) =>
-      data.push({
-        id: generateUUID(),
-        patientSessionId,
-        supplementalTherapyId,
-        otherLabel: null,
-      }),
+    // Consoles before the therapies moved into patientSession.complete still
+    // call this.
+    const data = buildSupplementalTherapyRelRows(
+      patientSessionId,
+      input,
+      generateUUID,
     )
-
-    if (otherEnabled && otherLabel) {
-      data.push({
-        id: generateUUID(),
-        patientSessionId,
-        supplementalTherapyId: null,
-        otherLabel,
-      })
-    }
 
     await prisma.patientSessionSupplementalTherapyRel.createMany({ data })
   })
