@@ -45,6 +45,7 @@ import { game } from './procedures/game.ts'
 import { deviceVideo } from './procedures/device-video.ts'
 import { translation } from './procedures/translation.ts'
 import { productEvent } from './procedures/product-event.ts'
+import { clientLog } from './procedures/client-log.ts'
 
 export const router = {
   translation,
@@ -94,6 +95,7 @@ export const router = {
   game,
   deviceVideo,
   productEvent,
+  clientLog,
 }
 
 export type Router = typeof router

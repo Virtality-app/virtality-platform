@@ -37,6 +37,7 @@ const SIGNED_IN: Record<string, string[]> = {
   account: ['list'],
   avatar: ['list'],
   bugReport: ['create'],
+  clientLog: ['write'],
   consoleAccessCode: ['redeem'],
   consoleBilling: [
     'readCatalog',

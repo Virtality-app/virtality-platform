@@ -595,6 +595,7 @@ const NO_OWNED_RECORD_ID = [
   'account.list',
   'avatar.list',
   'bugReport.create',
+  'clientLog.write',
   'consoleAccessCode.redeem',
   'consoleBilling.readCatalog',
   'consoleBilling.scheduleCyclePlanChange',
