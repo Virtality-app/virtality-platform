@@ -228,6 +228,28 @@ describe('useGameSession', () => {
     expect(game.End).not.toHaveBeenCalled()
   })
 
+  it('names what the room is missing when the headset says', () => {
+    const { result, socket } = setup()
+    act(() => void result.current.load(request))
+    act(
+      () =>
+        void socket.emit(
+          'onGameLoadFailed',
+          JSON.stringify({ reason: 'roomNotUsable', problem: 'noRoomAccess' }),
+        ),
+    )
+
+    expect(result.current.state.status).toBe('idle')
+    expect(mocks.notifyError).toHaveBeenCalledWith({
+      key: 'game.loadRefused.room.noRoomAccess',
+      ns: 'patient-dashboard',
+    })
+    expect(mocks.track).toHaveBeenCalledWith('game_load_failed', {
+      game_id: 'PlankObjectCatcher',
+      reason: 'room_not_usable',
+    })
+  })
+
   it('stores the headset on the session it opens', async () => {
     const { result, socket } = setup()
     act(() => void result.current.load(request))

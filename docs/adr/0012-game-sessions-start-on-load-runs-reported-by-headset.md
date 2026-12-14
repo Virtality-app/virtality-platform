@@ -60,6 +60,15 @@ Agreed with the VR team on #462 (CORE-453); the platform work is #480 (CORE-469)
 14. **`onGameState` says whether the game is paused** (`paused: boolean`). A reloaded console picks the session back up as paused, and a headset that rejoins mid-game corrects what the console shows, so the next toggle does what its label says. A build that leaves `paused` out counts as not paused.
 15. **A `null` flag may be left out.** The headset omits `null` fields from `spaceStatus` (with no game loaded it sends `{ access, scanned }`, without `usable`). The console reads a missing `scanned` or `usable` as `null`.
 
+## Amendment: what the room is missing
+
+16. **A room refusal says what is missing.** With `roomNotUsable`, `onGameLoadFailed` carries `problem`: the first thing the headset's room check finds missing, in this order: `noRoomAccess`, `roomLoadFailed`, `noScan`, `outsideScannedRoom`, `noClearFloor`. The console names it in its message. A refusal without `problem` (headset builds up to 0.1.19), or with one the console doesn't know, gets the general message.
+17. **Room access alone doesn't need a rescan.** Clearing the app's data on the headset turns room access off and leaves the scan. With access off the console's scan button reads **Allow room access**. It sends the same `spaceSetupStart`: the headset asks for access, and opens Space Setup only if it then finds no scan. Either way it sends a new `spaceStatus` when it is done.
+
+| Direction         | Event              | Payload                                                                                                                              |
+| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| headset → console | `onGameLoadFailed` | adds `problem?: 'noRoomAccess' \| 'roomLoadFailed' \| 'noScan' \| 'outsideScannedRoom' \| 'noClearFloor'`, with `roomNotUsable` only |
+
 ## Considered Options
 
 | Alternative                                                                      | Why rejected                                                                                                                                                                      |

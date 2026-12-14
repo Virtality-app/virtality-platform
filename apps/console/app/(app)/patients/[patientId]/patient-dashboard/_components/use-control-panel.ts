@@ -253,7 +253,12 @@ const useControlPanel = () => {
     : roomScan.scanning || roomScan.starting
       ? i18next.t('game.scan.loadWhileScanning', { ns: 'patient-dashboard' })
       : isLoadBlockedByRoomScan(true, roomScan.status)
-        ? i18next.t('game.scan.loadBlocked', { ns: 'patient-dashboard' })
+        ? i18next.t(
+            roomScan.status?.access === false
+              ? 'game.scan.loadBlockedNoAccess'
+              : 'game.scan.loadBlocked',
+            { ns: 'patient-dashboard' },
+          )
         : null
   // Same rule as Exercise Mode: console connected, headset present, and the
   // Entitlement Clock (or an admin/tester) allows VR.

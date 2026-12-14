@@ -59,8 +59,21 @@ describe('game payload parsers', () => {
   it('parses onGameLoadFailed', () => {
     expect(parseGameLoadFailedPayload('{"reason":"roomNotUsable"}')).toEqual({
       reason: 'roomNotUsable',
+      problem: null,
     })
     expect(parseGameLoadFailedPayload({ reason: 'tired' })).toBeNull()
+  })
+
+  it('reads what the room check found missing, when the headset says', () => {
+    expect(
+      parseGameLoadFailedPayload(
+        '{"reason":"roomNotUsable","problem":"outsideScannedRoom"}',
+      ),
+    ).toEqual({ reason: 'roomNotUsable', problem: 'outsideScannedRoom' })
+    // A problem this console doesn't know still lets the refusal through.
+    expect(
+      parseGameLoadFailedPayload({ reason: 'roomNotUsable', problem: 'wet' }),
+    ).toEqual({ reason: 'roomNotUsable', problem: null })
   })
 
   it('parses onGameState with a run in progress and finished runs', () => {
