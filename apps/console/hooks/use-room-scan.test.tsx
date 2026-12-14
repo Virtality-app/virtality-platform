@@ -8,8 +8,14 @@ import {
   useRoomScan,
 } from './use-room-scan'
 
-const mocks = vi.hoisted(() => ({ notifyError: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  notifyError: vi.fn(),
+  clientLogWarn: vi.fn(),
+}))
 vi.mock('@/lib/notify', () => ({ notify: { error: mocks.notifyError } }))
+vi.mock('@/lib/client-log', () => ({
+  clientLog: { info: vi.fn(), warn: mocks.clientLogWarn, error: vi.fn() },
+}))
 
 function setup() {
   const socket = Object.assign(new EventEmitter(), { connected: true })
@@ -42,6 +48,37 @@ describe('useRoomScan', () => {
     expect(space.StatusRequest).toHaveBeenCalledTimes(1)
     act(() => void socket.emit('roomComplete'))
     expect(space.StatusRequest).toHaveBeenCalledTimes(2)
+  })
+
+  // The card may be stale: a scan "found" while access was turned off since.
+  it('asks for the status again when a load is refused for the room', () => {
+    const { socket, space } = setup()
+    expect(space.StatusRequest).toHaveBeenCalledTimes(1)
+
+    act(
+      () =>
+        void socket.emit(
+          'onGameLoadFailed',
+          JSON.stringify({ reason: 'roomNotUsable', problem: 'noRoomAccess' }),
+        ),
+    )
+    expect(space.StatusRequest).toHaveBeenCalledTimes(2)
+
+    act(() => void socket.emit('onGameLoadFailed', '{"reason":"busy"}'))
+    expect(space.StatusRequest).toHaveBeenCalledTimes(2)
+  })
+
+  // This morning's "Room scan: unknown" was a status the parser refused,
+  // with no trace anywhere.
+  it('logs a status it cannot read', () => {
+    const { socket, result } = setup()
+    act(() => void socket.emit('spaceStatus', '{"scanned":true}'))
+
+    expect(result.current.view).toBe('unknown')
+    expect(mocks.clientLogWarn).toHaveBeenCalledWith(
+      'console.room_scan.status.unparsed',
+      { payload: '{"scanned":true}' },
+    )
   })
 
   it('shows what the headset says, and unknown once it leaves', () => {

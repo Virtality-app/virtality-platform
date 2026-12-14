@@ -2,14 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
+  GAME_EVENT,
   ROOM_EVENT,
   SPACE_EVENT,
+  parseGameLoadFailedPayload,
   parseSpaceSetupStartAckPayload,
   parseSpaceStatusPayload,
   type SpaceStatusPayload,
 } from '@virtality/shared/types'
 import { subscribe } from '@/lib/device-event-controller'
 import { notify } from '@/lib/notify'
+import { clientLog } from '@/lib/client-log'
 import { roomScanView, type RoomScanView } from '@/lib/room-scan-status'
 import type { VRDevice } from '@/types/models'
 
@@ -75,7 +78,14 @@ export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
       // Also the sign that Space Setup closed, whether or not it scanned.
       Status: (raw: unknown) => {
         const next = parseSpaceStatusPayload(raw)
-        if (!next) return
+        if (!next) {
+          // The card would stay on its old answer (or "unknown") with no
+          // trace: record what the headset sent.
+          clientLog.warn('console.room_scan.status.unparsed', {
+            payload: typeof raw === 'string' ? raw : JSON.stringify(raw),
+          })
+          return
+        }
         clearTimer(awayTimeoutRef)
         setStatus(next)
         setScanning(false)
@@ -115,12 +125,24 @@ export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
       },
     })
 
+    // A load refused for the room means what this card shows may be stale,
+    // say a scan "found" while access was turned off since. Ask again, so the
+    // button matches what the refusal message tells the physio to press.
+    const unsubscribeGame = subscribe(socket, GAME_EVENT, {
+      LoadFailed: (raw: unknown) => {
+        if (parseGameLoadFailedPayload(raw)?.reason === 'roomNotUsable') {
+          request()
+        }
+      },
+    })
+
     // The connection outlives the page, so the room may already be complete.
     if (socket.connected) request()
 
     return () => {
       unsubscribeSpace()
       unsubscribeRoom()
+      unsubscribeGame()
       clearTimer(ackTimeoutRef)
       clearTimer(awayTimeoutRef)
     }
