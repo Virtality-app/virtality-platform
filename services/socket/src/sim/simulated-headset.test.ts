@@ -425,6 +425,7 @@ describe('game', () => {
         game: null,
         currentRunNumber: null,
         runs: [],
+        paused: false,
       }),
     ])
 
@@ -466,9 +467,14 @@ describe('game', () => {
     expect(headset.handle(GAME_EVENT.Pause)).toEqual<Emit[]>([
       { event: GAME_EVENT.PauseAck },
     ])
+    const paused = () =>
+      JSON.parse(headset.handle(GAME_EVENT.StateRequest)[0]!.payload as string)
+        .paused
+    expect(paused()).toBe(true)
     expect(headset.handle(GAME_EVENT.Pause)).toEqual<Emit[]>([
       { event: GAME_EVENT.PauseAck },
     ])
+    expect(paused()).toBe(false)
   })
 
   it('stops the run clock while paused and carries on after a resume', () => {

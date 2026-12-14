@@ -547,6 +547,7 @@ export function createSimulatedHeadset(
             currentRunNumber:
               game?.runStartedAt != null ? game.runsStarted : null,
             runs: game?.runs ?? [],
+            paused: game?.paused ?? false,
           } satisfies GameStatePayload),
         ]
       // A toggle, like `programPause`. With no game loaded there is nothing
