@@ -371,9 +371,26 @@ export type GameRunEndPayload = {
 /** Why the headset refused an `onGameLoad`. */
 export type GameLoadFailedReason = 'busy' | 'unknownGame' | 'roomNotUsable'
 
-/** `onGameLoadFailed`, headset → console. No Game Session opens. */
+/**
+ * What the headset's room check found missing when it refused a load as
+ * `roomNotUsable`, in the order it checks: room access, the scan loading,
+ * a scan, the patient standing in the scanned room, a clear floor area.
+ */
+export type GameRoomProblem =
+  | 'noRoomAccess'
+  | 'roomLoadFailed'
+  | 'noScan'
+  | 'outsideScannedRoom'
+  | 'noClearFloor'
+
+/**
+ * `onGameLoadFailed`, headset → console. No Game Session opens. `problem`
+ * comes with `roomNotUsable` from headset builds after 0.1.19; older builds
+ * and the other reasons leave it out.
+ */
 export type GameLoadFailedPayload = {
   reason: GameLoadFailedReason
+  problem?: GameRoomProblem | null
 }
 
 /**

@@ -353,20 +353,29 @@
     "loadRefused": {
       "busy": "The headset is busy. Try loading the game again when it is free.",
       "unknownGame": "This game is not on the headset. Update the headset and try again.",
-      "roomNotUsable": "Room scan not usable here: clear the floor or rescan."
+      "roomNotUsable": "Room scan not usable here: clear the floor or rescan.",
+      "room": {
+        "noRoomAccess": "Room access is off in the headset: press Allow room access, then allow it in the headset.",
+        "roomLoadFailed": "The headset could not load its room scan. Try loading the game again, or rescan.",
+        "noScan": "The headset has no room scan: press Scan room and scan in the headset.",
+        "outsideScannedRoom": "The patient is outside the scanned room: they need to move into it, or rescan this room.",
+        "noClearFloor": "The scanned room has no clear floor area big enough: clear the floor or rescan."
+      }
     },
     "scan": {
       "found": "Room scan found",
       "missing": "No room scan",
-      "noAccess": "No room scan: room access is off in the headset",
+      "noAccess": "Room access is off in the headset",
       "unknown": "Room scan: unknown",
       "scan": "Scan room",
       "rescan": "Rescan",
+      "allowAccess": "Allow room access",
       "scanning": "Scanning in the headset: finish the steps there",
       "notUsable": "Room scan not usable here: clear the floor or rescan.",
       "busy": "The headset is busy. Try scanning again when it is free.",
       "noAnswer": "The headset did not answer. Try scanning again.",
       "loadBlocked": "Scan the room before loading this game.",
+      "loadBlockedNoAccess": "Allow room access before loading this game.",
       "loadWhileScanning": "Finish the room scan in the headset first.",
       "leaveGame": {
         "title": "Go back to the waiting room to rescan?",

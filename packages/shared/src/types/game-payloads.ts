@@ -5,6 +5,7 @@ import type {
   GameStatePayload,
   GameRunEndPayload,
   GameRunStartPayload,
+  GameRoomProblem,
   SpaceSetupStartAckPayload,
   SpaceStatusPayload,
 } from './socket-events.js'
@@ -34,8 +35,23 @@ export const GameLoadPayloadSchema = z.object({
   language: z.string(),
 })
 
+const GAME_ROOM_PROBLEMS = [
+  'noRoomAccess',
+  'roomLoadFailed',
+  'noScan',
+  'outsideScannedRoom',
+  'noClearFloor',
+] as const satisfies readonly GameRoomProblem[]
+
 export const GameLoadFailedPayloadSchema = z.object({
   reason: z.enum(['busy', 'unknownGame', 'roomNotUsable']),
+  // Older headset builds leave it out. One this console doesn't know reads
+  // as null too, so the refusal itself still gets through.
+  problem: z
+    .enum(GAME_ROOM_PROBLEMS)
+    .nullish()
+    .transform((value) => value ?? null)
+    .catch(null),
 })
 
 export const GameStatePayloadSchema = z.object({

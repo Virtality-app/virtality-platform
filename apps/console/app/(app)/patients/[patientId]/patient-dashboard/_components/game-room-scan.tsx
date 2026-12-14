@@ -9,9 +9,12 @@ import type { RoomScan } from '@/hooks/use-room-scan'
 
 /**
  * The headset's room scan, for a game that needs one: what the headset last
- * said, and Scan room or Rescan. With no answer from the headset there is
- * nothing to press. Only the physio scans, and only from the waiting room:
- * `onScan` asks to unload a loaded game first.
+ * said, and Scan room, Rescan, or Allow room access when the headset has no
+ * room access. That one asks the headset for access and opens Space Setup
+ * only if no scan turns up: clearing the app's data turns access off and
+ * leaves the scan. With no answer from the headset there is nothing to
+ * press. Only the physio scans, and only from the waiting room: `onScan` asks
+ * to unload a loaded game first.
  */
 export function GameRoomScan({
   className,
@@ -57,7 +60,11 @@ export function GameRoomScan({
             onClick={onScan}
           >
             {starting ? <Loader2 className='size-4 animate-spin' /> : null}
-            {view === 'found' ? t('game.scan.rescan') : t('game.scan.scan')}
+            {view === 'found'
+              ? t('game.scan.rescan')
+              : status?.access === false
+                ? t('game.scan.allowAccess')
+                : t('game.scan.scan')}
           </Button>
         )}
       </div>

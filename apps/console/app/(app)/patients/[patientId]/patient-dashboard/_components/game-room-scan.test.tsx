@@ -40,11 +40,13 @@ describe('GameRoomScan', () => {
     expect(screen.getByRole('button', { name: 'Scan room' })).toBeEnabled()
   })
 
-  it('says room access is off when the headset has none', () => {
-    show({ status: status(false, null) })
+  it('offers to allow room access when the headset has none', () => {
+    const { onScan } = show({ status: status(false, null) })
     expect(
-      screen.getByText('No room scan: room access is off in the headset'),
+      screen.getByText('Room access is off in the headset'),
     ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow room access' }))
+    expect(onScan).toHaveBeenCalled()
   })
 
   it('offers nothing to press when the status is unknown', () => {
