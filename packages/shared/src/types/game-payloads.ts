@@ -5,10 +5,10 @@ import type {
   GameStatePayload,
   GameRunEndPayload,
   GameRunStartPayload,
-  GameRoomProblem,
   SpaceSetupStartAckPayload,
   SpaceStatusPayload,
 } from './socket-events.js'
+import { GAME_ROOM_PROBLEMS } from './socket-events.js'
 
 const count = z.number().int().nonnegative()
 const seconds = z.number().nonnegative()
@@ -34,14 +34,6 @@ export const GameLoadPayloadSchema = z.object({
   game: z.string().min(1),
   language: z.string(),
 })
-
-const GAME_ROOM_PROBLEMS = [
-  'noRoomAccess',
-  'roomLoadFailed',
-  'noScan',
-  'outsideScannedRoom',
-  'noClearFloor',
-] as const satisfies readonly GameRoomProblem[]
 
 export const GameLoadFailedPayloadSchema = z.object({
   reason: z.enum(['busy', 'unknownGame', 'roomNotUsable']),

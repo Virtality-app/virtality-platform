@@ -8,6 +8,9 @@ import {
   parseGameRunEndPayload,
   parseGameRunStartPayload,
 } from './game-payloads.js'
+import { GAME_ROOM_PROBLEMS } from './socket-events.js'
+import enDashboard from '../translations/en/patient-dashboard.json' with { type: 'json' }
+import elDashboard from '../translations/el/patient-dashboard.json' with { type: 'json' }
 
 const roundEnd = {
   runNumber: 2,
@@ -74,6 +77,16 @@ describe('game payload parsers', () => {
     expect(
       parseGameLoadFailedPayload({ reason: 'roomNotUsable', problem: 'wet' }),
     ).toEqual({ reason: 'roomNotUsable', problem: null })
+  })
+
+  // A problem added to the list must parse and have a message in both
+  // languages, or the console would quietly fall back to the general one.
+  it.each(GAME_ROOM_PROBLEMS)('knows the room problem %s', (problem) => {
+    expect(
+      parseGameLoadFailedPayload({ reason: 'roomNotUsable', problem }),
+    ).toEqual({ reason: 'roomNotUsable', problem })
+    expect(enDashboard.game.loadRefused.room).toHaveProperty(problem)
+    expect(elDashboard.game.loadRefused.room).toHaveProperty(problem)
   })
 
   it('parses onGameState with a run in progress and finished runs', () => {

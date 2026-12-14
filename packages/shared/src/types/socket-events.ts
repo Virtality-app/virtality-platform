@@ -376,12 +376,15 @@ export type GameLoadFailedReason = 'busy' | 'unknownGame' | 'roomNotUsable'
  * `roomNotUsable`, in the order it checks: room access, the scan loading,
  * a scan, the patient standing in the scanned room, a clear floor area.
  */
-export type GameRoomProblem =
-  | 'noRoomAccess'
-  | 'roomLoadFailed'
-  | 'noScan'
-  | 'outsideScannedRoom'
-  | 'noClearFloor'
+export const GAME_ROOM_PROBLEMS = [
+  'noRoomAccess',
+  'roomLoadFailed',
+  'noScan',
+  'outsideScannedRoom',
+  'noClearFloor',
+] as const
+
+export type GameRoomProblem = (typeof GAME_ROOM_PROBLEMS)[number]
 
 /**
  * `onGameLoadFailed`, headset → console. No Game Session opens. `problem`
