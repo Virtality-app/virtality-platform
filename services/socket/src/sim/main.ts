@@ -42,7 +42,7 @@ function positiveNumber(name: string, value: string | undefined) {
   return parsed
 }
 
-const ROOM_SCANS = ['found', 'missing', 'noAccess'] as const
+const ROOM_SCANS = ['found', 'missing', 'noAccess', 'noAccessScanned'] as const
 const roomScan = SIM_ROOM_SCAN as (typeof ROOM_SCANS)[number] | undefined
 if (roomScan !== undefined && !ROOM_SCANS.includes(roomScan)) {
   throw new Error(`SIM_ROOM_SCAN must be one of ${ROOM_SCANS.join(', ')}`)

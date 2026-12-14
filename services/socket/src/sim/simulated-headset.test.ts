@@ -397,15 +397,32 @@ describe('game', () => {
   })
 
   it.each<[string, Parameters<typeof createSimulatedHeadset>[0], unknown]>([
-    ['busy with a loaded game', options, 'busy'],
-    ['no room scan', { ...options, roomScan: 'missing' }, 'roomNotUsable'],
-    ['no room access', { ...options, roomScan: 'noAccess' }, 'roomNotUsable'],
-    ['no clear floor', { ...options, roomNotUsable: true }, 'roomNotUsable'],
-  ])('refuses a load: %s', (name, headsetOptions, reason) => {
+    ['busy with a loaded game', options, { reason: 'busy' }],
+    [
+      'no room scan',
+      { ...options, roomScan: 'missing' },
+      { reason: 'roomNotUsable', problem: 'noScan' },
+    ],
+    [
+      'no room access',
+      { ...options, roomScan: 'noAccess' },
+      { reason: 'roomNotUsable', problem: 'noRoomAccess' },
+    ],
+    [
+      'no room access, with a scan',
+      { ...options, roomScan: 'noAccessScanned' },
+      { reason: 'roomNotUsable', problem: 'noRoomAccess' },
+    ],
+    [
+      'no clear floor',
+      { ...options, roomNotUsable: true },
+      { reason: 'roomNotUsable', problem: 'noClearFloor' },
+    ],
+  ])('refuses a load: %s', (name, headsetOptions, payload) => {
     const headset = createSimulatedHeadset(headsetOptions)
     if (name.startsWith('busy')) headset.handle(GAME_EVENT.Load, load)
     expect(headset.handle(GAME_EVENT.Load, load)).toEqual([
-      jsonEmitted(GAME_EVENT.LoadFailed, { reason }),
+      jsonEmitted(GAME_EVENT.LoadFailed, payload),
     ])
   })
 
@@ -527,6 +544,7 @@ describe('room scan', () => {
     [{}, status(true, true, null)],
     [{ roomScan: 'missing' }, status(true, false, null)],
     [{ roomScan: 'noAccess' }, status(false, null, null)],
+    [{ roomScan: 'noAccessScanned' }, status(false, null, null)],
   ])('answers a status request (%o)', (headsetOptions, expected) => {
     expect(
       createSimulatedHeadset(headsetOptions).handle(SPACE_EVENT.StatusRequest),
@@ -553,6 +571,25 @@ describe('room scan', () => {
       jsonEmitted(SPACE_EVENT.SetupStartAck, { started: true }),
     ])
     expect(collect(headset, 0, 1200, 100)).toEqual([status(true, true, null)])
+  })
+
+  it('only asks for room access when the scan is still there', () => {
+    const headset = createSimulatedHeadset({
+      roomScan: 'noAccessScanned',
+      spaceSetupDurationMs: 1000,
+    })
+    expect(headset.handle(SPACE_EVENT.SetupStart)).toEqual([
+      jsonEmitted(SPACE_EVENT.SetupStartAck, { started: true }),
+      status(true, true, null),
+    ])
+    // No Space Setup: nothing closes later, and a game loads at once.
+    expect(collect(headset, 0, 1200, 100)).toEqual([])
+    expect(
+      headset.handle(GAME_EVENT.Load, {
+        game: 'PlankObjectCatcher',
+        language: 'English',
+      }),
+    ).toEqual([{ event: GAME_EVENT.LoadAck }])
   })
 
   it('refuses to scan outside the waiting room: a program or a loaded game', () => {
