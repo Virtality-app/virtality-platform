@@ -55,8 +55,10 @@ Agreed with the VR team on #462 (CORE-453); the platform work is #480 (CORE-469)
 | ----------------- | ---------------- | ------------------------------------------ |
 | console → headset | `onGamePause`    | (none). Pause if running, resume if paused |
 | headset → console | `onGamePauseAck` | (none). The pause or resume took effect    |
+| headset → console | `onGameState`    | adds `paused: boolean`                     |
 
-`onGameState` does not say whether the game is paused. A console that reloads while the game is paused shows it as running, and its next Pause resumes the game. The headset would have to add `paused` to `onGameState` to close that gap.
+14. **`onGameState` says whether the game is paused** (`paused: boolean`). A reloaded console picks the session back up as paused, and a headset that rejoins mid-game corrects what the console shows, so the next toggle does what its label says. A build that leaves `paused` out counts as not paused.
+15. **A `null` flag may be left out.** The headset omits `null` fields from `spaceStatus` (with no game loaded it sends `{ access, scanned }`, without `usable`). The console reads a missing `scanned` or `usable` as `null`.
 
 ## Considered Options
 

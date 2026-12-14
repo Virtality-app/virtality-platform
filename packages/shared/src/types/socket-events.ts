@@ -381,16 +381,20 @@ export type GameLoadFailedPayload = {
  * `game` is the loaded Game ID, or `null` when no game is loaded.
  * `currentRunNumber` is the run in progress. `runs` holds every run finished
  * since the load, so the console can save the ones it missed; saving a run
- * twice is safe.
+ * twice is safe. `paused`: the game is paused (`onGamePause`); a build that
+ * leaves it out counts as not paused.
  */
 export type GameStatePayload = {
   game: string | null
   currentRunNumber: number | null
   runs: GameRunEndPayload[]
+  paused: boolean
 }
 
 /**
  * `spaceStatus`, headset → console. `access`: the app may use the room scan.
+ * The headset leaves a `null` flag out of its JSON; the parser reads a missing
+ * one as `null`.
  * `scanned`: the headset holds a room scan (`null` without access); it does
  * not say the headset stands in that room. `usable`: only while a game is
  * loaded, whether the headset is in a scanned room with enough clear floor

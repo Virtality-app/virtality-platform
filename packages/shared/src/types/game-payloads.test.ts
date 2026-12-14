@@ -68,6 +68,7 @@ describe('game payload parsers', () => {
       game: 'PlankObjectCatcher',
       currentRunNumber: 3,
       runs: [roundEnd],
+      paused: false,
     }
     expect(parseGameStatePayload(JSON.stringify(state))).toEqual(state)
   })
@@ -75,7 +76,7 @@ describe('game payload parsers', () => {
   it('parses onGameState with no game loaded', () => {
     expect(
       parseGameStatePayload({ game: null, currentRunNumber: null, runs: [] }),
-    ).toEqual({ game: null, currentRunNumber: null, runs: [] })
+    ).toEqual({ game: null, currentRunNumber: null, runs: [], paused: false })
   })
 
   it('rejects onGameState with a broken run', () => {
@@ -88,6 +89,22 @@ describe('game payload parsers', () => {
     ).toBeNull()
   })
 
+  it('reads paused from onGameState, and not paused when a build leaves it out', () => {
+    const state = {
+      game: 'PlankObjectCatcher',
+      currentRunNumber: null,
+      runs: [],
+    }
+    expect(parseGameStatePayload({ ...state, paused: true })?.paused).toBe(true)
+    expect(parseGameStatePayload(state)?.paused).toBe(false)
+    // As headset build 0.1.19 sends it, with a field the console ignores.
+    expect(
+      parseGameStatePayload(
+        '{"game":null,"currentRunNumber":null,"runs":[],"setupStep":null,"paused":false}',
+      ),
+    ).toEqual({ game: null, currentRunNumber: null, runs: [], paused: false })
+  })
+
   it('parses spaceStatus', () => {
     expect(
       parseSpaceStatusPayload('{"access":true,"scanned":true,"usable":null}'),
@@ -96,6 +113,20 @@ describe('game payload parsers', () => {
       parseSpaceStatusPayload({ access: false, scanned: null, usable: null }),
     ).toEqual({ access: false, scanned: null, usable: null })
     expect(parseSpaceStatusPayload({ access: 'yes' })).toBeNull()
+  })
+
+  it('reads a flag the headset left out as null', () => {
+    // As headset build 0.1.19 sends it with no game loaded.
+    expect(parseSpaceStatusPayload('{"access":true,"scanned":true}')).toEqual({
+      access: true,
+      scanned: true,
+      usable: null,
+    })
+    expect(parseSpaceStatusPayload('{"access":false}')).toEqual({
+      access: false,
+      scanned: null,
+      usable: null,
+    })
   })
 
   it('parses spaceSetupStartAck', () => {

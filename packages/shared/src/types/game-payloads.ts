@@ -42,12 +42,24 @@ export const GameStatePayloadSchema = z.object({
   game: z.string().min(1).nullable(),
   currentRunNumber: z.number().int().positive().nullable(),
   runs: z.array(GameRunEndPayloadSchema),
+  // Older headset builds leave it out: not paused.
+  paused: z.boolean().default(false),
 })
+
+/**
+ * The headset leaves a null flag out of its JSON (`spaceStatus` arrives as
+ * `{"access":true,"scanned":true}` with no game loaded), so a missing one
+ * means `null`.
+ */
+const headsetFlag = z
+  .boolean()
+  .nullish()
+  .transform((value) => value ?? null)
 
 export const SpaceStatusPayloadSchema = z.object({
   access: z.boolean(),
-  scanned: z.boolean().nullable(),
-  usable: z.boolean().nullable(),
+  scanned: headsetFlag,
+  usable: headsetFlag,
 })
 
 export const SpaceSetupStartAckPayloadSchema = z.object({
