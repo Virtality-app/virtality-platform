@@ -124,6 +124,7 @@ describe('reduceGameSession', () => {
       sessionStartedAt: 1_000,
       currentRunNumber: 3,
       runs: [run(2), run(1)],
+      paused: false,
     })
     expect(state).toMatchObject({
       status: 'loaded',
@@ -145,6 +146,7 @@ describe('reduceGameSession', () => {
         sessionStartedAt: 1,
         currentRunNumber: null,
         runs: [],
+        paused: false,
       }),
     ).toBe(loading)
   })
@@ -154,7 +156,12 @@ describe('reduceGameSession', () => {
       { type: 'loadSent', gameKey: 'G', gameTitle: 'Game' },
       { type: 'loadAck' },
       { type: 'runEnded', run: run(1) },
-      { type: 'headsetSynced', currentRunNumber: 3, runs: [run(1), run(2)] },
+      {
+        type: 'headsetSynced',
+        currentRunNumber: 3,
+        runs: [run(1), run(2)],
+        paused: false,
+      },
     )
     expect(state.runs.map((r) => r.runNumber)).toEqual([1, 2])
     expect(state.currentRunNumber).toBe(3)
@@ -162,7 +169,12 @@ describe('reduceGameSession', () => {
 
   it('ignores a headset sync while idle', () => {
     expect(
-      apply({ type: 'headsetSynced', currentRunNumber: 1, runs: [run(1)] }),
+      apply({
+        type: 'headsetSynced',
+        currentRunNumber: 1,
+        runs: [run(1)],
+        paused: false,
+      }),
     ).toEqual(initialGameSessionState)
   })
   describe('pause', () => {
@@ -205,6 +217,32 @@ describe('reduceGameSession', () => {
       expect(reduceGameSession(timedOut, { type: 'pauseAck' }).paused).toBe(
         true,
       )
+    })
+
+    it('takes the pause from the headset on resume and on rejoin', () => {
+      expect(
+        apply({
+          type: 'resumed',
+          gameKey: 'G',
+          gameTitle: 'Game',
+          sessionStartedAt: 1,
+          currentRunNumber: null,
+          runs: [],
+          paused: true,
+        }).paused,
+      ).toBe(true)
+      const sync = (paused: boolean): GameSessionAction => ({
+        type: 'headsetSynced',
+        currentRunNumber: null,
+        runs: [],
+        paused,
+      })
+      expect(reduceGameSession(loaded(), sync(true)).paused).toBe(true)
+      const paused = reduceGameSession(
+        reduceGameSession(loaded(), { type: 'pauseSent' }),
+        { type: 'pauseAck' },
+      )
+      expect(reduceGameSession(paused, sync(false)).paused).toBe(false)
     })
 
     it('ignores an ack with no game loaded, and forgets the pause on end', () => {

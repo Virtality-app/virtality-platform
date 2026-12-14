@@ -298,6 +298,27 @@ describe('useGameSession', () => {
       )
     })
 
+    it('shows the game paused when the headset has it paused', async () => {
+      mocks.openGameSessions.mockResolvedValue([openSession])
+      const { result, socket } = setup()
+
+      act(
+        () =>
+          void socket.emit(
+            'onGameState',
+            JSON.stringify({
+              game: 'PlankObjectCatcher',
+              currentRunNumber: 3,
+              runs: [],
+              paused: true,
+            }),
+          ),
+      )
+
+      await waitFor(() => expect(result.current.state.status).toBe('loaded'))
+      expect(result.current.state.paused).toBe(true)
+    })
+
     it('closes a session the headset is no longer running', async () => {
       mocks.openGameSessions.mockResolvedValue([openSession])
       const { result, socket, game } = setup()

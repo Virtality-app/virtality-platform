@@ -54,12 +54,14 @@ export type GameSessionAction =
       sessionStartedAt: number
       currentRunNumber: number | null
       runs: GameRunEndPayload[]
+      paused: boolean
     }
   /** The headset said where it is (`onGameState`) after rejoining. */
   | {
       type: 'headsetSynced'
       currentRunNumber: number | null
       runs: GameRunEndPayload[]
+      paused: boolean
     }
 
 export const initialGameSessionState: GameSessionState = {
@@ -156,6 +158,7 @@ export function reduceGameSession(
         sessionStartedAt: action.sessionStartedAt,
         currentRunNumber: action.currentRunNumber,
         runs: mergeRuns([], action.runs),
+        paused: action.paused,
       }
     case 'headsetSynced':
       if (!isGameLoaded(state.status)) return state
@@ -163,6 +166,11 @@ export function reduceGameSession(
         ...state,
         currentRunNumber: action.currentRunNumber,
         runs: mergeRuns(state.runs, action.runs),
+        // The headset's word beats ours. The wire keeps order: a pause the
+        // headset handled before this answer was acked before it, and one
+        // it handles after is acked after, so each ack still flips the
+        // right state.
+        paused: action.paused,
       }
   }
 }

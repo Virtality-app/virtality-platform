@@ -36,8 +36,14 @@ const loaded = (runs: GameRunEndPayload[] = [], currentRunNumber = null) => ({
   game: 'PlankObjectCatcher',
   currentRunNumber,
   runs,
+  paused: false,
 })
-const nothingLoaded = { game: null, currentRunNumber: null, runs: [] }
+const nothingLoaded = {
+  game: null,
+  currentRunNumber: null,
+  runs: [],
+  paused: false,
+}
 
 describe('decideGameReconcile', () => {
   it('picks up the open session for the same game and saves only the runs it missed', () => {
@@ -120,7 +126,12 @@ describe('decideLoadedGameSync', () => {
         ...loaded([run(1)]),
         currentRunNumber: 2,
       }),
-    ).toEqual({ kind: 'sync', currentRunNumber: 2, runs: [run(1)] })
+    ).toEqual({
+      kind: 'sync',
+      currentRunNumber: 2,
+      runs: [run(1)],
+      paused: false,
+    })
   })
 
   it('ends the session when the headset has no game', () => {
@@ -137,5 +148,22 @@ describe('decideLoadedGameSync', () => {
         game: 'OtherGame',
       }),
     ).toEqual({ kind: 'lost', unloadHeadset: true })
+  })
+})
+
+describe('the headset pause', () => {
+  it('carries over when a session is picked back up', () => {
+    const decision = decideGameReconcile(
+      { ...loaded(), paused: true },
+      [session()],
+      'patient-1',
+    )
+    expect(decision.resume?.paused).toBe(true)
+  })
+
+  it('carries over when the headset rejoins mid-game', () => {
+    expect(
+      decideLoadedGameSync('PlankObjectCatcher', { ...loaded(), paused: true }),
+    ).toMatchObject({ kind: 'sync', paused: true })
   })
 })

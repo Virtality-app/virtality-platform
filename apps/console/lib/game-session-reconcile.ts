@@ -22,6 +22,8 @@ export type GameReconcileDecision = {
     currentRunNumber: number | null
     runs: GameRunEndPayload[]
     missedRuns: GameRunEndPayload[]
+    /** The headset has the game paused. */
+    paused: boolean
   } | null
   /** Sessions to close as interrupted: the headset is not running them. */
   close: string[]
@@ -68,6 +70,7 @@ export function decideGameReconcile(
       currentRunNumber: headset.currentRunNumber,
       runs: headset.runs,
       missedRuns: headset.runs.filter((run) => !saved.has(run.runNumber)),
+      paused: headset.paused,
     },
     close: open.slice(1).map((session) => session.id),
     unloadHeadset: false,
@@ -75,7 +78,12 @@ export function decideGameReconcile(
 }
 
 export type LoadedGameSync =
-  | { kind: 'sync'; currentRunNumber: number | null; runs: GameRunEndPayload[] }
+  | {
+      kind: 'sync'
+      currentRunNumber: number | null
+      runs: GameRunEndPayload[]
+      paused: boolean
+    }
   /** The headset no longer runs this game: the session is over. */
   | { kind: 'lost'; unloadHeadset: boolean }
 
@@ -93,6 +101,7 @@ export function decideLoadedGameSync(
       kind: 'sync',
       currentRunNumber: headset.currentRunNumber,
       runs: headset.runs,
+      paused: headset.paused,
     }
   }
   return { kind: 'lost', unloadHeadset: headset.game != null }

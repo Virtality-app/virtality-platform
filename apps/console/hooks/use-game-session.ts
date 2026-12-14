@@ -374,6 +374,7 @@ export function useGameSession(
           type: 'headsetSynced',
           currentRunNumber: sync.currentRunNumber,
           runs: sync.runs,
+          paused: sync.paused,
         })
         return
       }
@@ -411,6 +412,7 @@ export function useGameSession(
         sessionStartedAt: resume.session.startedAt,
         currentRunNumber: resume.currentRunNumber,
         runs: resume.runs,
+        paused: resume.paused,
       })
       resume.missedRuns.forEach((run) => recorder.recordRun(run))
     } catch (error) {
