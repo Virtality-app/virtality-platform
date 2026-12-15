@@ -14,8 +14,10 @@ import { createServiceResource, resolveServiceIdentity } from './resource.js'
 export { createAppMeter, shutdownMetrics } from './metrics.js'
 export type { AppMeter, MeterOptions } from './metrics.js'
 export { extendLogContext, runWithLogContext } from './context.js'
+export { exitOnCrash } from './crash.js'
 export { describeError } from './error.js'
 export type { ErrorAttributes } from './error.js'
+export { logNextRequestError } from './next-request-error.js'
 export { describeFields } from './redact.js'
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
@@ -245,6 +247,26 @@ function emitOtelLog(
   })
 }
 
+const VERCEL_REQUEST_CONTEXT = Symbol.for('@vercel/request-context')
+
+type VercelRequestContext = {
+  get?: () => { waitUntil?: (promise: Promise<unknown>) => void } | undefined
+}
+
+/**
+ * Vercel freezes a function once it has responded, before the batch timer
+ * fires, and the records are lost. `waitUntil` keeps it alive until they are
+ * sent. This is the hook `waitUntil` from `@vercel/functions` uses.
+ */
+function flushBeforeFreeze(runtime: RuntimeState) {
+  const context = (globalThis as Record<symbol, unknown>)[
+    VERCEL_REQUEST_CONTEXT
+  ] as VercelRequestContext | undefined
+  const waitUntil = context?.get?.()?.waitUntil
+  if (!waitUntil || !runtime.provider) return
+  waitUntil(runtime.provider.forceFlush().catch(() => {}))
+}
+
 function buildLogger(
   runtime: RuntimeState,
   defaultAttributes: LogAttributes = {},
@@ -267,6 +289,7 @@ function buildLogger(
 
       writeStdoutLog(runtime, level, event, message, normalizedAttributes)
       emitOtelLog(runtime, level, event, message, normalizedAttributes)
+      flushBeforeFreeze(runtime)
     } catch (error) {
       console.error(`Could not write log "${event}"`, error)
     }

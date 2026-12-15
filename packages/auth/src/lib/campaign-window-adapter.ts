@@ -27,6 +27,7 @@ import type Stripe from 'stripe'
 import { retrieveLibraryCoupon } from './coupon-library-adapter.ts'
 import { resolveDefaultPlanProductId } from './plan-variant-catalog-adapter.ts'
 import { registerCampaignCouponId } from './subscription-discount-read-adapter.ts'
+import { billingLogger } from './loggers.ts'
 
 type CampaignWindowRow = {
   id: string
@@ -129,7 +130,11 @@ async function loadCouponHealth(
       coupon,
       couponHealth: assessCampaignCouponHealth(coupon, defaultPlanProductId),
     }
-  } catch {
+  } catch (error) {
+    billingLogger.warn('billing.campaign_coupon.read.failed', {
+      couponId,
+      error,
+    })
     return { coupon: null, couponHealth: 'deleted' }
   }
 }

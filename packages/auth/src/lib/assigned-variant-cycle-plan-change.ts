@@ -13,6 +13,7 @@ import {
 } from '@virtality/shared/utils'
 import type Stripe from 'stripe'
 import { resolveAssignedPlanVariantChargePrice } from './plan-variant-catalog-adapter.ts'
+import { billingLogger } from './loggers.ts'
 
 export async function scheduleAssignedVariantCyclePlanChange(input: {
   stripeClient: Stripe
@@ -151,6 +152,7 @@ export async function scheduleAssignedVariantCyclePlanChange(input: {
 
     return { ok: true, stripeScheduleId: schedule.id }
   } catch (error) {
+    billingLogger.error('billing.cycle_plan_change.schedule.failed', { error })
     const message =
       error instanceof Error && error.message.trim()
         ? error.message

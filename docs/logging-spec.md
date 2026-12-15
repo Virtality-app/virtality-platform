@@ -114,6 +114,24 @@ Producers that don't use the shared logger, such as Unity, emit the same fields 
 
 Text longer than 8,000 characters is cut. A value that can't be logged is reported with `console.error` and never throws.
 
+### Don't swallow errors
+
+- A `catch` either rethrows or logs. `catch(() => undefined)` hides the only evidence.
+- In an oRPC procedure, map the errors you expect and pass the rest to `toUnexpectedError()` (`packages/orpc/src/unexpected-error.ts`). It answers 500 for anything but a plain `new Error('…')`, so a database failure is not logged as the caller's mistake.
+
+### Failures logged for you
+
+| Event                               | Logged when                                                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `orpc.procedure.failed`             | An API procedure fails. `error` from 500 up, `info` for 401, otherwise `warn`.                             |
+| `http.request.completed`            | Every request. `error` from 500 up, with the error if the route threw.                                     |
+| `auth.request.failed`               | Better Auth hits an unexpected error. Refusals are `auth.request.reported` and `auth.sign_in.refused`.     |
+| `billing.stripe_webhook.failed`     | A Stripe event could not be processed. The plugin still answers 200, so Stripe does not send it again.     |
+| `billing.access_code.redeem.failed` | A sign-up or sign-in went through, but its Access Code did not.                                            |
+| `email.send.failed`                 | The mail server refused an email. `email.send.completed` has its answer. Recipients are never logged.      |
+| `service.crashed`                   | Nothing caught an error in the API, socket or team bot. The process sends the log, then exits with code 1. |
+| `<app>.request.failed`              | A page, route handler or server action of a Next.js app threw (`instrumentation.ts`).                      |
+
 ## Correlation and Traceability
 
 To support cross-system debugging, propagate and log correlation IDs:

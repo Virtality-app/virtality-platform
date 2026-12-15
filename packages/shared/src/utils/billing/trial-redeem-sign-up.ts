@@ -178,8 +178,12 @@ export type RedeemTrialCodeResult =
       accessGateId: string
     }
   | { status: 'already_entitled'; codeId: number }
-  | { status: 'failed' }
-
+  | {
+      status: 'failed'
+      codeId: number
+      step: 'variant' | 'access_gate' | 'consume'
+      error?: unknown
+    }
 /**
  * Access-Gate-native redeem: live paid Default subscription consumes as
  * already_entitled; otherwise issue a new Permanent or Timed Access Gate row.
@@ -199,7 +203,9 @@ export async function redeemTrialCodeAfterSignUp(
 
   if (variant) {
     const variantOutcome = await store.applyVariant(input.userId, variant)
-    if (variantOutcome !== 'applied') return { status: 'failed' }
+    if (variantOutcome !== 'applied') {
+      return { status: 'failed', codeId, step: 'variant' }
+    }
   }
 
   const alreadyEntitled = await store.userHasLiveDefaultSubscription(
@@ -211,7 +217,7 @@ export async function redeemTrialCodeAfterSignUp(
       input.userId,
       now,
     )
-    if (!consumed) return { status: 'failed' }
+    if (!consumed) return { status: 'failed', codeId, step: 'consume' }
     return { status: 'already_entitled', codeId }
   }
 
@@ -223,12 +229,12 @@ export async function redeemTrialCodeAfterSignUp(
       trialDays,
     })
     accessGateId = issued.accessGateId
-  } catch {
-    return { status: 'failed' }
+  } catch (error) {
+    return { status: 'failed', codeId, step: 'access_gate', error }
   }
 
   const consumed = await store.consumeAsRedeemed(codeId, input.userId, now)
-  if (!consumed) return { status: 'failed' }
+  if (!consumed) return { status: 'failed', codeId, step: 'consume' }
 
   return {
     status: 'redeemed',

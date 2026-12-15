@@ -34,6 +34,7 @@ import {
   StaffAccessGateOpenNotFoundError,
   StaffAccessGateValidationError,
 } from '@virtality/shared/utils'
+import { toUnexpectedError } from '../unexpected-error.ts'
 import { adminAuthed } from '../middleware/admin.ts'
 import type { InitialContext } from '../context.ts'
 import {
@@ -75,12 +76,7 @@ function throwAdminCustomerOrpcError(error: unknown): never {
   ) {
     throw new ORPCError('BAD_REQUEST', { message: error.message })
   }
-  if (error instanceof Error) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `Customer action failed: ${error.message}`,
-    })
-  }
-  throw error
+  throw toUnexpectedError('Customer action failed', error)
 }
 
 const list = adminAuthed

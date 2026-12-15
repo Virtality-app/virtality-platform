@@ -13,6 +13,7 @@ import {
   type TrialRedeemAccessGateIssuer,
   type TrialRedeemConsumeStore,
 } from '@virtality/shared/utils'
+import { logAccessCodeRedeemResult } from './access-code-log.ts'
 import { createPrismaAccessGrantStore } from './access-grant-access.ts'
 import { createAccessCodeVariantGateway } from './access-code-variant-adapter.ts'
 import { consumeAccessCodeAndAssignDevices } from './provisioned-device-ownership.ts'
@@ -115,7 +116,7 @@ export async function redeemTrialCodeForCustomer(input: {
   const routed = routeSignUpCode(input.rawCode)
   if (routed.kind !== 'trial_redeem') return
 
-  await redeemTrialCodeAfterSignUp(
+  const result = await redeemTrialCodeAfterSignUp(
     createPrismaTrialRedeemConsumeStore(prisma, input.stripeClient ?? null),
     createTrialRedeemAccessGateIssuer(),
     {
@@ -123,4 +124,5 @@ export async function redeemTrialCodeForCustomer(input: {
       userId: input.userId,
     },
   )
+  logAccessCodeRedeemResult(input.userId, result)
 }

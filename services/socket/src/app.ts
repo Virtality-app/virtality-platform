@@ -7,6 +7,7 @@ import {
 } from '@virtality/shared/types'
 import {
   createAppLogger,
+  exitOnCrash,
   shutdownObservability,
 } from '@virtality/shared/observability'
 import { createRoleSlotRoomRegistry } from './domain/role-slot-room-registry'
@@ -24,8 +25,9 @@ const logger = createAppLogger({
   },
 })
 
-const httpServer = createServer(app)
+exitOnCrash(logger, shutdownObservability)
 
+const httpServer = createServer(app)
 logger.info('service.bootstrap', {
   env: process.env.ENV ?? 'development',
   nodeEnv: process.env.NODE_ENV ?? 'development',

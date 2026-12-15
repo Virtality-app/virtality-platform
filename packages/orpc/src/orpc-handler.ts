@@ -52,7 +52,8 @@ export const orpcHandler = new RPCHandler(router, {
         issues: toIssueSummaries(orpcError),
         inputFields: describeFields(input),
         ...(orpcError.status >= 500
-          ? { error }
+          ? // The procedure's own error says more than the ORPCError around it.
+            { error: orpcError.cause ?? orpcError }
           : { errorMessage: orpcError.message }),
       })
     }),

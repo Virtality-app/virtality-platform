@@ -42,6 +42,13 @@ function asCode(value: unknown) {
   return typeof value === 'number' ? value : asText(value)
 }
 
+/** Stripe's errors and many of ours say `Error`; the class says which one. */
+function readName(error: ErrorLike) {
+  const name = asText(error.name)
+  if (name && name !== 'Error') return name
+  return asText(error.constructor?.name) ?? name
+}
+
 /** The errors behind `error`, nearest first. */
 function listCauses(error: ErrorLike): unknown[] {
   const causes: unknown[] = []
@@ -68,7 +75,7 @@ export function describeError(error: unknown): ErrorAttributes {
 
   const causes = listCauses(error)
   return {
-    errorName: asText(error.name),
+    errorName: readName(error),
     errorMessage: error.message,
     // `fetch failed` has no code itself; the cause says ECONNREFUSED.
     errorCode: [error, ...causes]
@@ -79,7 +86,7 @@ export function describeError(error: unknown): ErrorAttributes {
       causes
         .map((cause) =>
           isErrorLike(cause)
-            ? `${asText(cause.name) ?? 'Error'}: ${cause.message}`
+            ? `${readName(cause) ?? 'Error'}: ${cause.message}`
             : toText(cause),
         )
         .join(' < ') || undefined,

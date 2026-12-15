@@ -1,6 +1,6 @@
 import * as Nodemailer from 'nodemailer'
 import open from 'open'
-
+import { logDelivery } from './log-delivery.js'
 export const isEmailLocalTesting = process.env.EMAIL_LOCAL_TESTING === 'true'
 
 if (
@@ -41,7 +41,7 @@ if (testAccount) {
   )
 }
 
-export const nodemailer = testAccount
+const transport = testAccount
   ? Nodemailer.createTransport({
       host: testAccount.smtp.host,
       port: testAccount.smtp.port,
@@ -70,3 +70,5 @@ export const nodemailer = testAccount
           pass: process.env.SMTP_PASS,
         },
       })
+
+export const nodemailer = logDelivery(transport)

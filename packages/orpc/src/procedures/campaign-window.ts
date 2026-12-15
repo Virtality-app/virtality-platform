@@ -12,6 +12,7 @@ import {
   type CampaignWindowRecord,
 } from '@virtality/shared/utils'
 import { z } from 'zod/v4'
+import { toUnexpectedError } from '../unexpected-error.ts'
 import { adminAuthed } from '../middleware/admin.ts'
 
 const upsertInputSchema = z
@@ -34,12 +35,7 @@ function throwCampaignWindowOrpcError(error: unknown): never {
   if (error instanceof CampaignWindowValidationError) {
     throw new ORPCError('BAD_REQUEST', { message: error.message })
   }
-  if (error instanceof Error) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `Campaign Window failed: ${error.message}`,
-    })
-  }
-  throw error
+  throw toUnexpectedError('Campaign Window failed', error)
 }
 
 async function runCampaignWindowHandler<T>(run: () => Promise<T>): Promise<T> {
