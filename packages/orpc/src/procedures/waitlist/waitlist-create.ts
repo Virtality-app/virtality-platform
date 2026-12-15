@@ -70,9 +70,7 @@ export async function notifyWaitlistTeam(
     recipient,
     email: input.email,
   })
-  deps.logger.info('waitlist.notify.sent', {
-    recipient,
-  })
+  deps.logger.info('waitlist.notify.sent')
   return 'sent'
 }
 

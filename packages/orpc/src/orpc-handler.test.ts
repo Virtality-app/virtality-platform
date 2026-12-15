@@ -14,7 +14,7 @@ describe('orpc.procedure.failed', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('names the input fields and leaves their values out', async () => {
+  it('names the input fields, leaves their values out, and logs a 401 as info', async () => {
     const lines: string[] = []
     vi.spyOn(console, 'log').mockImplementation((line: string) => {
       lines.push(line)
@@ -38,6 +38,7 @@ describe('orpc.procedure.failed', () => {
     expect(line).not.toContain('old-value')
     expect(line).not.toContain('patient-value')
     expect(JSON.parse(line!)).toMatchObject({
+      level: 'info',
       procedure: 'pendingPasswordChange.startChange',
       statusCode: 401,
       inputFields: ['currentPassword', 'note'],

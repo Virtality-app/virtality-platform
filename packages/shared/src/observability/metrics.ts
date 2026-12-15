@@ -10,7 +10,7 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics'
 
-import { createServiceResource, resolveServiceIdentity } from './resource.js'
+import { createMetricsResource, resolveServiceIdentity } from './resource.js'
 
 export type MeterOptions = {
   serviceName: string
@@ -58,7 +58,7 @@ function getRuntime(options: MeterOptions): MetricsRuntime {
 
   if (shouldEnable) {
     provider = new MeterProvider({
-      resource: createServiceResource(identity),
+      resource: createMetricsResource(identity),
       readers: [
         new PeriodicExportingMetricReader({
           exporter: new OTLPMetricExporter({

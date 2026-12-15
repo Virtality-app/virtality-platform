@@ -65,4 +65,9 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 
+# The deployed commit, reported as `service.version` on every log line. Last,
+# because it changes on every build.
+ARG GIT_SHA
+ENV SERVICE_VERSION=$GIT_SHA
+
 CMD ["node", "dist/index.js"]

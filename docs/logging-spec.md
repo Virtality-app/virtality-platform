@@ -38,7 +38,7 @@ Every emitted log record MUST include these fields.
 | `message`                     | string                | yes      | Human-readable short message; defaults to `event` if not provided.                                          |
 | `service.name`                | string                | yes      | Logical producer name (for example `server`, `socket`, `adminboard`, `website`, `console`, `unity-client`). |
 | `service.namespace`           | string                | yes      | Namespace, default `virtality`.                                                                             |
-| `service.version`             | string                | yes      | Producer version (application build or package version).                                                    |
+| `service.version`             | string                | yes      | What is running: the deployed commit SHA for our services, the app version for Unity.                       |
 | `deployment.environment.name` | string                | yes      | Environment label, for example `development`, `preview`, `production`.                                      |
 
 Additional fields are strongly recommended when relevant:
@@ -83,10 +83,10 @@ Rules:
 
 - `debug`: high-volume diagnostic detail for development/troubleshooting.
 - `info`: expected lifecycle and business flow milestones.
-- `warn`: unexpected but handled states (validation issues, unauthorized attempts, retries).
+- `warn`: unexpected but handled states (validation issues, forbidden access, retries).
 - `error`: operation failed or system health is degraded.
 
-Do not use `error` for expected control flow.
+Do not use `error` for expected control flow. A call from a signed-out user (401) is `info`.
 
 ## Error Logging Contract
 
@@ -94,13 +94,25 @@ For all failure paths:
 
 - Use `level=error`.
 - Keep `event` action-specific (for example `unity.telemetry.export.failed`).
-- Include error metadata fields:
-  - `errorName`
-  - `errorMessage`
-  - `errorStack` (if available)
-  - `errorCode` (if available)
+- Pass whatever was thrown as `error`. Don't pick it apart at the call site:
 
-Avoid logging raw exception objects as the only context. Emit normalized fields so Loki queries remain simple.
+```ts
+logger.error('billing.subscription.sync.failed', { subscriptionId, error })
+```
+
+The shared logger replaces `error` with these fields, so Loki can filter and group on each one:
+
+| Field          | Content                                                                             |
+| -------------- | ----------------------------------------------------------------------------------- |
+| `errorName`    | Class name, for example `PrismaClientKnownRequestError`.                            |
+| `errorMessage` | The message.                                                                        |
+| `errorCode`    | The error's `code`, or the first one found in its causes (`P2002`, `ECONNREFUSED`). |
+| `errorStack`   | The stack, if there is one.                                                         |
+| `errorCause`   | Up to three causes, nearest first, joined with `<`.                                 |
+
+Producers that don't use the shared logger, such as Unity, emit the same fields themselves.
+
+Text longer than 8,000 characters is cut. A value that can't be logged is reported with `console.error` and never throws.
 
 ## Correlation and Traceability
 
@@ -110,6 +122,22 @@ To support cross-system debugging, propagate and log correlation IDs:
 - Multiplayer/session flows: `roomCode`, `sessionId`, `socketId` (backend) and Unity equivalents.
 - User/device context: `userId`, `deviceId` when safe to log.
 - Distributed tracing (when enabled): `traceId`, `spanId`.
+
+On the server these are automatic. `createRequestLog` starts a log context with the `requestId`, `authMiddleware` adds the `userId`, and every line logged while handling that request carries both, from any package. Don't pass them by hand. For work that doesn't start from a request, open a context yourself:
+
+```ts
+import {
+  extendLogContext,
+  runWithLogContext,
+} from '@virtality/shared/observability'
+
+await runWithLogContext({ jobRunId }, async () => {
+  // every line logged in here has jobRunId
+  extendLogContext({ subscriptionId }) // and from here on, subscriptionId too
+})
+```
+
+The API returns the id in the `x-request-id` response header, so a failed call in the browser's network tab leads straight to its log lines: `{service_name="server"} | requestId="…"`.
 
 At least one correlation identifier SHOULD be present for every log outside startup/shutdown events.
 

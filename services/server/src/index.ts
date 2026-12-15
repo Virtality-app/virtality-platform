@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { serve } from '@hono/node-server'
 import { auth, onProvisionedDevicesOwned } from '@virtality/auth'
@@ -6,18 +6,14 @@ import type { AuthContext } from '@virtality/auth'
 import {
   createAppLogger,
   createAppMeter,
-  createRequestId,
   shutdownObservability,
 } from '@virtality/shared/observability'
 
 import { authMiddleware } from './middleware/auth.ts'
 import { orpcMiddleware } from './middleware/orpc.ts'
+import { createRequestLog } from './middleware/request-log.ts'
 import { findDeviceByDeviceId } from './data/device.ts'
-import {
-  API_PREFIX,
-  ORPC_PREFIX,
-  isPrPreviewOrigin,
-} from '@virtality/shared/types'
+import { ORPC_PREFIX, isPrPreviewOrigin } from '@virtality/shared/types'
 import { devicePairingRoutes } from './routes/device-pairing.ts'
 import { scheduleStripeSubscriptionReconciliation } from './lib/schedule-stripe-subscription-reconciliation.ts'
 import { scheduleImmersiveVideoCleanup } from './lib/schedule-immersive-video-cleanup.ts'
@@ -66,80 +62,19 @@ const httpLogger = logger.child({
 })
 const httpMetrics = createHttpMetrics(createAppMeter({ serviceName: 'server' }))
 
-// oRPC procedures and Better Auth endpoints are mounted as one `/*` route
-// each, but their paths are static (inputs travel in the body or query), so
-// the raw path is already a bounded grouping key that names the procedure.
-const STATIC_PATH_PREFIXES = [`${ORPC_PREFIX}/`, `${API_PREFIX}/auth/`]
-
-// The route pattern (`/api/v1/devices/:deviceId`) keeps path-parameter
-// values out of the grouping key; the raw path stays alongside for drill-down.
-function resolveRoute(c: Context) {
-  if (STATIC_PATH_PREFIXES.some((prefix) => c.req.path.startsWith(prefix))) {
-    return c.req.path
-  }
-  const patterns = c.req.matchedRoutes
-    .map((r) => r.path)
-    .filter((path) => path !== '*')
-  return patterns.at(-1) ?? c.req.path
-}
-
 // Docker's HEALTHCHECK polls this, and the deploy job waits on it. It sits
 // ahead of the request logger so the polls stay out of the logs and HTTP
 // metrics.
 app.get('/healthz', (c) => c.text('ok'))
 
-app.use('*', async (c, next) => {
-  const startedAt = Date.now()
-  const requestId = c.req.header('x-request-id') ?? createRequestId()
-
-  c.set('requestId', requestId)
-  c.header('x-request-id', requestId)
-
-  try {
-    await next()
-
-    httpMetrics.record({
-      method: c.req.method,
-      route: resolveRoute(c),
-      statusCode: c.res.status,
-      durationMs: Date.now() - startedAt,
-    })
-
-    if (ENV === 'development') {
-      console.log(`${c.req.method} ${c.req.path} ${c.res.status}`)
-      return
-    }
-
-    // Handled 5xx responses never throw, so this is the only place they can
-    // surface at error level.
-    const level = c.res.status >= 500 ? 'error' : 'info'
-    httpLogger[level]('http.request.completed', {
-      requestId,
-      method: c.req.method,
-      path: c.req.path,
-      route: resolveRoute(c),
-      statusCode: c.res.status,
-      durationMs: Date.now() - startedAt,
-      userAgent: c.req.header('user-agent') ?? 'unknown',
-      // Set by authMiddleware on authenticated routes; absent elsewhere.
-      userId: c.get('user')?.id,
-    })
-  } catch (error) {
-    httpLogger.error(
-      'http.request.failed',
-      {
-        requestId,
-        method: c.req.method,
-        path: c.req.path,
-        route: resolveRoute(c),
-        durationMs: Date.now() - startedAt,
-        error,
-      },
-      'Unhandled request error',
-    )
-    throw error
-  }
-})
+app.use(
+  '*',
+  createRequestLog({
+    logger: httpLogger,
+    metrics: httpMetrics,
+    plainText: ENV === 'development',
+  }),
+)
 
 const CORS_ORIGINS = [
   'http://localhost:3000',
