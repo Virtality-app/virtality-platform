@@ -63,6 +63,14 @@ export type ServerDeviceControllerOptions = {
 
 // ── Stateless helpers ──────────────────────────────────────────────────────
 
+/** Characters in a payload as JSON, or in the string itself. */
+function payloadSize(payload: unknown) {
+  if (payload === undefined) return 0
+  return typeof payload === 'string'
+    ? payload.length
+    : JSON.stringify(payload).length
+}
+
 function logRelayBlocked(
   metrics: SocketMetrics,
   outcome: Extract<RelayOutcome, { kind: 'blocked' }>,
@@ -196,7 +204,9 @@ export function createServerDeviceController(
             hasPayload: payload !== undefined,
             // A JSON string and an object log alike; only the type tells them apart.
             payloadType: typeof payload,
-            payload,
+            // Size only: casting payloads hold TURN credentials, and program
+            // payloads hold patient settings.
+            payloadSize: payloadSize(payload),
           })
           socket.to(roomCode).emit(event, outcome.payload)
           return

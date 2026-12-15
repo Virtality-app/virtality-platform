@@ -1,6 +1,9 @@
 import { RPCHandler } from '@orpc/server/fetch'
 import { onError, ORPCError, ValidationError } from '@orpc/server'
-import { createAppLogger } from '@virtality/shared/observability'
+import {
+  createAppLogger,
+  describeFields,
+} from '@virtality/shared/observability'
 import type { InitialContext } from './context.ts'
 import { router } from './router.ts'
 
@@ -26,7 +29,8 @@ function toIssueSummaries(error: ORPCError<string, unknown>) {
 
 export const orpcHandler = new RPCHandler(router, {
   plugins: [],
-  // Procedure-level so the failing procedure and its input are known. The
+  // Procedure-level so the failing procedure is known. Only the input's field
+  // names are logged: its values can be passwords or patient data. The
   // console swallows most rejected writes, so this log is often the only
   // record of why an RPC returned 4xx.
   clientInterceptors: [
@@ -43,7 +47,7 @@ export const orpcHandler = new RPCHandler(router, {
         statusCode: orpcError.status,
         errorMessage: orpcError.message,
         issues: toIssueSummaries(orpcError),
-        input,
+        inputFields: describeFields(input),
         requestId: ctx.request?.headers.get('x-request-id') ?? undefined,
         userId: ctx.user?.id,
         error: orpcError.status >= 500 ? error : undefined,
