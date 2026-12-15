@@ -90,11 +90,15 @@ describe('resolveHeadsetSnapshot', () => {
   }
 
   it('shows the mirror while the headset is not in the room', () => {
-    expect(resolveHeadsetSnapshot({ live, mirror, online: false })).toBe(mirror)
+    expect(
+      resolveHeadsetSnapshot({ live, mirror, online: false, reported: true }),
+    ).toBe(mirror)
   })
 
   it('shows the live report with requested rows overlaid once in the room', () => {
-    expect(resolveHeadsetSnapshot({ live, mirror, online: true })).toEqual({
+    expect(
+      resolveHeadsetSnapshot({ live, mirror, online: true, reported: true }),
+    ).toEqual({
       freeBytes: 5,
       videos: [
         { videoId: 'v1', status: 'ready' },
@@ -104,14 +108,81 @@ describe('resolveHeadsetSnapshot', () => {
   })
 
   it('keeps the mirror while the room is complete but the headset has not reported', () => {
-    expect(resolveHeadsetSnapshot({ live: null, mirror, online: true })).toBe(
-      mirror,
-    )
+    expect(
+      resolveHeadsetSnapshot({
+        live: null,
+        mirror,
+        online: true,
+        reported: false,
+      }),
+    ).toBe(mirror)
   })
 
   it('shows nothing offline without a mirror', () => {
-    expect(resolveHeadsetSnapshot({ live, mirror: null, online: false })).toBe(
-      null,
-    )
+    expect(
+      resolveHeadsetSnapshot({
+        live,
+        mirror: null,
+        online: false,
+        reported: true,
+      }),
+    ).toBe(null)
+  })
+
+  describe('when download events arrive before the headset reports', () => {
+    const downloading = {
+      videoId: 'v3',
+      status: 'downloading' as const,
+      bytesDownloaded: 40,
+      sizeBytes: 100,
+    }
+
+    it("keeps the mirror's videos and adds the download", () => {
+      expect(
+        resolveHeadsetSnapshot({
+          live: { freeBytes: 0, videos: [downloading] },
+          mirror,
+          online: true,
+          reported: false,
+        }),
+      ).toEqual({
+        freeBytes: 1,
+        reportedAt: '2026-09-13T10:00:00.000Z',
+        videos: [
+          { videoId: 'v1', status: 'ready' },
+          { videoId: 'v2', status: 'requested' },
+          downloading,
+        ],
+      })
+    })
+
+    it('lets the event replace the mirror row of the same video', () => {
+      expect(
+        resolveHeadsetSnapshot({
+          live: {
+            freeBytes: 0,
+            videos: [{ videoId: 'v2', status: 'downloading' as const }],
+          },
+          mirror,
+          online: true,
+          reported: false,
+        })?.videos,
+      ).toEqual([
+        { videoId: 'v1', status: 'ready' },
+        { videoId: 'v2', status: 'downloading' },
+      ])
+    })
+
+    it('shows the events alone without a mirror', () => {
+      const eventsOnly = { freeBytes: 0, videos: [downloading] }
+      expect(
+        resolveHeadsetSnapshot({
+          live: eventsOnly,
+          mirror: null,
+          online: true,
+          reported: false,
+        }),
+      ).toBe(eventsOnly)
+    })
   })
 })

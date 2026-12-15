@@ -106,12 +106,28 @@ export function overlayRequestedRows(
  * `videoLibraryState` the console relays, so it is the headset's last word.
  * A sleeping headset can complete the room without ever reporting; until a
  * live report arrives the mirror stays on screen.
+ *
+ * Download events can arrive before that report (a headset busy with a
+ * download may answer late). They describe single videos, not the library,
+ * so until `reported` they only update their own rows over the mirror.
  */
 export function resolveHeadsetSnapshot(input: {
   live: HeadsetLibrarySnapshot | null
   mirror: HeadsetLibrarySnapshot | null
   online: boolean
+  /** The headset has sent its whole library on this connection. */
+  reported: boolean
 }): HeadsetLibrarySnapshot | null {
   if (!input.online || !input.live) return input.mirror
-  return overlayRequestedRows(input.live, input.mirror)
+  if (input.reported) return overlayRequestedRows(input.live, input.mirror)
+  if (!input.mirror) return input.live
+
+  const updated = new Set(input.live.videos.map((video) => video.videoId))
+  return {
+    ...input.mirror,
+    videos: [
+      ...input.mirror.videos.filter((video) => !updated.has(video.videoId)),
+      ...input.live.videos,
+    ],
+  }
 }

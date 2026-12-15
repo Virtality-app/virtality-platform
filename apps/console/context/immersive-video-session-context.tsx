@@ -144,11 +144,13 @@ export function ImmersiveVideoSessionProvider({
         live: liveSnapshot,
         mirror: toLibrarySnapshot(mirrorReport),
         online,
+        reported: library.libraryReported,
       }),
       online,
     ).filter((row) => row.inCatalog)
   }, [
     catalog,
+    library.libraryReported,
     library.libraryState,
     library.roomComplete,
     mirrorReport,

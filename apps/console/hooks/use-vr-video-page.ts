@@ -76,21 +76,25 @@ export function useVrVideoPage() {
     [library.libraryState],
   )
 
-  const selectedSnapshot = resolveHeadsetSnapshot({
-    live: liveSnapshot,
-    mirror: toLibrarySnapshot(selectedMirror?.report),
-    online: useLive,
-  })
+  const selectedSnapshot = useMemo(
+    () =>
+      resolveHeadsetSnapshot({
+        live: liveSnapshot,
+        mirror: toLibrarySnapshot(selectedMirror?.report),
+        online: useLive,
+        reported: library.libraryReported,
+      }),
+    [library.libraryReported, liveSnapshot, selectedMirror?.report, useLive],
+  )
 
   const rows = buildHeadsetLibraryRows(catalog, selectedSnapshot, useLive)
 
   const headsets: HeadsetListItem[] = useMemo(() => {
     return mirrorDevices.map((device) => {
       const isSelected = device.id === selectedId
-      const snapshot =
-        isSelected && useLive && liveSnapshot
-          ? liveSnapshot
-          : toLibrarySnapshot(device.report)
+      const snapshot = isSelected
+        ? selectedSnapshot
+        : toLibrarySnapshot(device.report)
       const roomOnline = isSelected && library.roomComplete
       const online = roomOnline || presenceByDeviceId[device.id] === 'online'
 
@@ -108,11 +112,10 @@ export function useVrVideoPage() {
   }, [
     catalog,
     library.roomComplete,
-    liveSnapshot,
     mirrorDevices,
     presenceByDeviceId,
     selectedId,
-    useLive,
+    selectedSnapshot,
   ])
 
   const selectedOnline = selectedHeadsetOnline({

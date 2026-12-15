@@ -49,6 +49,8 @@ export function useHeadsetLibrary(
   const [libraryState, setLibraryState] = useState<LiveLibraryState | null>(
     null,
   )
+  /** False until the headset sends its whole library on this connection. */
+  const [libraryReported, setLibraryReported] = useState(false)
   const [replaced, setReplaced] = useState(false)
   const [replacementDialogOpen, setReplacementDialogOpen] = useState(false)
   const [confirmReason, setConfirmReason] =
@@ -92,6 +94,7 @@ export function useHeadsetLibrary(
     if (replaced) return
     setRoomComplete(false)
     setLibraryState(null)
+    setLibraryReported(false)
     clearPendingDownload()
     sentDownloadsRef.current.clear()
   }, [clearPendingDownload, device?.data.id, replaced])
@@ -123,7 +126,8 @@ export function useHeadsetLibrary(
   // never received; send it again once the headset is in the room. One at a
   // time: the next goes out when the current one is acknowledged.
   useEffect(() => {
-    if (!roomComplete || replaced || !libraryState) return
+    // Download events alone do not say what the headset holds.
+    if (!roomComplete || replaced || !libraryState || !libraryReported) return
     if (pendingDownloadRef.current != null) return
     const [next] = selectDownloadsToResume({
       requested: mirrorRequested,
@@ -131,7 +135,14 @@ export function useHeadsetLibrary(
       alreadySent: sentDownloadsRef.current,
     })
     if (next) startDownload(next, { resumed: true })
-  }, [libraryState, mirrorRequested, replaced, roomComplete, startDownload])
+  }, [
+    libraryReported,
+    libraryState,
+    mirrorRequested,
+    replaced,
+    roomComplete,
+    startDownload,
+  ])
 
   useEffect(() => {
     if (!autoConnect || !device?.data.deviceId || replaced) return
@@ -174,6 +185,7 @@ export function useHeadsetLibrary(
       LibraryState: (payload: VideoLibraryStatePayload) => {
         const next = normalizeLiveLibraryState(payload)
         setLibraryState(next)
+        setLibraryReported(true)
         setRoomComplete(true)
         mirror.onLibraryState(next)
       },
@@ -302,6 +314,7 @@ export function useHeadsetLibrary(
   return {
     roomComplete,
     libraryState,
+    libraryReported,
     replaced,
     replacementDialogOpen,
     confirmReason,
