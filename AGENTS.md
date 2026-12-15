@@ -10,7 +10,7 @@ Apps and services load workspace packages from `dist/`, not `src/`. After changi
 
 ### Shared dependency versions
 
-A dependency that more than one workspace package uses has one version, in the `catalog` of `pnpm-workspace.yaml`. Packages declare it as `"catalog:"`, in `peerDependencies` too. To upgrade it, change the catalog entry. `pnpm deps:check` enforces this in CI. Never add to its `KNOWN_DRIFT` list.
+A dependency that more than one workspace package uses has one version, in the `catalog` of `pnpm-workspace.yaml`. Packages declare it as `"catalog:"`, in `peerDependencies` too. To upgrade it, change the catalog entry. `pnpm deps:check` enforces this in CI.
 
 ### Database migrations
 

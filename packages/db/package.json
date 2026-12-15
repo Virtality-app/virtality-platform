@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
-    "@prisma/client": "7.10.0",
+    "@prisma/client": "catalog:",
     "@virtality/shared": "workspace:*",
     "better-auth": "catalog:",
     "dotenv": "17.2.3",
@@ -35,10 +35,10 @@
   "devDependencies": {
     "@virtality/eslint-config": "workspace:*",
     "@virtality/typescript-config": "workspace:*",
-    "eslint": "9.39.2",
-    "prisma": "7.10.0",
+    "eslint": "catalog:",
+    "prisma": "catalog:",
     "prisma-zod-generator": "2.1.4",
-    "tsx": "4.21.0",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

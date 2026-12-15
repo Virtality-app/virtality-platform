@@ -50,18 +50,18 @@
   },
   "dependencies": {
     "@radix-ui/react-dialog": "catalog:",
-    "@radix-ui/react-label": "2.1.8",
+    "@radix-ui/react-label": "catalog:",
     "@radix-ui/react-separator": "1.1.8",
-    "@radix-ui/react-slot": "1.2.4",
+    "@radix-ui/react-slot": "catalog:",
     "@radix-ui/react-tooltip": "1.2.8",
     "react-email": "6.9.0",
     "@tailwindcss/postcss": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
-    "lucide-react": "0.544.0",
+    "lucide-react": "catalog:",
     "radix-ui": "catalog:",
-    "react-day-picker": "10.0.1",
-    "tailwind-merge": "3.3.0"
+    "react-day-picker": "catalog:",
+    "tailwind-merge": "catalog:"
   },
   "peerDependencies": {
     "@tanstack/react-table": "catalog:",
@@ -72,7 +72,7 @@
     "@tanstack/react-table": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
-    "@types/node": "20.19.43",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@virtality/typescript-config": "workspace:*",

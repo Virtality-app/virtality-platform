@@ -24,7 +24,7 @@
     "posthog-node": "5.56.4"
   },
   "devDependencies": {
-    "@types/node": "20.19.43",
+    "@types/node": "catalog:",
     "@virtality/typescript-config": "workspace:*",
     "rimraf": "catalog:",
     "typescript": "catalog:",

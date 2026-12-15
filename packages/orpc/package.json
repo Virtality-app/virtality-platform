@@ -33,7 +33,7 @@
     "@virtality/shared": "workspace:*",
     "@virtality/nodemailer": "workspace:*",
     "@virtality/ui": "workspace:*",
-    "lucide-react": "0.544.0",
+    "lucide-react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

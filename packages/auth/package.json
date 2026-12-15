@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@better-auth/stripe": "catalog:",
-    "@prisma/client": "7.2.0",
+    "@prisma/client": "catalog:",
     "@virtality/db": "workspace:*",
     "@virtality/ui": "workspace:*",
     "@virtality/nodemailer": "workspace:*",
@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@virtality/typescript-config": "workspace:*",
-    "tsx": "4.20.6",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

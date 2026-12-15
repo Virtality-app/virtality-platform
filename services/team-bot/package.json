@@ -18,10 +18,10 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "20.19.43",
+    "@types/node": "catalog:",
     "@virtality/typescript-config": "workspace:*",
     "rimraf": "catalog:",
-    "tsx": "4.21.0",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
