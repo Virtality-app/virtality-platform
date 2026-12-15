@@ -20,19 +20,19 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@better-auth/stripe": "1.5.5",
+    "@better-auth/stripe": "catalog:",
     "@prisma/client": "7.2.0",
     "@virtality/db": "workspace:*",
     "@virtality/ui": "workspace:*",
     "@virtality/nodemailer": "workspace:*",
     "@virtality/shared": "workspace:*",
-    "stripe": "18.5.0",
-    "better-auth": "1.5.5"
+    "stripe": "catalog:",
+    "better-auth": "catalog:"
   },
   "devDependencies": {
     "@virtality/typescript-config": "workspace:*",
     "tsx": "4.20.6",
-    "typescript": "7.0.2",
-    "vitest": "3.2.4"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

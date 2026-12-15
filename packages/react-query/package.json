@@ -20,26 +20,26 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@orpc/tanstack-query": "1.13.5",
-    "@tanstack/react-query": "5.90.20",
+    "@orpc/tanstack-query": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "@tanstack/react-query-devtools": "5.91.3",
     "@virtality/db": "workspace:*",
     "@virtality/orpc": "workspace:*",
     "@virtality/shared": "workspace:*",
-    "react": "19.2.3",
+    "react": "catalog:",
     "superjson": "2.2.6",
-    "zod": "4.3.6"
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@testing-library/react": "16.3.2",
-    "@types/react": "19.2.14",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
     "@virtality/typescript-config": "workspace:*",
-    "jsdom": "29.1.1",
-    "rimraf": "6.1.2",
-    "typescript": "7.0.2",
-    "vitest": "3.2.4"
+    "jsdom": "catalog:",
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
-    "react": ">=18.0.0"
+    "react": "catalog:"
   }
 }

@@ -55,6 +55,9 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
 
+      - name: Check shared dependency versions
+        run: pnpm deps:check
+
       # Turbo's local cache carries over between runs, so tasks whose inputs
       # did not change replay instead of running. PRs read the cache dev saved.
       - name: Restore Turbo cache

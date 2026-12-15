@@ -26,8 +26,8 @@
   "devDependencies": {
     "@types/node": "20.19.43",
     "@virtality/typescript-config": "workspace:*",
-    "rimraf": "6.1.2",
-    "typescript": "7.0.2",
-    "vitest": "3.2.4"
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

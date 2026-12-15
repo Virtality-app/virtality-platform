@@ -34,12 +34,12 @@
     "@virtality/nodemailer": "workspace:*",
     "@virtality/ui": "workspace:*",
     "lucide-react": "0.544.0",
-    "zod": "4.3.6"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@virtality/typescript-config": "workspace:*",
-    "rimraf": "6.1.2",
-    "typescript": "7.0.2",
-    "vitest": "3.2.4"
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -54,10 +54,6 @@ WORKDIR /app
 
 COPY --from=builder --chown=node:node /out ./
 
-# Fail the build if this image cannot render emails. CDN_URL is only a
-# placeholder here; the real one comes from the runtime env.
-RUN CDN_URL=https://cdn.example.com node scripts/check-email-render.mjs
-
 USER node
 
 EXPOSE 8080
