@@ -143,7 +143,11 @@ Never log:
 - Full PII payloads unless explicitly approved.
 - Large binary payloads.
 
+- Request inputs or relayed socket payloads. Log field names (`describeFields()`) or a size instead.
+
 When user context is required, prefer stable IDs over personal details.
+
+As a safety net, the shared logger replaces the value of any attribute whose name contains `password`, `secret`, `token`, `credential`, `authorization`, `cookie` or `apiKey` with `[redacted]`, also inside nested objects and JSON text. The list is in `packages/shared/src/observability/redact.ts`. It only sees names: a secret inside a plain message or an error text is not caught.
 
 ## Example Log Records
 

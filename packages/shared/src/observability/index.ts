@@ -6,10 +6,12 @@ import {
 } from '@opentelemetry/sdk-logs'
 
 import { shutdownMetrics } from './metrics.js'
+import { redactAttribute } from './redact.js'
 import { createServiceResource, resolveServiceIdentity } from './resource.js'
 
 export { createAppMeter, shutdownMetrics } from './metrics.js'
 export type { AppMeter, MeterOptions } from './metrics.js'
+export { describeFields } from './redact.js'
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
@@ -87,14 +89,6 @@ function normalizeAttributeValue(
     return value
   }
 
-  if (value instanceof Error) {
-    return JSON.stringify({
-      name: value.name,
-      message: value.message,
-      stack: value.stack,
-    })
-  }
-
   if (Array.isArray(value)) {
     if (
       value.every(
@@ -117,7 +111,7 @@ function normalizeAttributes(attributes: LogAttributes = {}) {
   const normalized: Record<string, PrimitiveLogValue | PrimitiveLogValue[]> = {}
 
   for (const [key, value] of Object.entries(attributes)) {
-    const normalizedValue = normalizeAttributeValue(value)
+    const normalizedValue = normalizeAttributeValue(redactAttribute(key, value))
     if (normalizedValue !== undefined) {
       normalized[key] = normalizedValue
     }
