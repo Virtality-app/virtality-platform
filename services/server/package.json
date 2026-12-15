@@ -13,7 +13,13 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/exporter-trace-otlp-http": "0.214.0",
+    "@opentelemetry/instrumentation": "0.214.0",
+    "@opentelemetry/instrumentation-undici": "0.24.0",
+    "@opentelemetry/sdk-trace-node": "2.6.1",
     "@prisma/client": "catalog:",
+    "@prisma/instrumentation": "catalog:",
     "@virtality/analytics": "workspace:*",
     "@virtality/auth": "workspace:*",
     "@virtality/db": "workspace:*",
