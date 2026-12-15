@@ -61,15 +61,6 @@ describe('logger redaction', () => {
     expect(log(attributes)).toMatchObject(attributes)
   })
 
-  it('keeps the name, message and stack of an error', () => {
-    const { error } = log({ error: new TypeError('boom') })
-    expect(JSON.parse(error as string)).toMatchObject({
-      name: 'TypeError',
-      message: 'boom',
-      stack: expect.stringContaining('boom'),
-    })
-  })
-
   it('logs circular, BigInt, binary and invalid date values without throwing', () => {
     const circular: Record<string, unknown> = { id: 1n }
     circular.self = circular

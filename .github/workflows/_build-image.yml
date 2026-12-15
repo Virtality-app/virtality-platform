@@ -57,6 +57,7 @@ jobs:
           file: ${{ inputs.dockerfile }}
           platforms: linux/amd64
           push: true
+          build-args: GIT_SHA=${{ github.sha }}
           tags: |
             ${{ inputs.image }}:${{ inputs.channel }}
             ${{ inputs.image }}:${{ github.sha }}

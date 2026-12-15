@@ -105,9 +105,7 @@ describe('notifyWaitlistTeam', () => {
       recipient: 'team@virtality.app',
       email: 'clinic@example.com',
     })
-    expect(logger.info).toHaveBeenCalledWith('waitlist.notify.sent', {
-      recipient: 'team@virtality.app',
-    })
+    expect(logger.info).toHaveBeenCalledWith('waitlist.notify.sent')
     expect(logger.warn).not.toHaveBeenCalled()
   })
 

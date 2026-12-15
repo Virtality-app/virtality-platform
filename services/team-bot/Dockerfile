@@ -39,4 +39,9 @@ USER node
 
 EXPOSE 8080
 
+# The deployed commit, reported as `service.version` on every log line. Last,
+# because it changes on every build.
+ARG GIT_SHA
+ENV SERVICE_VERSION=$GIT_SHA
+
 CMD ["node", "dist/index.js"]

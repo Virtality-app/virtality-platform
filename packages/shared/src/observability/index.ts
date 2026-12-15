@@ -5,14 +5,18 @@ import {
   LoggerProvider,
 } from '@opentelemetry/sdk-logs'
 
+import { getLogContext } from './context.js'
+import { describeError } from './error.js'
 import { shutdownMetrics } from './metrics.js'
 import { redactAttribute } from './redact.js'
 import { createServiceResource, resolveServiceIdentity } from './resource.js'
 
 export { createAppMeter, shutdownMetrics } from './metrics.js'
 export type { AppMeter, MeterOptions } from './metrics.js'
+export { extendLogContext, runWithLogContext } from './context.js'
+export { describeError } from './error.js'
+export type { ErrorAttributes } from './error.js'
 export { describeFields } from './redact.js'
-
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 type PrimitiveLogValue = boolean | number | string
@@ -57,7 +61,8 @@ declare global {
 const LOG_LEVELS: LogLevel[] = ['debug', 'info', 'warn', 'error']
 
 const DEFAULT_LOG_LEVEL: LogLevel = 'debug'
-
+// Loki rejects records whose attributes are too large (64 KB by default).
+const MAX_TEXT_LENGTH = 8_000
 function getRuntimeRegistry() {
   globalThis.__virtalityObservabilityRuntime__ ??= new Map()
   return globalThis.__virtalityObservabilityRuntime__
@@ -76,41 +81,60 @@ function shouldEmit(level: LogLevel, minLevel: LogLevel) {
   return LOG_LEVELS.indexOf(level) >= LOG_LEVELS.indexOf(minLevel)
 }
 
+function truncate(text: string) {
+  return text.length > MAX_TEXT_LENGTH
+    ? `${text.slice(0, MAX_TEXT_LENGTH)}… [${text.length} characters]`
+    : text
+}
+
+function isPrimitive(value: unknown): value is PrimitiveLogValue {
+  return ['boolean', 'number', 'string'].includes(typeof value)
+}
+
 function normalizeAttributeValue(
   value: unknown,
 ): PrimitiveLogValue | PrimitiveLogValue[] | undefined {
   if (value === undefined) return undefined
   if (value === null) return 'null'
+  if (typeof value === 'string') return truncate(value)
+  if (isPrimitive(value)) return value
+
+  const text = JSON.stringify(value)
+  if (text === undefined) return undefined
   if (
-    typeof value === 'boolean' ||
-    typeof value === 'number' ||
-    typeof value === 'string'
+    Array.isArray(value) &&
+    value.every(isPrimitive) &&
+    text.length <= MAX_TEXT_LENGTH
   ) {
     return value
   }
-
-  if (Array.isArray(value)) {
-    if (
-      value.every(
-        (item) =>
-          typeof item === 'boolean' ||
-          typeof item === 'number' ||
-          typeof item === 'string',
-      )
-    ) {
-      return value as PrimitiveLogValue[]
-    }
-
-    return JSON.stringify(value)
-  }
-
-  return JSON.stringify(value)
+  return truncate(text)
 }
 
-function normalizeAttributes(attributes: LogAttributes = {}) {
+/**
+ * Later sources win, but an `undefined` never hides a value: a call that
+ * passes `userId: undefined` keeps the one from the log context.
+ */
+function mergeAttributes(...sources: LogAttributes[]): LogAttributes {
+  const merged: LogAttributes = {}
+  for (const source of sources) {
+    for (const [key, value] of Object.entries(source)) {
+      if (value !== undefined) merged[key] = value
+    }
+  }
+  return merged
+}
+
+/** Replaces `error` with `errorName`, `errorMessage`, `errorCode` and so on. */
+function expandError({ error, ...attributes }: LogAttributes): LogAttributes {
+  if (error === undefined || error === null) return attributes
+  return mergeAttributes(describeError(error), attributes)
+}
+
+function normalizeAttributes(attributes: LogAttributes) {
   const normalized: Record<string, PrimitiveLogValue | PrimitiveLogValue[]> = {}
 
-  for (const [key, value] of Object.entries(attributes)) {
+  for (const [key, value] of Object.entries(expandError(attributes))) {
     const normalizedValue = normalizeAttributeValue(redactAttribute(key, value))
     if (normalizedValue !== undefined) {
       normalized[key] = normalizedValue
@@ -235,15 +259,17 @@ function buildLogger(
       return
     }
 
-    const mergedAttributes = {
-      ...defaultAttributes,
-      ...attributes,
+    // A log line must never break the request it describes.
+    try {
+      const normalizedAttributes = normalizeAttributes(
+        mergeAttributes(getLogContext(), defaultAttributes, attributes),
+      )
+
+      writeStdoutLog(runtime, level, event, message, normalizedAttributes)
+      emitOtelLog(runtime, level, event, message, normalizedAttributes)
+    } catch (error) {
+      console.error(`Could not write log "${event}"`, error)
     }
-
-    const normalizedAttributes = normalizeAttributes(mergedAttributes)
-
-    writeStdoutLog(runtime, level, event, message, normalizedAttributes)
-    emitOtelLog(runtime, level, event, message, normalizedAttributes)
   }
 
   return {

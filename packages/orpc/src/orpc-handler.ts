@@ -4,7 +4,6 @@ import {
   createAppLogger,
   describeFields,
 } from '@virtality/shared/observability'
-import type { InitialContext } from './context.ts'
 import { router } from './router.ts'
 
 const orpcLogger = createAppLogger({
@@ -27,30 +26,34 @@ function toIssueSummaries(error: ORPCError<string, unknown>) {
   }))
 }
 
+/** A signed-out caller is expected; it must not hide the failures that aren't. */
+function resolveLevel(error: ORPCError<string, unknown>) {
+  if (error.status >= 500) return 'error'
+  return error.status === 401 ? 'info' : 'warn'
+}
+
 export const orpcHandler = new RPCHandler(router, {
   plugins: [],
   // Procedure-level so the failing procedure is known. Only the input's field
   // names are logged: its values can be passwords or patient data. The
   // console swallows most rejected writes, so this log is often the only
-  // record of why an RPC returned 4xx.
+  // record of why an RPC returned 4xx. `requestId` and `userId` come from the
+  // log context the server sets.
   clientInterceptors: [
-    onError((error: unknown, { path, context, input }) => {
+    onError((error: unknown, { path, input }) => {
       const orpcError =
         error instanceof ORPCError
           ? error
           : new ORPCError('INTERNAL_SERVER_ERROR', { cause: error })
-      const level = orpcError.status >= 500 ? 'error' : 'warn'
-      const ctx = context as Partial<InitialContext>
-      orpcLogger[level]('orpc.procedure.failed', {
+      orpcLogger[resolveLevel(orpcError)]('orpc.procedure.failed', {
         procedure: path.join('.'),
         code: orpcError.code,
         statusCode: orpcError.status,
-        errorMessage: orpcError.message,
         issues: toIssueSummaries(orpcError),
         inputFields: describeFields(input),
-        requestId: ctx.request?.headers.get('x-request-id') ?? undefined,
-        userId: ctx.user?.id,
-        error: orpcError.status >= 500 ? error : undefined,
+        ...(orpcError.status >= 500
+          ? { error }
+          : { errorMessage: orpcError.message }),
       })
     }),
   ],
