@@ -1,7 +1,7 @@
 import { authClient } from '@/auth-client'
 import { prisma } from '@virtality/db'
 import { decideConsoleSessionGate } from '@virtality/shared/utils'
-
+import { serverLogger } from './server-logger'
 export type SessionGateDecision = 'ok' | 'sign-in' | 'waitlist'
 
 export type SessionGateResult = {
@@ -77,7 +77,7 @@ export async function evaluateSessionGate(
           : undefined,
     }
   } catch (error) {
-    console.error('Error checking session:', error)
+    serverLogger.error('console.session_gate.failed', { error })
     return { decision: 'ok', setCookies }
   }
 }

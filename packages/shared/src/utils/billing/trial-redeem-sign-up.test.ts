@@ -365,7 +365,7 @@ describe('redeemTrialCodeAfterSignUp', () => {
       { now: () => NOW },
     )
 
-    expect(result).toEqual({ status: 'failed' })
+    expect(result).toMatchObject({ status: 'failed' })
     expect(store.rows[0]).toMatchObject({
       status: 'unused',
       usedAt: null,
@@ -446,7 +446,7 @@ describe('redeemTrialCodeAfterSignUp', () => {
       { now: () => NOW },
     )
 
-    expect(result).toEqual({ status: 'failed' })
+    expect(result).toMatchObject({ status: 'failed' })
     expect(store.rows[0]?.status).toBe('unused')
   })
 
@@ -463,7 +463,7 @@ describe('redeemTrialCodeAfterSignUp', () => {
       { now: () => NOW },
     )
 
-    expect(result).toEqual({ status: 'failed' })
+    expect(result).toMatchObject({ status: 'failed' })
     expect(store.rows[0]?.status).toBe('unused')
   })
 })

@@ -130,8 +130,8 @@ export class ConsoleAccessCodeAlreadyUsedError extends Error {
 }
 
 export class ConsoleAccessCodeFailedError extends Error {
-  constructor() {
-    super('Could not apply that Access Code. Try again shortly.')
+  constructor(options?: ErrorOptions) {
+    super('Could not apply that Access Code. Try again shortly.', options)
     this.name = 'ConsoleAccessCodeFailedError'
   }
 }
@@ -236,8 +236,8 @@ export async function redeemAccessCodeOnProfile(
     accessGateId = issued.accessGateId
     effect =
       mode === 'free_grant' ? 'free_grant_created' : 'trial_grant_created'
-  } catch {
-    throw new ConsoleAccessCodeFailedError()
+  } catch (error) {
+    throw new ConsoleAccessCodeFailedError({ cause: error })
   }
 
   const consumed = await store.consumeAsRedeemed(codeId, input.userId, now)

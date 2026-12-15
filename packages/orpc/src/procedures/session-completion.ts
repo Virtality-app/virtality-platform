@@ -12,6 +12,7 @@ import {
   type SessionExerciseSnapshotRow,
 } from '@virtality/shared/utils'
 import { ORPCError } from '@orpc/server'
+import { isRejection } from '../unexpected-error.ts'
 
 type SessionExercisePersistRow = SessionExerciseSnapshotRow & {
   patientSessionId: string
@@ -115,8 +116,13 @@ function toOrpcError(error: unknown): ORPCError<string, unknown> {
     return error
   }
 
-  const message = error instanceof Error ? error.message : 'Invalid request'
+  // A database failure is ours, not the caller's: keep it a 5xx so it is
+  // logged as an error, and keep its message out of the response.
+  if (!isRejection(error)) {
+    return new ORPCError('INTERNAL_SERVER_ERROR', { cause: error })
+  }
 
+  const { message } = error
   if (/not found/i.test(message)) {
     return new ORPCError('NOT_FOUND', { message })
   }

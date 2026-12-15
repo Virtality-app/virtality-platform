@@ -23,6 +23,7 @@ import {
   ConsolePromoStaffBlockedError,
   ConsolePromoValidationError,
 } from '@virtality/shared/utils'
+import { toUnexpectedError } from '../unexpected-error.ts'
 import { authed } from '../middleware/auth.ts'
 
 const CONSOLE_PROMO_CLIENT_ERRORS = [
@@ -42,12 +43,7 @@ function throwConsolePromoOrpcError(error: unknown): never {
       throw new ORPCError('BAD_REQUEST', { message: error.message })
     }
   }
-  if (error instanceof Error) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `Promotion Code redeem failed: ${error.message}`,
-    })
-  }
-  throw error
+  throw toUnexpectedError('Promotion Code redeem failed', error)
 }
 
 async function runConsolePromoHandler<T>(run: () => Promise<T>): Promise<T> {

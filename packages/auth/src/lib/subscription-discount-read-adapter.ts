@@ -11,6 +11,7 @@ import {
   type SubscriptionDiscountStripeSnapshot,
 } from '@virtality/shared/utils'
 import type Stripe from 'stripe'
+import { billingLogger } from './loggers.ts'
 
 async function lookupCampaignCouponId(
   client: PrismaClient,
@@ -138,6 +139,10 @@ export function createStripeSubscriptionDiscountGateway(
         if (isStripeMissingResource(error)) {
           return { ok: false, reason: 'subscription_missing' }
         }
+        billingLogger.error('billing.discount.read.failed', {
+          stripeSubscriptionId,
+          error,
+        })
         return { ok: false, reason: 'stripe_unavailable' }
       }
 

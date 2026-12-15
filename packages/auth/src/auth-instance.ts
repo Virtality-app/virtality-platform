@@ -7,12 +7,15 @@ import {
   getSessionFromCtx,
 } from 'better-auth/api'
 import validateAndConsumeTesterCode from './lib/tester-code.ts'
+import { logAuthLibrary } from './lib/auth-library-log.ts'
+import { billingLogger } from './lib/loggers.ts'
 import {
   assertTrialRedeemAllowedAtSignUp,
   readSignUpCodeFromUnknown,
   redeemTrialCodeForCustomer,
 } from './lib/trial-redeem.ts'
 import { redeemAccessCodeForUser } from './lib/console-access-code-redeem-adapter.ts'
+import { logAccessCodeRedeemFailure } from './lib/access-code-log.ts'
 import { createRenewPromptLifecycle } from './lib/renew-prompt-lifecycle.ts'
 import { convertAccessGrantAfterPaidCheckout } from './lib/access-grant-access.ts'
 import { buildCampaignAwareCheckoutSessionParams } from './lib/campaign-window-adapter.ts'
@@ -108,7 +111,7 @@ async function redeemTrialCodeOnSignInIfPresent(
   await redeemAccessCodeForUser(
     { userId, code: routed.code },
     { stripeClient },
-  ).catch(() => undefined)
+  ).catch((error: unknown) => logAccessCodeRedeemFailure(userId, error))
 }
 
 async function readSignUpCodeFromOAuthState(): Promise<string | undefined> {
@@ -138,6 +141,7 @@ async function rearmRenewPromptsAfterCheckout(
 
 export const auth = betterAuth({
   appName: 'virtality',
+  logger: { log: logAuthLibrary },
   baseURL,
   basePath: '/api/v1/auth',
   database: prismaAdapter(prisma, { provider: 'postgresql' }),
@@ -359,7 +363,18 @@ export const auth = betterAuth({
                 ) {
                   await stripeClient.subscriptions
                     .cancel(cancelStripeSubscriptionId)
-                    .catch(() => undefined)
+                    .catch((error: unknown) =>
+                      // The customer now pays for two subscriptions.
+                      billingLogger.error(
+                        'billing.subscription.cancel_replaced.failed',
+                        {
+                          userId: subscription.referenceId,
+                          stripeSubscriptionId: cancelStripeSubscriptionId,
+                          replacedBy: stripeSubscription.id,
+                          error,
+                        },
+                      ),
+                    )
                 }
               },
               onSubscriptionUpdate: async ({ subscription }) => {

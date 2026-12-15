@@ -13,6 +13,13 @@ describe('describeError', () => {
     })
   })
 
+  it('names the class when the error does not name itself', () => {
+    class StripeCardError extends Error {}
+    expect(describeError(new StripeCardError('declined')).errorName).toBe(
+      'StripeCardError',
+    )
+  })
+
   it('takes the code and the reason from the cause', () => {
     const refused = Object.assign(new Error('connect ECONNREFUSED'), {
       code: 'ECONNREFUSED',

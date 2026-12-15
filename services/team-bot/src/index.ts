@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server'
 import {
   createAppLogger,
+  exitOnCrash,
   shutdownObservability,
 } from '@virtality/shared/observability'
 
@@ -13,7 +14,7 @@ import { createWhatsAppClient } from './whatsapp/client.ts'
 
 const config = loadConfig(process.env)
 const logger = createAppLogger({ serviceName: 'team-bot' })
-
+exitOnCrash(logger, shutdownObservability)
 const deps = {
   phoneNumberId: config.whatsapp.phoneNumberId,
   allowedSenders: config.allowedSenders,

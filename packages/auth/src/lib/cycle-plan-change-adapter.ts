@@ -5,6 +5,7 @@
 
 import type { CyclePlanChangeRestorePort } from '@virtality/shared/utils'
 import { auth } from '../auth-instance.ts'
+import { billingLogger } from './loggers.ts'
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.trim()) return error.message
@@ -51,6 +52,9 @@ export function createBetterAuthCyclePlanRestorePort(
           stripeSubscriptionId: stripeSubscriptionIdFromRestore(restored),
         }
       } catch (error) {
+        billingLogger.error('billing.cycle_plan_change.restore.failed', {
+          error,
+        })
         return asPortError(error, 'Failed to restore the subscription')
       }
     },

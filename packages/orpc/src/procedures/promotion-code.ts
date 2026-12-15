@@ -17,6 +17,7 @@ import {
   type PromotionCodeDeliveryStore,
 } from '@virtality/shared/utils'
 import { z } from 'zod/v4'
+import { toUnexpectedError } from '../unexpected-error.ts'
 import { adminAuthed } from '../middleware/admin.ts'
 
 const couponIdInputSchema = z.object({
@@ -93,12 +94,7 @@ function throwPromotionCodeOrpcError(error: unknown): never {
   ) {
     throw new ORPCError('NOT_FOUND', { message: error.message })
   }
-  if (error instanceof Error) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `Promotion Code failed: ${error.message}`,
-    })
-  }
-  throw error
+  throw toUnexpectedError('Promotion Code failed', error)
 }
 
 async function runPromotionCodeHandler<T>(run: () => Promise<T>): Promise<T> {

@@ -9,6 +9,12 @@ import {
   PutObjectCommandInput,
   S3Client,
 } from '@aws-sdk/client-s3'
+import { createAppLogger } from '@virtality/shared/observability'
+
+const storageLogger = createAppLogger({
+  serviceName: 'server',
+  defaultAttributes: { component: 'storage' },
+})
 
 const accessKeyId = process.env.AWS_ACCESS_KEY_ID
 const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY
@@ -49,7 +55,10 @@ class VirtalityS3 extends S3Client {
         ) as string[]) ?? []
       )
     } catch (error) {
-      console.error('Error listing S3 bucket objects:', error)
+      storageLogger.error('storage.object.failed', {
+        operation: 'listFiles',
+        error,
+      })
       return []
     }
   }
@@ -121,7 +130,11 @@ class VirtalityS3 extends S3Client {
       }
       return await this.send(new PutObjectCommand(input))
     } catch (error) {
-      console.log(error)
+      storageLogger.error('storage.object.failed', {
+        operation: 'uploadFile',
+        key: Key,
+        error,
+      })
       return null
     }
   }
@@ -130,7 +143,11 @@ class VirtalityS3 extends S3Client {
     try {
       return await this.send(new DeleteObjectCommand({ Key, Bucket }))
     } catch (error) {
-      console.log(error)
+      storageLogger.error('storage.object.failed', {
+        operation: 'deleteFile',
+        key: Key,
+        error,
+      })
       return null
     }
   }
@@ -140,7 +157,11 @@ class VirtalityS3 extends S3Client {
       const response = await this.send(new GetObjectCommand({ Bucket, Key }))
       return (await response.Body?.transformToByteArray()) ?? null
     } catch (error) {
-      console.log(error)
+      storageLogger.error('storage.object.failed', {
+        operation: 'getFileBytes',
+        key: Key,
+        error,
+      })
       return null
     }
   }
@@ -186,7 +207,11 @@ class VirtalityS3 extends S3Client {
       )
       return true
     } catch (error) {
-      console.log(error)
+      storageLogger.error('storage.object.failed', {
+        operation: 'copyObject',
+        sourceKey,
+        error,
+      })
       return false
     }
   }

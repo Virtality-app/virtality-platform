@@ -2,6 +2,7 @@ import { prisma } from '@virtality/db'
 import type { PrismaClient } from '@virtality/db'
 import { redeemAccessCodeOnProfile } from '@virtality/shared/utils'
 import type Stripe from 'stripe'
+import { billingLogger } from './loggers.ts'
 import {
   createPrismaTrialRedeemConsumeStore,
   createProfileAccessGateIssuerFromAccessGrantStore,
@@ -23,8 +24,14 @@ export async function redeemAccessCodeForUser(
   const accessGate =
     createProfileAccessGateIssuerFromAccessGrantStore(accessGrantStore)
 
-  return redeemAccessCodeOnProfile(store, accessGate, {
+  const result = await redeemAccessCodeOnProfile(store, accessGate, {
     userId: input.userId,
     code: input.code,
   })
+  billingLogger.info('billing.access_code.redeemed', {
+    userId: input.userId,
+    codeId: result.codeId,
+    effect: result.effect,
+  })
+  return result
 }

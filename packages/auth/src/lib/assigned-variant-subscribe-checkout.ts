@@ -22,6 +22,7 @@ import { buildCheckoutAddressCollectionParams } from './checkout-address-collect
 import { resolvePromotionCodeForNewCheckout } from './console-promo-redeem-adapter.ts'
 import { ensureLiveStripeCustomerId } from './ensure-live-stripe-customer.ts'
 import { resolveAssignedPlanVariantChargePrice } from './plan-variant-catalog-adapter.ts'
+import { billingLogger } from './loggers.ts'
 
 /** Stripe metadata: cancel the prior Free subscription after paid Checkout. */
 export const ASSIGNED_VARIANT_CANCEL_STRIPE_SUB_METADATA_KEY =
@@ -171,6 +172,7 @@ export async function startAssignedVariantSubscribeCheckout(input: {
 
     return { ok: true, checkoutUrl: session.url }
   } catch (error) {
+    billingLogger.error('billing.checkout.start.failed', { error })
     const message =
       error instanceof Error && error.message.trim()
         ? error.message

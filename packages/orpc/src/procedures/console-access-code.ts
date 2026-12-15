@@ -10,6 +10,7 @@ import {
   ConsoleAccessCodeVariantBlockedError,
   ConsoleAccessCodeVariantUnavailableError,
 } from '@virtality/shared/utils'
+import { toUnexpectedError } from '../unexpected-error.ts'
 import { authed } from '../middleware/auth.ts'
 
 const CONSOLE_ACCESS_CODE_CLIENT_ERRORS = [
@@ -17,7 +18,6 @@ const CONSOLE_ACCESS_CODE_CLIENT_ERRORS = [
   ConsoleAccessCodeInvalidError,
   ConsoleAccessCodeExpiredError,
   ConsoleAccessCodeAlreadyUsedError,
-  ConsoleAccessCodeFailedError,
   ConsoleAccessCodeVariantBlockedError,
   ConsoleAccessCodeVariantUnavailableError,
 ] as const
@@ -28,12 +28,13 @@ function throwConsoleAccessCodeOrpcError(error: unknown): never {
       throw new ORPCError('BAD_REQUEST', { message: error.message })
     }
   }
-  if (error instanceof Error) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `Access Code redeem failed: ${error.message}`,
+  if (error instanceof ConsoleAccessCodeFailedError) {
+    throw new ORPCError('INTERNAL_SERVER_ERROR', {
+      message: error.message,
+      cause: error,
     })
   }
-  throw error
+  throw toUnexpectedError('Access Code redeem failed', error)
 }
 
 async function runConsoleAccessCodeHandler<T>(

@@ -12,6 +12,7 @@ import {
   CouponLibraryValidationError,
 } from '@virtality/shared/utils'
 import { z } from 'zod/v4'
+import { toUnexpectedError } from '../unexpected-error.ts'
 import { adminAuthed } from '../middleware/admin.ts'
 
 const createInputSchema = z
@@ -60,12 +61,7 @@ function throwCouponLibraryOrpcError(error: unknown): never {
   if (error instanceof CouponLibraryNotFoundError) {
     throw new ORPCError('NOT_FOUND', { message: error.message })
   }
-  if (error instanceof Error) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `Coupon library failed: ${error.message}`,
-    })
-  }
-  throw error
+  throw toUnexpectedError('Coupon library failed', error)
 }
 
 async function runCouponLibraryHandler<T>(run: () => Promise<T>): Promise<T> {

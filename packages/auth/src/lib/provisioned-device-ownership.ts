@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@virtality/db'
 import { compareHeadsetNames, nextHeadsetNames } from '@virtality/shared/utils'
+import { billingLogger } from './loggers.ts'
 
 /**
  * Provisioned Devices that just received their owner and already have a
@@ -27,8 +28,12 @@ function notifyOwned(owned: ProvisionedDevicesOwned): void {
   if (owned.deviceRecordIds.length === 0 || !listener) return
   try {
     listener(owned)
-  } catch {
+  } catch (error) {
     // A listener must never fail a redemption that already committed.
+    billingLogger.error('billing.provisioned_device.listener.failed', {
+      userId: owned.userId,
+      error,
+    })
   }
 }
 

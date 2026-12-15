@@ -6,6 +6,7 @@ import type { AuthContext } from '@virtality/auth'
 import {
   createAppLogger,
   createAppMeter,
+  exitOnCrash,
   shutdownObservability,
 } from '@virtality/shared/observability'
 
@@ -60,6 +61,7 @@ const logger = createAppLogger({
 const httpLogger = logger.child({
   component: 'http',
 })
+exitOnCrash(logger, shutdownObservability)
 const httpMetrics = createHttpMetrics(createAppMeter({ serviceName: 'server' }))
 
 // Docker's HEALTHCHECK polls this, and the deploy job waits on it. It sits
@@ -142,6 +144,9 @@ app.use('/api/casting/ice-servers', authMiddleware, async (c) => {
     )
 
     if (!response.ok) {
+      logger.error('casting.ice_servers.failed', {
+        upstreamStatus: response.status,
+      })
       return c.json(
         { error: 'Failed to generate casting ICE servers' },
         { status: 502 },
@@ -153,6 +158,7 @@ app.use('/api/casting/ice-servers', authMiddleware, async (c) => {
     }
 
     if (!Array.isArray(data.iceServers) || data.iceServers.length === 0) {
+      logger.error('casting.ice_servers.failed', { reason: 'empty_list' })
       return c.json(
         { error: 'Cloudflare returned no ICE servers' },
         { status: 502 },
@@ -167,7 +173,8 @@ app.use('/api/casting/ice-servers', authMiddleware, async (c) => {
         },
       },
     )
-  } catch {
+  } catch (error) {
+    logger.error('casting.ice_servers.failed', { error })
     return c.json(
       { error: 'Failed to generate casting ICE servers' },
       { status: 502 },

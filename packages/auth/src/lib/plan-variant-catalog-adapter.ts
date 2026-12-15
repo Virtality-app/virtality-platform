@@ -18,6 +18,7 @@ import {
   type StripePlanVariantPriceSnapshot,
 } from '@virtality/shared/utils'
 import type Stripe from 'stripe'
+import { billingLogger } from './loggers.ts'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 
@@ -162,9 +163,14 @@ export function readPlanVariantCatalogOrSandbox(
   if (!stripeClient) {
     return Promise.resolve(buildSandboxPlanVariantCatalog())
   }
-  return readPlanVariantCatalog(stripeClient).catch(() =>
-    buildSandboxPlanVariantCatalog(),
-  )
+  return readPlanVariantCatalog(stripeClient).catch((error: unknown) => {
+    // Sandbox prices don't exist in live Stripe, so Checkout fails next.
+    billingLogger.error('billing.plan_catalog.read.failed', {
+      fallback: 'sandbox',
+      error,
+    })
+    return buildSandboxPlanVariantCatalog()
+  })
 }
 
 /** Fresh catalog for Adminboard assign dialog (bypass TTL). */
@@ -185,7 +191,8 @@ export async function readBillingCatalogForUser(
   try {
     const catalog = await readPlanVariantCatalog(stripeClient)
     return buildBillingCatalogForUser(catalog, assignedDefaultVariant)
-  } catch {
+  } catch (error) {
+    billingLogger.error('billing.plan_catalog.read.failed', { error })
     return {
       ok: false,
       reason: 'stripe_unavailable',

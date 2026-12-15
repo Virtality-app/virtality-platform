@@ -22,6 +22,7 @@ import {
 } from './pending-promotion-code.ts'
 import { resolveDefaultPlanProductId } from './plan-variant-catalog-adapter.ts'
 import { readLiveSubscriptionDiscount } from './subscription-discount-read-adapter.ts'
+import { billingLogger } from './loggers.ts'
 
 type ConsolePromoDeps = {
   prisma?: PrismaClient
@@ -273,7 +274,11 @@ export async function resolvePromotionCodeForNewCheckout(
       deps,
     )
     return { promotionCodeId: mirrored.promotionCodeId }
-  } catch {
+  } catch (error) {
+    billingLogger.warn('billing.promotion_code.carry_over.skipped', {
+      userId: input.userId,
+      error,
+    })
     // Live Discount's code no longer resolves (archived / maxed out /
     // product mismatch since it was applied) — new Checkout proceeds
     // without it rather than failing the whole Checkout start.
