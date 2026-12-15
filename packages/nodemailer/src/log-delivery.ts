@@ -1,4 +1,4 @@
-import { createAppLogger } from '@virtality/shared/observability'
+import { createAppLogger, withSpan } from '@virtality/shared/observability'
 import type { SendMailOptions } from 'nodemailer'
 
 const emailLogger = createAppLogger({
@@ -33,7 +33,11 @@ export function logDelivery<Info extends SentMessageInfo>(
       })
 
       try {
-        const info = await transport.sendMail(mail)
+        const info = await withSpan(
+          'email.send',
+          { 'email.subject': mail.subject },
+          () => transport.sendMail(mail),
+        )
         emailLogger.info('email.send.completed', {
           ...describe(),
           messageId: info.messageId,

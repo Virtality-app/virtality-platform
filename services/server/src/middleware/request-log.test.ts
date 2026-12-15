@@ -67,6 +67,20 @@ describe('createRequestLog', () => {
     )
   })
 
+  it('keeps the token of a password reset link out of the log', async () => {
+    await createApp().request(
+      '/api/v1/auth/reset-password/s3cret?callbackURL=x',
+    )
+
+    expect(lines).toMatchObject([
+      {
+        route: '/api/v1/auth/reset-password/:token',
+        path: '/api/v1/auth/reset-password/:token',
+      },
+    ])
+    expect(JSON.stringify(lines)).not.toContain('s3cret')
+  })
+
   it('logs what a route threw', async () => {
     const response = await createApp().request('/broken')
 

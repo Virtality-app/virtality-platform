@@ -19,6 +19,7 @@ import { devicePairingRoutes } from './routes/device-pairing.ts'
 import { scheduleStripeSubscriptionReconciliation } from './lib/schedule-stripe-subscription-reconciliation.ts'
 import { scheduleImmersiveVideoCleanup } from './lib/schedule-immersive-video-cleanup.ts'
 import { createHttpMetrics } from './lib/http-metrics.ts'
+import { startTracing } from './lib/tracing.ts'
 import { analytics } from './lib/analytics.ts'
 
 const ENV =
@@ -61,7 +62,11 @@ const logger = createAppLogger({
 const httpLogger = logger.child({
   component: 'http',
 })
-exitOnCrash(logger, shutdownObservability)
+const stopTracing = startTracing()
+const sendTelemetry = async () => {
+  await Promise.all([shutdownObservability(), stopTracing()])
+}
+exitOnCrash(logger, sendTelemetry)
 const httpMetrics = createHttpMetrics(createAppMeter({ serviceName: 'server' }))
 
 // Docker's HEALTHCHECK polls this, and the deploy job waits on it. It sits
@@ -210,7 +215,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
       })
     void closeServer()
       .finally(() => analytics.shutdown())
-      .finally(() => shutdownObservability())
+      .finally(() => sendTelemetry())
       .finally(() => process.exit(0))
   })
 }

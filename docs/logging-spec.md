@@ -139,7 +139,7 @@ To support cross-system debugging, propagate and log correlation IDs:
 - HTTP/API: `requestId` (propagated via `x-request-id` where available).
 - Multiplayer/session flows: `roomCode`, `sessionId`, `socketId` (backend) and Unity equivalents.
 - User/device context: `userId`, `deviceId` when safe to log.
-- Distributed tracing (when enabled): `traceId`, `spanId`.
+- Traces: `trace_id`, `span_id`, set by the log exporter on every line of a traced request.
 
 On the server these are automatic. `createRequestLog` starts a log context with the `requestId`, `authMiddleware` adds the `userId`, and every line logged while handling that request carries both, from any package. Don't pass them by hand. For work that doesn't start from a request, open a context yourself:
 
@@ -158,6 +158,23 @@ await runWithLogContext({ jobRunId }, async () => {
 The API returns the id in the `x-request-id` response header, so a failed call in the browser's network tab leads straight to its log lines: `{service_name="server"} | requestId="…"`.
 
 At least one correlation identifier SHOULD be present for every log outside startup/shutdown events.
+
+### Traces
+
+The API records one trace per request (`services/server/src/lib/tracing.ts`). It shows how long each step took: database queries, `fetch`, Node HTTP (Stripe and S3) and email. In Grafana, open a log line and click **Trace**. Tempo keeps traces for 7 days.
+
+To time another slow step, wrap it:
+
+```ts
+import { withSpan } from '@virtality/shared/observability'
+
+await withSpan('pdf.render', { pageCount }, () => render(report))
+```
+
+- Attributes follow the same privacy rules as logs. Never put an email address, a token or a patient's data in one.
+- Query strings and error messages are left out on purpose. The log line has the error.
+- The socket, the Next.js apps and the headset don't record traces. Follow a browser call by its `x-request-id`.
+- `OTEL_TRACES_ENABLED=false` turns traces off.
 
 ## Unity Producer Requirements
 

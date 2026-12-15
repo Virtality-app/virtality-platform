@@ -19,6 +19,8 @@ export { describeError } from './error.js'
 export type { ErrorAttributes } from './error.js'
 export { logNextRequestError } from './next-request-error.js'
 export { describeFields } from './redact.js'
+export { createServiceResource, resolveServiceIdentity } from './resource.js'
+export { withSpan } from './span.js'
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 type PrimitiveLogValue = boolean | number | string
@@ -338,6 +340,7 @@ export const OBSERVABILITY_ENV_KEYS = {
   logLevel: 'OTEL_LOG_LEVEL',
   logsEnabled: 'OTEL_LOGS_ENABLED',
   metricsEnabled: 'OTEL_METRICS_ENABLED',
+  tracesEnabled: 'OTEL_TRACES_ENABLED',
   metricExportInterval: 'OTEL_METRIC_EXPORT_INTERVAL',
   otlpEndpoint: 'OTEL_EXPORTER_OTLP_ENDPOINT',
   otlpLogsEndpoint: 'OTEL_EXPORTER_OTLP_LOGS_ENDPOINT',
