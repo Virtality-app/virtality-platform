@@ -192,6 +192,13 @@ export type ApplySetEndToFlowResult =
   | (SkipSafeProgressFlowActionResult & {
       applied: true
       advancedToNextExercise: boolean
+      /**
+       * The set the live panel shows: the next one, but never past the
+       * exercise's prescribed sets. After the last set the headset either
+       * changes exercise or ends the program, and the program's last exercise
+       * gets no exercise change, so an uncapped count stayed at "2/1".
+       */
+      displayedSet: number
     })
 
 function unchangedRepEndResult(
@@ -265,6 +272,7 @@ export function applySetEndToFlow(
 
   const { completedSet } = normalized.event
   const currentExerciseIndex = state.headsetConfirmedExerciseIndex
+  const prescribedSets = state.sessionExerciseRows[currentExerciseIndex].sets
   const checkpoint = buildSetCompletionCheckpoint({
     ...progressCheckpointBase(state, currentExerciseIndex),
     completedSet,
@@ -300,6 +308,7 @@ export function applySetEndToFlow(
     ),
     applied: true,
     advancedToNextExercise,
+    displayedSet: Math.min(completedSet + 1, prescribedSets),
   }
 }
 

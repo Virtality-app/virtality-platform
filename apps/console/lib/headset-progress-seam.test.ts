@@ -84,7 +84,7 @@ function mountProgressSeam() {
       const result = applySetEndToFlow(flowState, payload)
       if (!result.applied) return
       flowState = result.state
-      counters.currentSet = result.state.currSet + 1
+      counters.currentSet = result.displayedSet
     },
   })
 
@@ -119,6 +119,17 @@ describe('headset progress seam', () => {
     const seam = mountProgressSeam()
 
     seam.emitAsHeadset(PROGRAM_EVENT.SetEnd, { previousSet: 1 })
+
+    expect(seam.counters.currentSet).toBe(2)
+
+    seam.unsubscribe()
+  })
+
+  it('stops the set counter at the prescribed sets after the last set', () => {
+    const seam = mountProgressSeam()
+
+    seam.emitAsHeadset(PROGRAM_EVENT.SetEnd, { previousSet: 1 })
+    seam.emitAsHeadset(PROGRAM_EVENT.SetEnd, { previousSet: 2 })
 
     expect(seam.counters.currentSet).toBe(2)
 

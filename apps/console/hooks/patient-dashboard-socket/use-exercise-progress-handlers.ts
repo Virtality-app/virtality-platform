@@ -126,7 +126,7 @@ const useExerciseProgressHandlers = ({
     flow.writeFlowState(result.state)
     setActiveExerciseData({
       ...activeExerciseData,
-      currentSet: result.state.currSet + 1,
+      currentSet: result.displayedSet,
     })
 
     if (result.advancedToNextExercise) {
