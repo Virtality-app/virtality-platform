@@ -12,13 +12,13 @@ import { useClientT } from '@/i18n/use-client-t'
 type CastingTimeoutPromptProps = {
   open: boolean
   onWait: () => void
-  onCancel: () => void
+  onRetry: () => void
 }
 
 export function CastingTimeoutPrompt({
   open,
   onWait,
-  onCancel,
+  onRetry,
 }: CastingTimeoutPromptProps) {
   const { t } = useClientT(['patient-dashboard', 'common'])
   return (
@@ -27,16 +27,14 @@ export function CastingTimeoutPrompt({
         <DialogHeader>
           <DialogTitle>{t('casting.timeoutTitle')}</DialogTitle>
           <DialogDescription>
-            {t('casting.timeoutDescription')}
+            {t('casting.timeoutWaitOrRetry')}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant='outline' onClick={onWait}>
             {t('casting.wait')}
           </Button>
-          <Button variant='destructive' onClick={onCancel}>
-            {t('common:btn.cancel')}
-          </Button>
+          <Button onClick={onRetry}>{t('common:btn.retry')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

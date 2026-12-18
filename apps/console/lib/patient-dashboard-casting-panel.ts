@@ -3,14 +3,7 @@ import type { CastingStatus } from '@/hooks/use-casting-handshake'
 
 export type CastingPlayerView = 'idle' | 'loading' | 'connected' | 'error'
 
-export type CastingControlAction = 'start' | 'stop'
-
 export const CASTING_LOAD_TIMEOUT_MS = 30_000
-
-const CASTING_CONTROL_LABEL_KEYS: Record<CastingControlAction, string> = {
-  start: 'casting.start',
-  stop: 'casting.stop',
-}
 
 export function getCastingPlayerView(status: CastingStatus): CastingPlayerView {
   switch (status) {
@@ -26,41 +19,10 @@ export function getCastingPlayerView(status: CastingStatus): CastingPlayerView {
   }
 }
 
-export function getCastingControlAction(
-  status: CastingStatus,
-): CastingControlAction {
-  switch (status) {
-    case 'idle':
-    case 'error':
-      return 'start'
-    case 'requesting':
-    case 'negotiating':
-    case 'connected':
-      return 'stop'
-  }
-}
-
-export function getCastingControlLabelForAction(
-  action: CastingControlAction,
-): string {
-  return i18next.t(CASTING_CONTROL_LABEL_KEYS[action])
-}
-
-export function getCastingControlLabel(status: CastingStatus): string {
-  return getCastingControlLabelForAction(getCastingControlAction(status))
-}
-
-export function isCastingControlDisabled(
-  status: CastingStatus,
-  connected: boolean,
-): boolean {
-  return getCastingControlAction(status) === 'start' && !connected
-}
-
 export function getCastingStatusLabel(status: CastingStatus): string {
   switch (status) {
     case 'idle':
-      return i18next.t('casting.status.idle')
+      return i18next.t('casting.status.waiting')
     case 'requesting':
       return i18next.t('casting.status.requesting')
     case 'negotiating':

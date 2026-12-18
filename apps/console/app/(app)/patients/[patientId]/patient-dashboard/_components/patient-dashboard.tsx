@@ -7,13 +7,9 @@ import SessionDialog from './session-dialog'
 import QuickStartDialog from './quickstart-dialog'
 import { ExerciseLibraryProvider } from '@/context/exercise-library-context'
 import useIsAuthed from '@/hooks/use-is-authed'
-import { useCastingHandshake } from '@/hooks/use-casting-handshake'
 import { usePatientDashboard } from '@/context/patient-dashboard-context'
-import useSocketConnection from '@/hooks/use-socket-connection'
 import { useState } from 'react'
-import { trackAnalyticsEvent } from '@/lib/analytics-contract'
-import useNow from '@/hooks/use-now'
-import { CastingPanel } from '@/components/casting/casting-panel'
+import { CastingContent } from './casting-content'
 import { GamePanel } from './game-panel'
 import { ImmersiveVideoPanel } from './immersive-video-panel'
 import { PatientDashboardVideoDialogs } from './patient-dashboard-video-dialogs'
@@ -31,6 +27,8 @@ const PatientDashboard = () => {
   const { state } = usePatientDashboard()
   const isImmersive = state.selectedMode === 'immersive'
   const isGame = state.selectedMode === 'game'
+  // Switching headsets stops the old cast and starts one on the new headset.
+  const castingKey = state.selectedDevice?.data.id ?? 'none'
 
   return (
     <div className='min-h-screen-with-nav flex justify-center'>
@@ -53,14 +51,18 @@ const PatientDashboard = () => {
 
         {isGame ? (
           <GamePanel className={dashboardMainClassName}>
-            {showCasting ? <CastingContent className='min-h-0 flex-1' /> : null}
+            {showCasting ? (
+              <CastingContent key={castingKey} className='min-h-0 flex-1' />
+            ) : null}
           </GamePanel>
         ) : isImmersive ? (
           <ImmersiveVideoPanel className={dashboardMainClassName}>
-            {showCasting ? <CastingContent className='min-h-0 flex-1' /> : null}
+            {showCasting ? (
+              <CastingContent key={castingKey} className='min-h-0 flex-1' />
+            ) : null}
           </ImmersiveVideoPanel>
         ) : showCasting ? (
-          <CastingContent className={dashboardMainClassName} />
+          <CastingContent key={castingKey} className={dashboardMainClassName} />
         ) : (
           <ChartCard className={dashboardChartClassName} />
         )}
@@ -76,46 +78,3 @@ const PatientDashboard = () => {
 }
 
 export default PatientDashboard
-
-function CastingContent({ className }: { className?: string }) {
-  const { state } = usePatientDashboard()
-  const { ts, now, setNow } = useNow()
-  const { selectedDevice } = state
-  const { connected } = useSocketConnection({ device: selectedDevice })
-
-  const { startCasting, stopCasting, videoRef, status } = useCastingHandshake(
-    selectedDevice?.socket ?? null,
-  )
-
-  const handleStartCasting = () => {
-    if (!selectedDevice) return
-    setNow(now())
-    startCasting()
-    trackAnalyticsEvent('casting_started', {
-      enabled: true,
-      device_id: selectedDevice.data.id,
-    })
-  }
-
-  const handleStopCasting = () => {
-    if (!selectedDevice) return
-    const endedAt = now()
-    stopCasting()
-    trackAnalyticsEvent('casting_stopped', {
-      enabled: false,
-      duration_sec: (endedAt - ts.current) / 1000,
-      device_id: selectedDevice.data.id,
-    })
-  }
-
-  return (
-    <CastingPanel
-      className={className}
-      connected={connected}
-      status={status}
-      videoRef={videoRef}
-      onStartCasting={handleStartCasting}
-      onStopCasting={handleStopCasting}
-    />
-  )
-}

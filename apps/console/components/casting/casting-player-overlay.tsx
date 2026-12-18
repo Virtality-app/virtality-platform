@@ -11,8 +11,8 @@ export function CastingPlayerOverlay({ view }: { view: CastingPlayerView }) {
       return (
         <CastingPlaceholder
           icon={<MonitorPlay className='size-10 opacity-60' />}
-          title={t('casting.idleTitle')}
-          description={t('casting.idleDescription')}
+          title={t('casting.waitingTitle')}
+          description={t('casting.waitingDescription')}
         />
       )
     case 'loading':
