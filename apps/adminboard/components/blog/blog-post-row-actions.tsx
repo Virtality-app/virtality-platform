@@ -12,9 +12,10 @@ import {
 import { Star } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
+import { BlogPostHomeButton } from './blog-post-home-button'
 import type { BlogPostListItem } from './blog-post-list-item'
 
-/** Edit, feature, unpublish, archive and restore for one post. */
+/** Edit, feature, home page, unpublish, archive and restore for one post. */
 export function BlogPostRowActions({ post }: { post: BlogPostListItem }) {
   const [confirming, setConfirming] = useState<'unpublish' | 'archive' | null>(
     null,
@@ -66,6 +67,7 @@ export function BlogPostRowActions({ post }: { post: BlogPostListItem }) {
             <Star className='size-4' />
             {post.featured ? 'Unfeature' : 'Feature'}
           </Button>
+          <BlogPostHomeButton post={post} />
           <Button
             type='button'
             size='sm'

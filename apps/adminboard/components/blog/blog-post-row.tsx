@@ -19,6 +19,7 @@ export function BlogPostRow({ post }: { post: BlogPostListItem }) {
           <Badge variant='secondary'>{BLOG_STATUS_LABELS[post.status]}</Badge>
           {post.kind === 'news' ? <Badge variant='outline'>News</Badge> : null}
           {post.featured ? <Badge variant='outline'>Featured</Badge> : null}
+          {post.showOnHome ? <Badge variant='outline'>Home page</Badge> : null}
           {post.hasUnpublishedChanges ? (
             <Badge variant='outline'>Unpublished edits</Badge>
           ) : null}

@@ -40,6 +40,10 @@ _Avoid_: Thumbnail, hero image, featured image, banner
 A Post flag marking it for the index spotlight. At most one published Post may be Featured; clearing Featured is allowed and the index falls back to the latest Post.
 _Avoid_: Pinned, highlighted, promoted
 
+**Show on Home**:
+A flag on a published Post or News item that puts it on the home page strip of its Kind. At most three per Kind (`BLOG_HOME_SLOTS`); Adminboard refuses a fourth. It lives on the post row, not in the published snapshot, so it takes effect without a republish. Unpublish and archive clear it. Unrelated to Featured, which only drives the `/blog` spotlight.
+_Avoid_: Pinned, home featured
+
 **Body Block**:
 One ordered unit in a Post's structured body. Kinds in this model: paragraph, heading, image, and video.
 _Avoid_: Section, content block, rich-text node, slice
@@ -116,7 +120,7 @@ Posts and Authors are Adminboard-managed. Website helpers (`getPosts`, `getPostB
 
 `/blog` is a photo grid of `PhotoTile`s (`components/shared/`): the Featured Post, else the newest, is a 2×2 tile with its Excerpt. The Post page keeps the meta-rail layout (date/author rail + copy + cover). `PostIndex` is the meta-rail list that `/news` uses.
 
-`LatestPosts` is the home section with the three newest Posts. It renders the shared `PhotoStrip` (`components/shared/photo-strip.tsx`): three photo tiles, each the Cover with the date and title on it, and a "see all" link. Clicks send `home_latest_item_clicked`. With no Posts the section renders nothing.
+`LatestPosts` is the home section with three Posts: those flagged Show on Home first, then the newest unflagged ones until it has three (`pickHomeItems`). It renders the shared `PhotoStrip` (`components/shared/photo-strip.tsx`): three photo tiles, each the Cover with the date and title on it, and a "see all" link. Clicks send `home_latest_item_clicked`. With no Posts the section renders nothing.
 
 ### Adding a section
 
@@ -130,4 +134,4 @@ Posts and Authors are Adminboard-managed. Website helpers (`getPosts`, `getPostB
 | ------- | ---------------- |
 | News    | `sections/news/` |
 
-News items are Posts with Kind `news`, read with `getNews`. `/news` is the meta-rail list (`PostIndex` from `sections/blog`); the rail shows the event date (else the publish date) and the location. `/news/<slug>` reuses the Post page layout from `sections/blog`, which adds the event details in the rail; `/news/<slug>` for a `post` redirects to `/blog/<slug>`. `LatestNews` is the home strip, after `LatestPosts`.
+News items are Posts with Kind `news`, read with `getNews`. `/news` is the meta-rail list (`PostIndex` from `sections/blog`); the rail shows the event date (else the publish date) and the location. `/news/<slug>` reuses the Post page layout from `sections/blog`, which adds the event details in the rail; `/news/<slug>` for a `post` redirects to `/blog/<slug>`. `LatestNews` is the home strip, after `LatestPosts`, and picks its three items the same way.

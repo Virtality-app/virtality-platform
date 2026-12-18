@@ -1,6 +1,7 @@
 import {
   BLOG_CAPTION_MAX_LENGTH,
   BLOG_EXCERPT_MAX_LENGTH,
+  BLOG_HOME_SLOTS,
   BLOG_HEADING_MAX_LENGTH,
   BLOG_IMAGE_ALT_MAX_LENGTH,
   BLOG_LOCATION_MAX_LENGTH,
@@ -18,6 +19,7 @@ import {
   type BlogResolvedPost,
   type BodyBlock,
   type SetBlogPostFeaturedInput,
+  type SetBlogPostShowOnHomeInput,
 } from '../../types/blog.ts'
 
 export type BlogAuthorRecord = {
@@ -41,6 +43,7 @@ export type BlogPostRecord = {
   authorId: string
   publishedAt: string | null
   featured: boolean
+  showOnHome: boolean
   eventDate: string | null
   location: string | null
   body: BodyBlock[]
@@ -62,6 +65,7 @@ export type BlogPostUpdateData = {
   authorId?: string
   publishedAt?: string | null
   featured?: boolean
+  showOnHome?: boolean
   eventDate?: string | null
   location?: string | null
   body?: BodyBlock[]
@@ -88,6 +92,7 @@ export type BlogStore = {
     authorId: string
     publishedAt: string | null
     featured: boolean
+    showOnHome: boolean
     eventDate: string | null
     location: string | null
     body: BodyBlock[]
@@ -215,6 +220,7 @@ function toAdminListItem(record: BlogPostRecord): BlogPostAdminListItem {
     authorId: record.authorId,
     publishedAt: record.publishedAt,
     featured: record.featured,
+    showOnHome: record.showOnHome,
     slugLocked: record.slugLocked,
     hasUnpublishedChanges: hasUnpublishedChanges(record),
     version: record.version,
@@ -510,6 +516,7 @@ export async function createBlogDraft(
     authorId: defaultAuthor.id,
     publishedAt: null,
     featured: false,
+    showOnHome: false,
     eventDate: null,
     location: null,
     body: [],
@@ -730,6 +737,7 @@ export async function unpublishBlogPost(
     status: 'draft',
     publishedSnapshot: null,
     featured: false,
+    showOnHome: false,
     version: existing.version + 1,
   })
 
@@ -794,6 +802,7 @@ export async function archiveBlogPost(
     publishedSnapshot:
       existing.status === 'published' ? null : existing.publishedSnapshot,
     featured: false,
+    showOnHome: false,
     version: existing.version + 1,
   })
 
@@ -856,6 +865,55 @@ export async function setBlogPostFeatured(
   return toAdminDetail(store, updated)
 }
 
+/**
+ * Picks or unpicks a published Post or News item for the home page. Takes
+ * effect at once, without a republish. Refuses a pick past `BLOG_HOME_SLOTS`
+ * for the item's kind.
+ */
+export async function setBlogPostShowOnHome(
+  store: BlogStore,
+  input: SetBlogPostShowOnHomeInput,
+): Promise<BlogPostAdminDetail> {
+  const existing = await store.findPostById(input.id)
+  if (!existing) {
+    throw new BlogNotFoundError(input.id)
+  }
+
+  assertVersion(existing, input.expectedVersion)
+
+  if (input.showOnHome && !existing.showOnHome) {
+    if (existing.status !== 'published' || !existing.publishedSnapshot) {
+      throw new BlogValidationError(
+        'Only published posts can show on the home page.',
+      )
+    }
+
+    // The website groups by the published kind, so the limit does too.
+    const kind = normalizeSnapshot(existing.publishedSnapshot).kind
+    const picked = (await store.listPosts()).filter(
+      (post) =>
+        post.showOnHome &&
+        post.status === 'published' &&
+        post.publishedSnapshot !== null &&
+        normalizeSnapshot(post.publishedSnapshot).kind === kind &&
+        post.id !== existing.id,
+    )
+    if (picked.length >= BLOG_HOME_SLOTS) {
+      const strip = kind === 'news' ? 'News items' : 'blog posts'
+      throw new BlogValidationError(
+        `The home page already shows ${BLOG_HOME_SLOTS} ${strip}. Hide one first.`,
+      )
+    }
+  }
+
+  const updated = await store.updatePost(existing.id, {
+    showOnHome: input.showOnHome,
+    version: existing.version + 1,
+  })
+
+  return toAdminDetail(store, updated)
+}
+
 export async function listPublishedBlogPosts(
   store: BlogStore,
   kind?: BlogPostKind,
@@ -878,7 +936,7 @@ export async function listPublishedBlogPosts(
       if (!author) {
         throw new BlogAuthorNotFoundError(snapshot.authorId)
       }
-      return { ...snapshot, author }
+      return { ...snapshot, author, showOnHome: post.showOnHome }
     })
     .filter((post) => (kind ? post.kind === kind : true))
     .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
@@ -935,6 +993,7 @@ export async function seedMarketingBlogCatalogIfEmpty(
       authorId: post.authorId,
       publishedAt: post.publishedAt,
       featured: post.featured,
+      showOnHome: false,
       eventDate: post.eventDate ?? null,
       location: post.location ?? null,
       body: post.body,

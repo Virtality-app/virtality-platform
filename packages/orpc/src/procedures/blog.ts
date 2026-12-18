@@ -9,6 +9,7 @@ import {
   listBlogPostsInputSchema,
   listPublishedBlogPostsInputSchema,
   setBlogPostFeaturedInputSchema,
+  setBlogPostShowOnHomeInputSchema,
   type BlogPostContent,
   type BodyBlock,
 } from '@virtality/shared/types'
@@ -33,6 +34,7 @@ import {
   restoreBlogPost,
   seedMarketingBlogCatalogIfEmpty,
   setBlogPostFeatured,
+  setBlogPostShowOnHome,
   unpublishBlogPost,
   type BlogPostRecord,
   type BlogStore,
@@ -63,6 +65,7 @@ function mapPostRecord(row: {
   authorId: string
   publishedAt: string | null
   featured: boolean
+  showOnHome: boolean
   eventDate: string | null
   location: string | null
   body: Prisma.JsonValue
@@ -84,6 +87,7 @@ function mapPostRecord(row: {
     authorId: row.authorId,
     publishedAt: row.publishedAt,
     featured: row.featured,
+    showOnHome: row.showOnHome,
     eventDate: row.eventDate,
     location: row.location,
     body: parseBody(row.body),
@@ -126,6 +130,7 @@ function createPrismaBlogStore(prisma: PrismaClient): BlogStore {
           authorId: data.authorId,
           publishedAt: data.publishedAt,
           featured: data.featured,
+          showOnHome: data.showOnHome,
           eventDate: data.eventDate,
           location: data.location,
           body: data.body as Prisma.InputJsonValue,
@@ -161,6 +166,9 @@ function createPrismaBlogStore(prisma: PrismaClient): BlogStore {
             ? { publishedAt: data.publishedAt }
             : {}),
           ...(data.featured !== undefined ? { featured: data.featured } : {}),
+          ...(data.showOnHome !== undefined
+            ? { showOnHome: data.showOnHome }
+            : {}),
           ...(data.body !== undefined
             ? { body: data.body as Prisma.InputJsonValue }
             : {}),
@@ -398,6 +406,17 @@ const setFeaturedProcedure = adminAuthed
     return result
   })
 
+const setShowOnHomeProcedure = adminAuthed
+  .route({ path: '/blog/set-show-on-home', method: 'POST' })
+  .input(setBlogPostShowOnHomeInputSchema)
+  .handler(async ({ context, input }) => {
+    const result = await withBlogStore(context.prisma, (store) =>
+      setBlogPostShowOnHome(store, input),
+    )
+    await bustBlogCache(context)
+    return result
+  })
+
 export const blog = {
   listPublished: listPublishedProcedure,
   getPublishedBySlug: getPublishedBySlugProcedure,
@@ -412,4 +431,5 @@ export const blog = {
   archive: archiveProcedure,
   restore: restoreProcedure,
   setFeatured: setFeaturedProcedure,
+  setShowOnHome: setShowOnHomeProcedure,
 }

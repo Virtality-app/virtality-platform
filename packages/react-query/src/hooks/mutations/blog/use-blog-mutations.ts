@@ -133,3 +133,16 @@ export function useSetBlogPostFeatured() {
     }),
   )
 }
+
+export function useSetBlogPostShowOnHome() {
+  const orpc = useORPC()
+  const queryClient = useQueryClient()
+
+  return useMutation(
+    orpc.blog.setShowOnHome.mutationOptions({
+      onSuccess: () => {
+        invalidateBlogQueries(queryClient, orpc)
+      },
+    }),
+  )
+}

@@ -15,6 +15,7 @@ const post: BlogResolvedPost = {
   authorId: 'kate',
   publishedAt: '2026-10-01',
   featured: false,
+  showOnHome: false,
   body: [],
   author: { id: 'kate', name: 'Kate Doe', role: 'Physiotherapist' },
 }

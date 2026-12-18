@@ -1,8 +1,12 @@
 import PhotoStrip from '@/components/shared/photo-strip'
+import { pickHomeItems } from '../lib/home'
 import { getPosts } from '../lib/posts'
 import { toPostTile } from '../lib/tile'
 
-/** Home section: the three newest Posts. Renders nothing without Posts. */
+/**
+ * Home section: the Posts picked in Adminboard, topped up with the newest.
+ * Renders nothing without Posts.
+ */
 const LatestPosts = async () => {
   // The home page must render even when the blog API is down.
   const posts = await getPosts().catch(() => [])
@@ -13,7 +17,7 @@ const LatestPosts = async () => {
       section='posts'
       seeAllHref='/blog'
       seeAllLabel='See all posts'
-      items={posts.slice(0, 3).map(toPostTile)}
+      items={pickHomeItems(posts).map(toPostTile)}
     />
   )
 }

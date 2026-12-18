@@ -9,6 +9,8 @@ export const BLOG_IMAGE_ALT_MAX_LENGTH = 200
 export const BLOG_CAPTION_MAX_LENGTH = 300
 export const BLOG_LOCATION_MAX_LENGTH = 120
 export const BLOG_UPLOAD_BASE_PREFIX = 'marketing/blogs'
+/** How many Posts, and how many News items, the home page shows. */
+export const BLOG_HOME_SLOTS = 3
 
 export const blogPostStatusSchema = z.enum(['draft', 'published', 'archived'])
 export type BlogPostStatus = z.infer<typeof blogPostStatusSchema>
@@ -89,6 +91,8 @@ export type BlogPostContent = z.infer<typeof blogPostContentSchema>
 export type BlogResolvedPost = BlogPostContent & {
   kind: BlogPostKind
   author: BlogAuthor
+  /** Picked for the home page strip of its kind. */
+  showOnHome: boolean
 }
 
 export const listPublishedBlogPostsInputSchema = z
@@ -166,6 +170,15 @@ export type SetBlogPostFeaturedInput = z.infer<
   typeof setBlogPostFeaturedInputSchema
 >
 
+export const setBlogPostShowOnHomeInputSchema =
+  blogPostActionInputSchema.extend({
+    showOnHome: z.boolean(),
+  })
+
+export type SetBlogPostShowOnHomeInput = z.infer<
+  typeof setBlogPostShowOnHomeInputSchema
+>
+
 export type BlogPostAdminListItem = {
   id: string
   status: BlogPostStatus
@@ -175,6 +188,7 @@ export type BlogPostAdminListItem = {
   authorId: string
   publishedAt: string | null
   featured: boolean
+  showOnHome: boolean
   slugLocked: boolean
   hasUnpublishedChanges: boolean
   version: number

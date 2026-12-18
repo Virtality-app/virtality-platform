@@ -35,6 +35,9 @@ model MarketingBlogPost {
   author            MarketingBlogAuthor     @relation(fields: [authorId], references: [id])
   publishedAt       String?
   featured          Boolean                 @default(false)
+  /// Picked for the home page strip of its kind. Published only, at most
+  /// `BLOG_HOME_SLOTS` per kind. Not part of the published snapshot.
+  showOnHome        Boolean                 @default(false)
   /// News only: the day of the event (YYYY-MM-DD), not the publish day.
   eventDate         String?
   /// News only: free text, e.g. "Athens, GR".

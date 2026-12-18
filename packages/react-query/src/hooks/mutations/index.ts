@@ -210,6 +210,7 @@ export {
   usePublishBlogPost,
   useRestoreBlogPost,
   useSetBlogPostFeatured,
+  useSetBlogPostShowOnHome,
   useUnpublishBlogPost,
 } from './blog/use-blog-mutations.js'
 

@@ -9,7 +9,9 @@ import {
   getPublishedBlogPostBySlug,
   hasUnpublishedChanges,
   listPublishedBlogPosts,
+  archiveBlogPost,
   publishBlogPost,
+  setBlogPostShowOnHome,
   slugifyBlogTitle,
   unpublishBlogPost,
   type BlogAuthorRecord,
@@ -122,6 +124,7 @@ function publishedRecord(
     authorId: snapshot.authorId,
     publishedAt: snapshot.publishedAt,
     featured: false,
+    showOnHome: false,
     eventDate: null,
     location: null,
     body: snapshot.body,
@@ -354,5 +357,130 @@ describe('blog kinds', () => {
       expectedVersion: 5,
     })
     expect(restored.kind).toBe('post')
+  })
+})
+
+describe('show on home', () => {
+  /** Published items of one kind, each with its own id and slug. */
+  function published(count: number, overrides: Partial<BlogPostRecord> = {}) {
+    return Array.from({ length: count }, (_, index) =>
+      publishedRecord({
+        id: `post-${index + 1}`,
+        slug: `post-${index + 1}`,
+        ...overrides,
+      }),
+    )
+  }
+
+  it('picks a published item without a republish', async () => {
+    const store = createStore({ posts: [publishedRecord()] })
+
+    const picked = await setBlogPostShowOnHome(store, {
+      id: 'post-1',
+      expectedVersion: 3,
+      showOnHome: true,
+    })
+
+    expect(picked.showOnHome).toBe(true)
+    expect(picked.hasUnpublishedChanges).toBe(false)
+    const [listed] = await listPublishedBlogPosts(store, 'post')
+    expect(listed?.showOnHome).toBe(true)
+  })
+
+  it('refuses a draft', async () => {
+    const store = createStore({
+      posts: published(1, { status: 'draft', publishedSnapshot: null }),
+    })
+
+    await expect(
+      setBlogPostShowOnHome(store, {
+        id: 'post-1',
+        expectedVersion: 3,
+        showOnHome: true,
+      }),
+    ).rejects.toThrow('Only published posts can show on the home page.')
+  })
+
+  it('refuses a fourth pick of the same kind', async () => {
+    const posts = published(4)
+    for (const post of posts.slice(0, 3)) post.showOnHome = true
+    const store = createStore({ posts })
+
+    await expect(
+      setBlogPostShowOnHome(store, {
+        id: 'post-4',
+        expectedVersion: 3,
+        showOnHome: true,
+      }),
+    ).rejects.toThrow(
+      'The home page already shows 3 blog posts. Hide one first.',
+    )
+  })
+
+  it('counts Posts and News separately', async () => {
+    const posts = [
+      ...published(3, { showOnHome: true }),
+      publishedRecord({
+        id: 'news-1',
+        slug: 'news-1',
+        kind: 'news',
+        publishedSnapshot: {
+          ...publishedRecord().publishedSnapshot!,
+          kind: 'news',
+          slug: 'news-1',
+        },
+      }),
+    ]
+    const store = createStore({ posts })
+
+    const picked = await setBlogPostShowOnHome(store, {
+      id: 'news-1',
+      expectedVersion: 3,
+      showOnHome: true,
+    })
+    expect(picked.showOnHome).toBe(true)
+  })
+
+  it('counts an item by its published kind, not an unpublished kind edit', async () => {
+    const posts = [
+      ...published(3, { showOnHome: true }),
+      // Published as a Post, edited to News but not republished.
+      publishedRecord({ id: 'post-4', slug: 'post-4', kind: 'news' }),
+    ]
+    const store = createStore({ posts })
+
+    await expect(
+      setBlogPostShowOnHome(store, {
+        id: 'post-4',
+        expectedVersion: 3,
+        showOnHome: true,
+      }),
+    ).rejects.toThrow('already shows 3 blog posts')
+  })
+
+  it('always lets you hide an item', async () => {
+    const store = createStore({ posts: published(4, { showOnHome: true }) })
+
+    const hidden = await setBlogPostShowOnHome(store, {
+      id: 'post-4',
+      expectedVersion: 3,
+      showOnHome: false,
+    })
+    expect(hidden.showOnHome).toBe(false)
+  })
+
+  it('clears the pick on unpublish and archive', async () => {
+    const store = createStore({ posts: published(2, { showOnHome: true }) })
+
+    const unpublished = await unpublishBlogPost(store, {
+      id: 'post-1',
+      expectedVersion: 3,
+    })
+    const archived = await archiveBlogPost(store, {
+      id: 'post-2',
+      expectedVersion: 3,
+    })
+    expect(unpublished.showOnHome).toBe(false)
+    expect(archived.showOnHome).toBe(false)
   })
 })

@@ -1,7 +1,11 @@
 import PhotoStrip from '@/components/shared/photo-strip'
+import { pickHomeItems } from '@/sections/blog'
 import { getNews, toNewsTile } from '../news'
 
-/** Home section: the three newest News items. Renders nothing without News. */
+/**
+ * Home section: the News picked in Adminboard, topped up with the newest.
+ * Renders nothing without News.
+ */
 const LatestNews = async () => {
   // The home page must render even when the blog API is down.
   const news = await getNews().catch(() => [])
@@ -12,7 +16,7 @@ const LatestNews = async () => {
       section='news'
       seeAllHref='/news'
       seeAllLabel='See all news'
-      items={news.slice(0, 3).map(toNewsTile)}
+      items={pickHomeItems(news).map(toNewsTile)}
     />
   )
 }
