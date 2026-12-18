@@ -105,6 +105,8 @@ export function useCastingHandshake(socket: SocketWithQuery | null) {
             'offer') as RTCSdpType
         }
 
+        // An offer from an earlier request replaces its connection.
+        pcRef.current?.close()
         const pc = new RTCPeerConnection({ iceServers: iceServersRef.current })
         pcRef.current = pc
 
@@ -166,7 +168,19 @@ export function useCastingHandshake(socket: SocketWithQuery | null) {
     return () => {
       unsubscribe()
     }
-  }, [socket, handleOffer])
+  }, [socket, handleOffer, handleRemoteCandidate])
+
+  /** Closes the console's side of the stream. */
+  const closeConnection = useCallback(() => {
+    pcRef.current?.close()
+    pcRef.current = null
+    pendingRemoteCandidatesRef.current = []
+    if (videoRef.current?.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream
+      stream.getTracks().forEach((t) => t.stop())
+      videoRef.current.srcObject = null
+    }
+  }, [])
 
   const startCasting = useCallback(async () => {
     if (!socket?.connected || !emitter) {
@@ -174,27 +188,32 @@ export function useCastingHandshake(socket: SocketWithQuery | null) {
       setStatus('error')
       return
     }
-    const payload = await getCastingIceServers()
-    iceServersRef.current = payload
     setStatus('requesting')
-    emitter.casting.RequestOffer(JSON.stringify(payload))
+    try {
+      iceServersRef.current = await getCastingIceServers()
+    } catch (e) {
+      console.error('[casting] Failed to load ICE servers:', e)
+      setStatus('error')
+      return
+    }
+    emitter.casting.RequestOffer(JSON.stringify(iceServersRef.current))
   }, [socket, emitter])
 
+  /**
+   * Stops the stream and asks the headset for a new one. The headset ignores
+   * a request while it is still casting, so the stop goes first.
+   */
+  const restartCasting = useCallback(async () => {
+    closeConnection()
+    emitter?.casting.StopCasting()
+    await startCasting()
+  }, [closeConnection, emitter, startCasting])
+
   const stopCasting = useCallback(() => {
-    const pc = pcRef.current
-    if (pc) {
-      pc.close()
-      pcRef.current = null
-    }
-    pendingRemoteCandidatesRef.current = []
-    if (videoRef.current?.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream
-      stream.getTracks().forEach((t) => t.stop())
-      videoRef.current.srcObject = null
-    }
+    closeConnection()
     setStatus('idle')
     emitter?.casting.StopCasting()
-  }, [emitter])
+  }, [closeConnection, emitter])
 
   useEffect(() => {
     return () => {
@@ -205,5 +224,5 @@ export function useCastingHandshake(socket: SocketWithQuery | null) {
     }
   }, [])
 
-  return { startCasting, stopCasting, videoRef, status }
+  return { startCasting, restartCasting, stopCasting, videoRef, status }
 }
