@@ -208,20 +208,18 @@
   },
   "casting": {
     "title": "Casting",
-    "start": "Start casting",
-    "stop": "Stop casting",
     "status": {
-      "idle": "Idle",
+      "waiting": "Waiting for the headset",
       "requesting": "Requesting stream...",
       "negotiating": "Connecting...",
       "connected": "Live",
       "error": "Connection failed"
     },
     "timeoutTitle": "Casting is taking longer than expected",
-    "timeoutDescription": "The VR headset stream has not appeared yet. You can keep waiting or cancel casting.",
+    "timeoutWaitOrRetry": "The VR headset stream has not appeared yet. You can keep waiting or retry.",
     "wait": "Wait",
-    "idleTitle": "Casting idle preview",
-    "idleDescription": "Start casting to view the VR headset stream.",
+    "waitingTitle": "Waiting for the headset",
+    "waitingDescription": "Casting starts as soon as the headset connects.",
     "errorTitle": "Unable to start casting",
     "errorDescription": "Check the device connection and try again.",
     "connecting": "Connecting to headset stream..."

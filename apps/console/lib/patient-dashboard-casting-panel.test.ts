@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   CASTING_LOAD_TIMEOUT_MS,
-  getCastingControlAction,
-  getCastingControlLabel,
-  getCastingControlLabelForAction,
   getCastingPlayerView,
   getCastingStatusLabel,
-  isCastingControlDisabled,
   isCastingLoadWindow,
   shouldShowCastingTimeoutPrompt,
   shouldShowVideoControls,
@@ -14,7 +10,7 @@ import {
 } from './patient-dashboard-casting-panel.js'
 
 describe('patient dashboard casting panel player view', () => {
-  it('shows idle preview before casting starts', () => {
+  it('shows the waiting preview before the headset connects', () => {
     expect(getCastingPlayerView('idle')).toBe('idle')
   })
 
@@ -32,38 +28,9 @@ describe('patient dashboard casting panel player view', () => {
   })
 })
 
-describe('patient dashboard casting panel control', () => {
-  it('uses one button that starts from idle and stops while active', () => {
-    expect(getCastingControlAction('idle')).toBe('start')
-    expect(getCastingControlAction('error')).toBe('start')
-    expect(getCastingControlAction('requesting')).toBe('stop')
-    expect(getCastingControlAction('negotiating')).toBe('stop')
-    expect(getCastingControlAction('connected')).toBe('stop')
-  })
-
-  it('labels the control Start casting or Stop casting', () => {
-    expect(getCastingControlLabelForAction('start')).toBe('Start casting')
-    expect(getCastingControlLabelForAction('stop')).toBe('Stop casting')
-    expect(getCastingControlLabel('idle')).toBe('Start casting')
-    expect(getCastingControlLabel('error')).toBe('Start casting')
-    expect(getCastingControlLabel('connected')).toBe('Stop casting')
-  })
-
-  it('disables start when the console socket is disconnected', () => {
-    expect(isCastingControlDisabled('idle', false)).toBe(true)
-    expect(isCastingControlDisabled('error', false)).toBe(true)
-    expect(isCastingControlDisabled('idle', true)).toBe(false)
-  })
-
-  it('keeps stop enabled while casting is active', () => {
-    expect(isCastingControlDisabled('requesting', false)).toBe(false)
-    expect(isCastingControlDisabled('connected', false)).toBe(false)
-  })
-})
-
 describe('patient dashboard casting panel status label', () => {
   it('exposes a readable status for each casting phase', () => {
-    expect(getCastingStatusLabel('idle')).toBe('Idle')
+    expect(getCastingStatusLabel('idle')).toBe('Waiting for the headset')
     expect(getCastingStatusLabel('requesting')).toBe('Requesting stream...')
     expect(getCastingStatusLabel('negotiating')).toBe('Connecting...')
     expect(getCastingStatusLabel('connected')).toBe('Live')

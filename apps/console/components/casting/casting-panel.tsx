@@ -1,6 +1,7 @@
 'use client'
 
 import type { RefObject } from 'react'
+import { RotateCcw } from 'lucide-react'
 import { Button } from '@virtality/ui/components/button'
 import {
   Card,
@@ -11,11 +12,8 @@ import {
 import type { CastingStatus } from '@/hooks/use-casting-handshake'
 import { useCastingLoadTimeout } from '@/hooks/use-casting-load-timeout'
 import {
-  getCastingControlAction,
-  getCastingControlLabelForAction,
   getCastingPlayerView,
   getCastingStatusLabel,
-  isCastingControlDisabled,
   shouldShowVideoControls,
   shouldShowVideoElement,
 } from '@/lib/patient-dashboard-casting-panel'
@@ -29,8 +27,7 @@ type CastingPanelProps = {
   connected: boolean
   status: CastingStatus
   videoRef: RefObject<HTMLVideoElement | null>
-  onStartCasting: () => void
-  onStopCasting: () => void
+  onRetry: () => void
 }
 
 export function CastingPanel({
@@ -38,25 +35,19 @@ export function CastingPanel({
   connected,
   status,
   videoRef,
-  onStartCasting,
-  onStopCasting,
+  onRetry,
 }: CastingPanelProps) {
-  const { t } = useClientT('patient-dashboard')
+  const { t } = useClientT(['patient-dashboard', 'common'])
   const playerView = getCastingPlayerView(status)
-  const controlAction = getCastingControlAction(status)
-  const controlDisabled = isCastingControlDisabled(status, connected)
   const mountVideo = shouldShowVideoElement(playerView)
   const showVideoControls = shouldShowVideoControls()
   const isStreamVisible = playerView === 'connected'
-  const { showTimeoutPrompt, handleWait } = useCastingLoadTimeout(playerView)
+  const { showTimeoutPrompt, restartLoadTimer } =
+    useCastingLoadTimeout(playerView)
 
-  const handleControlClick = () => {
-    if (controlAction === 'start') {
-      onStartCasting()
-      return
-    }
-
-    onStopCasting()
+  const handleRetry = () => {
+    restartLoadTimer()
+    onRetry()
   }
 
   return (
@@ -67,11 +58,12 @@ export function CastingPanel({
       <CardContent className='flex h-full flex-col gap-4'>
         <div className='flex flex-wrap items-center gap-4'>
           <Button
-            variant={controlAction === 'stop' ? 'outline' : 'default'}
-            onClick={handleControlClick}
-            disabled={controlDisabled}
+            variant={status === 'error' ? 'default' : 'outline'}
+            onClick={handleRetry}
+            disabled={!connected}
           >
-            {getCastingControlLabelForAction(controlAction)}
+            <RotateCcw />
+            {t('common:btn.retry')}
           </Button>
           <span
             aria-live='polite'
@@ -105,8 +97,8 @@ export function CastingPanel({
 
       <CastingTimeoutPrompt
         open={showTimeoutPrompt}
-        onWait={handleWait}
-        onCancel={onStopCasting}
+        onWait={restartLoadTimer}
+        onRetry={handleRetry}
       />
     </Card>
   )

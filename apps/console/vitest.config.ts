@@ -28,6 +28,7 @@ export default defineConfig({
       'i18n/**/*.test.tsx',
       'app/**/*.test.tsx',
       'hooks/**/*.test.tsx',
+      'components/**/*.test.tsx',
     ],
     environmentMatchGlobs: [['**/*.test.tsx', 'jsdom']],
     setupFiles: ['./vitest.setup.ts'],

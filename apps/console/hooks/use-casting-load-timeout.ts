@@ -33,10 +33,11 @@ export function useCastingLoadTimeout(playerView: CastingPlayerView) {
     hasLoadTimedOut,
   )
 
-  const handleWait = useCallback(() => {
+  /** Gives the stream a fresh window to appear: after Wait or a retry. */
+  const restartLoadTimer = useCallback(() => {
     setHasLoadTimedOut(false)
     setLoadAttemptKey((key) => key + 1)
   }, [])
 
-  return { showTimeoutPrompt, handleWait }
+  return { showTimeoutPrompt, restartLoadTimer }
 }
