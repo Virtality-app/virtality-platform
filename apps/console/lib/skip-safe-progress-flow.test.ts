@@ -103,7 +103,6 @@ describe('skip-safe active-session progress flow regression', () => {
     const setEnd = applySetEndToFlow(state, setEndPayload(1))
 
     expect(setEnd.applied).toBe(true)
-    expect(setEnd.advancedToNextExercise).toBe(false)
     expect(setEnd.state.currSet).toBe(1)
     expect(parseUpsertValue(setEnd, 0)).toEqual([
       { rep: 1, set_1: 80 },
@@ -248,7 +247,7 @@ describe('skip-safe active-session progress flow regression', () => {
     expect(interrupted.state.pendingExerciseChange).toBeNull()
   })
 
-  it('persists final-exercise progress before resetting the current exercise index', () => {
+  it('keeps the final exercise current after its last set, until the program ends', () => {
     let state = createFlowState(2)
     state = applyRepEndToFlow(state, repEndPayload(0, 0.5)).state
     state = applyRepEndToFlow(state, repEndPayload(1, 0.6)).state
@@ -256,7 +255,6 @@ describe('skip-safe active-session progress flow regression', () => {
     const finalSetEnd = applySetEndToFlow(state, setEndPayload(1))
 
     expect(finalSetEnd.applied).toBe(true)
-    expect(finalSetEnd.advancedToNextExercise).toBe(true)
     expect(finalSetEnd.remoteUpserts[0]!.sessionExerciseId).toBe(
       'session-row-3',
     )
@@ -264,9 +262,19 @@ describe('skip-safe active-session progress flow regression', () => {
       { rep: 1, set_1: 50 },
       { rep: 2, set_1: 60 },
     ])
-    expect(finalSetEnd.state.headsetConfirmedExerciseIndex).toBe(0)
-    expect(finalSetEnd.state.currSet).toBe(0)
-    expect(finalSetEnd.state.currRep).toBe(0)
+    // The headset plays its outro before it ends the program: the panel
+    // stays on the last exercise rather than jumping back to the first.
+    expect(finalSetEnd.state.headsetConfirmedExerciseIndex).toBe(2)
+    if (!finalSetEnd.applied) throw new Error('set end not applied')
+    expect(finalSetEnd.displayedSet).toBe(1)
+
+    const sessionEnd = completeSessionInFlow(finalSetEnd.state)
+
+    expect(parseUpsertValue(sessionEnd, 2)).toEqual([
+      { rep: 1, set_1: 50 },
+      { rep: 2, set_1: 60 },
+    ])
+    expect(sessionEnd.state.headsetConfirmedExerciseIndex).toBe(0)
   })
 
   it('ignores late progress events from the skipped exercise while a change is pending', () => {

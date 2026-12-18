@@ -3,7 +3,6 @@ import { buildSessionExerciseRowsFromWorkingCopy } from './patient-dashboard-ses
 import {
   buildSetCompletionCheckpoint,
   isExerciseLastSet,
-  shouldResetLiveExerciseAfterSetCompletion,
 } from './session-progress-checkpoint.js'
 import type { CompleteExercise } from '@/types/models'
 
@@ -61,38 +60,6 @@ describe('isExerciseLastSet', () => {
   })
 })
 
-describe('shouldResetLiveExerciseAfterSetCompletion', () => {
-  it('is true when the checkpoint advances to a valid exercise index', () => {
-    expect(
-      shouldResetLiveExerciseAfterSetCompletion({
-        currentExerciseIndex: 2,
-        nextCurrentExerciseIndex: 0,
-        exerciseCount: 3,
-      }),
-    ).toBe(true)
-  })
-
-  it('is false when the checkpoint keeps the same exercise index', () => {
-    expect(
-      shouldResetLiveExerciseAfterSetCompletion({
-        currentExerciseIndex: 1,
-        nextCurrentExerciseIndex: 1,
-        exerciseCount: 3,
-      }),
-    ).toBe(false)
-  })
-
-  it('is false when the next index is outside the exercise list', () => {
-    expect(
-      shouldResetLiveExerciseAfterSetCompletion({
-        currentExerciseIndex: 1,
-        nextCurrentExerciseIndex: 3,
-        exerciseCount: 3,
-      }),
-    ).toBe(false)
-  })
-})
-
 describe('buildSetCompletionCheckpoint', () => {
   let rowCounter = 0
   const sessionExerciseRows = buildSessionExerciseRowsFromWorkingCopy(
@@ -116,7 +83,6 @@ describe('buildSetCompletionCheckpoint', () => {
       currentExerciseProgress,
       completedSet: 1,
       lastCompletedRepIndex: 2,
-      isLastExercise: false,
     })
 
     expect(checkpoint.upsert).toEqual({
@@ -125,10 +91,9 @@ describe('buildSetCompletionCheckpoint', () => {
       value: JSON.stringify(currentExerciseProgress),
     })
     expect(checkpoint.progressByExerciseId).toEqual({})
-    expect(checkpoint.nextCurrentExerciseIndex).toBe(0)
   })
 
-  it('persists final-exercise progress before resetting the current exercise index', () => {
+  it('snapshots the exercise progress after its last set', () => {
     const currentExerciseProgress = [
       { rep: 1, set_1: 60 },
       { rep: 2, set_1: 65 },
@@ -144,7 +109,6 @@ describe('buildSetCompletionCheckpoint', () => {
       currentExerciseProgress,
       completedSet: 1,
       lastCompletedRepIndex: 1,
-      isLastExercise: true,
     })
 
     expect(checkpoint.upsert).toEqual({
@@ -156,6 +120,5 @@ describe('buildSetCompletionCheckpoint', () => {
       'ex-1': [{ rep: 1, set_1: 100, set_2: 95 }],
       'ex-2': currentExerciseProgress,
     })
-    expect(checkpoint.nextCurrentExerciseIndex).toBe(0)
   })
 })

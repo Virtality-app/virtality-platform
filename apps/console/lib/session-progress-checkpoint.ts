@@ -16,13 +16,11 @@ export type SetCompletionCheckpointInput = {
   currentExerciseProgress: ReadonlyArray<ProgressDataPoint>
   completedSet: number
   lastCompletedRepIndex: number
-  isLastExercise: boolean
 }
 
 export type SetCompletionCheckpointResult = {
   upsert: SessionProgressUpsertInput
   progressByExerciseId: Record<string, ReadonlyArray<ProgressDataPoint>>
-  nextCurrentExerciseIndex: number
 }
 
 export type ExerciseSkipCheckpointInput = {
@@ -50,17 +48,6 @@ export function isExerciseLastSet(input: {
   return (
     input.completedSet === input.prescribedSets &&
     input.lastCompletedRepIndex === input.prescribedReps - 1
-  )
-}
-
-export function shouldResetLiveExerciseAfterSetCompletion(input: {
-  currentExerciseIndex: number
-  nextCurrentExerciseIndex: number
-  exerciseCount: number
-}): boolean {
-  return (
-    input.nextCurrentExerciseIndex !== input.currentExerciseIndex &&
-    input.nextCurrentExerciseIndex < input.exerciseCount
   )
 }
 
@@ -107,16 +94,11 @@ export function buildSetCompletionCheckpoint(
   let progressByExerciseId = compactProgressByExerciseId(
     input.progressByExerciseId,
   )
-  let nextCurrentExerciseIndex = input.currentExerciseIndex
 
   if (isLastSet) {
     progressByExerciseId = {
       ...progressByExerciseId,
       [sessionExercise.exerciseId]: [...input.currentExerciseProgress],
-    }
-
-    if (input.isLastExercise) {
-      nextCurrentExerciseIndex = 0
     }
   }
 
@@ -127,7 +109,6 @@ export function buildSetCompletionCheckpoint(
       progressPoints: input.currentExerciseProgress,
     }),
     progressByExerciseId,
-    nextCurrentExerciseIndex,
   }
 }
 

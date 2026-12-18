@@ -129,11 +129,6 @@ const useExerciseProgressHandlers = ({
       currentSet: result.displayedSet,
     })
 
-    if (result.advancedToNextExercise) {
-      applyExerciseAtIndex(result.state.headsetConfirmedExerciseIndex)
-      syncPlotFromFlowState(result.state)
-    }
-
     try {
       await persistRemoteUpserts(result.remoteUpserts)
     } catch (error) {

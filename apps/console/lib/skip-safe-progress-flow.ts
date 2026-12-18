@@ -12,7 +12,6 @@ import {
   buildExerciseSkipCheckpoint,
   buildSetCompletionCheckpoint,
   mutableProgressByExerciseId,
-  shouldResetLiveExerciseAfterSetCompletion,
 } from './session-progress-checkpoint'
 import {
   isDirectExerciseSelectionDisabled,
@@ -187,16 +186,14 @@ export type ApplyRepEndToFlowResult =
 export type ApplySetEndToFlowResult =
   | (SkipSafeProgressFlowActionResult & {
       applied: false
-      advancedToNextExercise: false
     })
   | (SkipSafeProgressFlowActionResult & {
       applied: true
-      advancedToNextExercise: boolean
       /**
        * The set the live panel shows: the next one, but never past the
-       * exercise's prescribed sets. After the last set the headset either
-       * changes exercise or ends the program, and the program's last exercise
-       * gets no exercise change, so an uncapped count stayed at "2/1".
+       * exercise's prescribed sets. After an exercise's last set the panel
+       * keeps showing that exercise until the headset changes exercise or
+       * ends the program, which it does only after its outro.
        */
       displayedSet: number
     })
@@ -210,11 +207,7 @@ function unchangedRepEndResult(
 function unchangedSetEndResult(
   state: SkipSafeProgressFlowState,
 ): ApplySetEndToFlowResult {
-  return {
-    ...unchangedResult(state),
-    applied: false,
-    advancedToNextExercise: false,
-  }
+  return { ...unchangedResult(state), applied: false }
 }
 
 export function applyRepEndToFlow(
@@ -277,27 +270,16 @@ export function applySetEndToFlow(
     ...progressCheckpointBase(state, currentExerciseIndex),
     completedSet,
     lastCompletedRepIndex: state.currRep,
-    isLastExercise:
-      currentExerciseIndex === state.sessionExerciseRows.length - 1,
   })
 
-  const advancedToNextExercise = shouldResetLiveExerciseAfterSetCompletion({
-    currentExerciseIndex,
-    nextCurrentExerciseIndex: checkpoint.nextCurrentExerciseIndex,
-    exerciseCount: state.sessionExerciseRows.length,
-  })
-
-  let nextState: SkipSafeProgressFlowState = {
+  // The exercise stays current after its last set: the headset's exercise
+  // change or program end moves the session on.
+  const nextState: SkipSafeProgressFlowState = {
     ...state,
     currSet: completedSet,
     progressByExerciseId: mutableProgressByExerciseId(
       checkpoint.progressByExerciseId,
     ),
-    headsetConfirmedExerciseIndex: checkpoint.nextCurrentExerciseIndex,
-  }
-
-  if (advancedToNextExercise) {
-    nextState = clearCurrentExerciseProgress(nextState)
   }
 
   return {
@@ -307,7 +289,6 @@ export function applySetEndToFlow(
       options,
     ),
     applied: true,
-    advancedToNextExercise,
     displayedSet: Math.min(completedSet + 1, prescribedSets),
   }
 }
