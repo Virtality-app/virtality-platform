@@ -8,10 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import {
-  useDeviceVideosForUser,
-  useImmersiveVideoList,
-} from '@virtality/react-query'
+import { useImmersiveVideoList } from '@virtality/react-query'
 import { usePatientDashboard } from '@/context/patient-dashboard-context'
 import { useHeadsetLibrary } from '@/hooks/use-headset-library'
 import { useImmersiveAutoStop } from '@/hooks/use-immersive-auto-stop'
@@ -24,11 +21,7 @@ import {
   buildHeadsetLibraryRows,
   type HeadsetLibraryRow,
 } from '@/lib/headset-library-rows'
-import {
-  resolveHeadsetSnapshot,
-  toCatalogVideos,
-  toLibrarySnapshot,
-} from '@/lib/vr-video-page-state'
+import { toCatalogVideos } from '@/lib/vr-video-page-state'
 import { isReplacementNoticeError } from '@/lib/socket-replacement-notice'
 import { isImmersiveSessionActive } from '@/lib/immersive-video-status'
 import useSocketConnection from '@/hooks/use-socket-connection'
@@ -124,36 +117,15 @@ export function ImmersiveVideoSessionProvider({
 
   // The Library Mirror stands in for the headset until it joins the room, so
   // a downloaded video is offered before the physio connects.
-  const mirrorQuery = useDeviceVideosForUser()
-  const mirrorReport = mirrorQuery.data?.devices.find(
-    (device) => device.id === selectedDevice?.data.id,
-  )?.report
-
-  const rows = useMemo(() => {
-    const liveSnapshot = library.libraryState
-      ? {
-          videos: library.libraryState.videos,
-          freeBytes: library.libraryState.freeBytes,
-        }
-      : null
-    const online = library.roomComplete && !replaced
-
-    return buildHeadsetLibraryRows(
-      catalog,
-      resolveHeadsetSnapshot({
-        live: liveSnapshot,
-        mirror: toLibrarySnapshot(mirrorReport),
-        online,
-      }),
-      online,
-    ).filter((row) => row.inCatalog)
-  }, [
-    catalog,
-    library.libraryState,
-    library.roomComplete,
-    mirrorReport,
-    replaced,
-  ])
+  const rows = useMemo(
+    () =>
+      buildHeadsetLibraryRows(
+        catalog,
+        library.snapshot,
+        library.roomComplete && !replaced,
+      ).filter((row) => row.inCatalog),
+    [catalog, library.roomComplete, library.snapshot, replaced],
+  )
 
   const selectedRow = rows.find((row) => row.videoId === selectedVideoId)
 

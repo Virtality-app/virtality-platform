@@ -231,7 +231,7 @@ The set of **Immersive Video** files present on one physical headset, keyed by i
 _Avoid_: Device videos, downloaded videos, cache, mirror
 
 **Library State**:
-The headset's full report of its **Headset Library**: every downloaded video as `videoId` + `status`, plus free space. Sent only when the console asks (`videoLibraryStateRequest`). It is the only source the console renders from while the headset is in the room.
+The headset's full report of its **Headset Library**: every downloaded video as `videoId` + `status`, plus free space. Sent only when the console asks (`videoLibraryStateRequest`), and it can arrive late: the VR app answers only after a running download ends. Once it arrives on a connection, it is the only source the console renders from while the headset is in the room. Until then the console shows the **Library Mirror**, with only the videos that download, cancel or delete events named changed on top. A new connection waits for a new **Library State**.
 _Avoid_: Manifest, sync status, device state
 
 **Headset Payload**:

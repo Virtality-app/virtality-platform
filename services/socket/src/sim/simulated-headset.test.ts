@@ -224,6 +224,28 @@ describe('video library', () => {
     ])
   })
 
+  it('can hold back the library report until a running download ends', () => {
+    const headset = createSimulatedHeadset({
+      downloadDurationMs,
+      progressIntervalMs,
+      libraryReportAfterDownload: true,
+    })
+    headset.handle(VIDEO_EVENT.DownloadStart, 'vid-1')
+    headset.tick(0)
+
+    expect(headset.handle(VIDEO_EVENT.LibraryStateRequest)).toEqual([])
+
+    const emits = collect(headset, 50, 1000, 50)
+    expect(emits.map((e) => e.event).slice(-2)).toEqual([
+      VIDEO_EVENT.DownloadComplete,
+      VIDEO_EVENT.LibraryState,
+    ])
+    expect(JSON.parse(emits.at(-1)?.payload as string).videos).toEqual([
+      { videoId: 'vid-1', status: 'ready' },
+    ])
+    expect(headset.handle(VIDEO_EVENT.LibraryStateRequest)).toHaveLength(1)
+  })
+
   it('ticks 0/0 and completes an already-ready video immediately', () => {
     const headset = create()
     headset.handle(VIDEO_EVENT.DownloadStart, 'vid-1')

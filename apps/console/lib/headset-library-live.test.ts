@@ -6,6 +6,11 @@ import {
   normalizeLiveLibraryState,
   requestedVideoIds,
   selectDownloadsToResume,
+  applyVideoEvent,
+  liveLibraryEntry,
+  removeLibraryEntry,
+  reportedLibrary,
+  WAITING_FOR_REPORT,
   type LiveLibraryState,
 } from './headset-library-live.js'
 
@@ -170,5 +175,74 @@ describe('resuming unacknowledged download requests', () => {
         alreadySent: new Set(),
       }),
     ).toEqual(['trail'])
+  })
+})
+
+describe('applyVideoEvent', () => {
+  const progress = (bytesDownloaded: number) => (state: LiveLibraryState) =>
+    applyDownloadProgress(state, {
+      videoId: 'lake',
+      bytesDownloaded,
+      sizeBytes: 100,
+    })
+
+  it('before the report, keeps one change per video and nothing else', () => {
+    let live = applyVideoEvent(WAITING_FOR_REPORT, 'lake', progress(10))
+    live = applyVideoEvent(live, 'lake', progress(60))
+
+    expect(live).toEqual({
+      kind: 'waitingForReport',
+      changes: new Map([
+        [
+          'lake',
+          {
+            videoId: 'lake',
+            status: 'downloading',
+            bytesDownloaded: 60,
+            sizeBytes: 100,
+            stalled: undefined,
+          },
+        ],
+      ]),
+    })
+  })
+
+  it('before the report, records a removed video', () => {
+    const live = applyVideoEvent(WAITING_FOR_REPORT, 'trail', (state) =>
+      removeLibraryEntry(state, 'trail'),
+    )
+
+    expect(live).toEqual({
+      kind: 'waitingForReport',
+      changes: new Map([['trail', 'removed']]),
+    })
+    expect(liveLibraryEntry(live, 'trail')).toBeUndefined()
+  })
+
+  it('after the report, applies the event to the reported library', () => {
+    const reported = reportedLibrary({
+      freeBytes: 500,
+      videos: [{ videoId: 'trail', status: 'ready' }],
+    })
+
+    const live = applyVideoEvent(reported, 'lake', progress(10))
+
+    expect(live).toEqual({
+      kind: 'reported',
+      state: {
+        freeBytes: 500,
+        videos: [
+          { videoId: 'trail', status: 'ready' },
+          {
+            videoId: 'lake',
+            status: 'downloading',
+            bytesDownloaded: 10,
+            sizeBytes: 100,
+            stalled: undefined,
+          },
+        ],
+      },
+    })
+    expect(liveLibraryEntry(live, 'trail')?.status).toBe('ready')
   })
 })

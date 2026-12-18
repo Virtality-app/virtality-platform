@@ -2,8 +2,10 @@ import type { Translate } from '@/i18n/translate'
 import type { VideoDownloadFailureReason } from '@virtality/shared/types'
 import type {
   HeadsetCatalogVideo,
+  HeadsetLibraryEntry,
   HeadsetLibrarySnapshot,
 } from '@/lib/headset-library-rows'
+import type { LiveLibrary, LiveVideoChange } from '@/lib/headset-library-live'
 
 export type DeviceVideoReportView = {
   reportedAt: string | null
@@ -101,17 +103,49 @@ export function overlayRequestedRows(
 }
 
 /**
- * What a page shows for one headset: the live report while the headset is in
- * the room, the Library Mirror otherwise. The mirror is refreshed by every
- * `videoLibraryState` the console relays, so it is the headset's last word.
- * A sleeping headset can complete the room without ever reporting; until a
- * live report arrives the mirror stays on screen.
+ * Before the headset reports, the videos events told the console about,
+ * shown over the Library Mirror. Every other video keeps the mirror's row,
+ * and a video the headset deleted or cancelled stays hidden.
+ */
+function applyChangesToMirror(
+  changes: ReadonlyMap<string, LiveVideoChange>,
+  mirror: HeadsetLibrarySnapshot | null,
+): HeadsetLibrarySnapshot | null {
+  if (changes.size === 0) return mirror
+  const rows = new Map<string, HeadsetLibraryEntry>(
+    (mirror?.videos ?? []).map((video) => [video.videoId, video]),
+  )
+  for (const [videoId, change] of changes) {
+    if (change === 'removed') rows.delete(videoId)
+    else rows.set(videoId, { ...rows.get(videoId), ...change })
+  }
+  return {
+    freeBytes: mirror?.freeBytes ?? null,
+    reportedAt: mirror?.reportedAt,
+    videos: [...rows.values()],
+  }
+}
+
+/**
+ * What a page shows for one headset: the Library Mirror until the headset is
+ * in the room, then its Library State once it reports. The mirror is
+ * refreshed by every `videoLibraryState` the console relays, so it is the
+ * headset's last word. A headset in the room that has not reported yet (a
+ * sleeping headset, or one busy with a download) shows the mirror with the
+ * changes its events made.
  */
 export function resolveHeadsetSnapshot(input: {
-  live: HeadsetLibrarySnapshot | null
+  live: LiveLibrary
   mirror: HeadsetLibrarySnapshot | null
   online: boolean
 }): HeadsetLibrarySnapshot | null {
-  if (!input.online || !input.live) return input.mirror
-  return overlayRequestedRows(input.live, input.mirror)
+  const { live, mirror } = input
+  if (!input.online) return mirror
+  if (live.kind === 'waitingForReport') {
+    return applyChangesToMirror(live.changes, mirror)
+  }
+  return overlayRequestedRows(
+    { videos: live.state.videos, freeBytes: live.state.freeBytes },
+    mirror,
+  )
 }

@@ -171,6 +171,67 @@ export function removeLibraryEntry(
   }
 }
 
+/**
+ * What the console knows about one headset's library on the current
+ * connection. The headset's Library State is the whole truth, but it can
+ * arrive late (the VR app answers only after a running download ends).
+ * Until then the console only knows the videos that events told it about:
+ * `changes` holds each of those, or `removed`, to show over the Library
+ * Mirror. A new connection starts waiting again.
+ */
+export type LiveLibrary =
+  | { kind: 'waitingForReport'; changes: ReadonlyMap<string, LiveVideoChange> }
+  | { kind: 'reported'; state: LiveLibraryState }
+
+export type LiveVideoChange = LiveLibraryEntry | 'removed'
+
+export const WAITING_FOR_REPORT: LiveLibrary = {
+  kind: 'waitingForReport',
+  changes: new Map(),
+}
+
+export function reportedLibrary(
+  payload: unknown,
+): Extract<LiveLibrary, { kind: 'reported' }> {
+  return { kind: 'reported', state: normalizeLiveLibraryState(payload) }
+}
+
+/**
+ * Applies one video's event to the live library. Before the report the
+ * event is applied to that video alone, so it never stands in for the rest
+ * of the library.
+ */
+export function applyVideoEvent(
+  live: LiveLibrary,
+  videoId: string,
+  apply: (state: LiveLibraryState) => LiveLibraryState,
+): LiveLibrary {
+  if (live.kind === 'reported') {
+    return { kind: 'reported', state: apply(live.state) }
+  }
+  const previous = live.changes.get(videoId)
+  const alone: LiveLibraryState = {
+    freeBytes: 0,
+    videos: previous && previous !== 'removed' ? [previous] : [],
+  }
+  const entry = apply(alone).videos.find((video) => video.videoId === videoId)
+  const changes = new Map(live.changes)
+  changes.set(videoId, entry ?? 'removed')
+  return { kind: 'waitingForReport', changes }
+}
+
+/** The live row for one video, if the console knows one. */
+export function liveLibraryEntry(
+  live: LiveLibrary,
+  videoId: string,
+): LiveLibraryEntry | undefined {
+  if (live.kind === 'reported') {
+    return live.state.videos.find((video) => video.videoId === videoId)
+  }
+  const change = live.changes.get(videoId)
+  return change === 'removed' ? undefined : change
+}
+
 type MirrorDeviceLike = {
   deviceId: string
   report: null | { videos: Array<{ videoId: string; status: string }> }

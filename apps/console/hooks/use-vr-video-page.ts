@@ -15,7 +15,6 @@ import {
   usedBytesOnHeadset,
 } from '@/lib/headset-library-rows'
 import {
-  resolveHeadsetSnapshot,
   selectedHeadsetOnline,
   toCatalogVideos,
   toLibrarySnapshot,
@@ -65,32 +64,17 @@ export function useVrVideoPage() {
   const library = useHeadsetLibrary(selectedVrDevice)
   const pollOnline = presenceByDeviceId[selectedId ?? ''] === 'online'
   const useLive = library.roomComplete && !library.replaced
-  const liveSnapshot = useMemo(
-    () =>
-      library.libraryState
-        ? {
-            videos: library.libraryState.videos,
-            freeBytes: library.libraryState.freeBytes,
-          }
-        : null,
-    [library.libraryState],
-  )
-
-  const selectedSnapshot = resolveHeadsetSnapshot({
-    live: liveSnapshot,
-    mirror: toLibrarySnapshot(selectedMirror?.report),
-    online: useLive,
-  })
+  const selectedSnapshot = library.snapshot
 
   const rows = buildHeadsetLibraryRows(catalog, selectedSnapshot, useLive)
 
   const headsets: HeadsetListItem[] = useMemo(() => {
     return mirrorDevices.map((device) => {
       const isSelected = device.id === selectedId
-      const snapshot =
-        isSelected && useLive && liveSnapshot
-          ? liveSnapshot
-          : toLibrarySnapshot(device.report)
+      // The selected headset's count matches its rows.
+      const snapshot = isSelected
+        ? selectedSnapshot
+        : toLibrarySnapshot(device.report)
       const roomOnline = isSelected && library.roomComplete
       const online = roomOnline || presenceByDeviceId[device.id] === 'online'
 
@@ -108,11 +92,10 @@ export function useVrVideoPage() {
   }, [
     catalog,
     library.roomComplete,
-    liveSnapshot,
     mirrorDevices,
     presenceByDeviceId,
     selectedId,
-    useLive,
+    selectedSnapshot,
   ])
 
   const selectedOnline = selectedHeadsetOnline({

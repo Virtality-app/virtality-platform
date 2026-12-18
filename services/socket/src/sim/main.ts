@@ -26,6 +26,7 @@ const {
   SIM_ROOM_NOT_USABLE,
   SIM_GAME_RUN_LIMIT,
   SIM_GAME_IDLE_UNLOAD_SEC,
+  SIM_LIBRARY_REPORT,
 } = process.env
 
 const ignoreVideoStop = SIM_IGNORE_VIDEO_STOP === '1'
@@ -52,6 +53,13 @@ const gameIdleUnloadSec = positiveNumber(
   SIM_GAME_IDLE_UNLOAD_SEC,
 )
 
+if (
+  SIM_LIBRARY_REPORT !== undefined &&
+  SIM_LIBRARY_REPORT !== 'afterDownload'
+) {
+  throw new Error('SIM_LIBRARY_REPORT must be afterDownload')
+}
+
 const headsetOptions: SimulatedHeadsetOptions = {
   ignoreVideoStop,
   videoDurationSec,
@@ -60,6 +68,7 @@ const headsetOptions: SimulatedHeadsetOptions = {
   gameRunLimit: positiveNumber('SIM_GAME_RUN_LIMIT', SIM_GAME_RUN_LIMIT),
   gameIdleUnloadMs:
     gameIdleUnloadSec === undefined ? undefined : gameIdleUnloadSec * 1000,
+  libraryReportAfterDownload: SIM_LIBRARY_REPORT === 'afterDownload',
 }
 
 const headsets: { close(): void }[] = []

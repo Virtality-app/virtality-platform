@@ -59,6 +59,11 @@ export type SimulatedHeadsetOptions = {
   roomNotUsable?: boolean
   /** How long Space Setup stays open before it closes with a fresh scan. */
   spaceSetupDurationMs?: number
+  /**
+   * Hold back the answer to `videoLibraryStateRequest` while a download runs
+   * and send it once the last download ends, as the VR app does today.
+   */
+  libraryReportAfterDownload?: boolean
 }
 
 // ── Timing and sizes (the only place these live) ───────────────────────────
@@ -185,6 +190,7 @@ export function createSimulatedHeadset(
   const downloadDurationMs = options.downloadDurationMs ?? DOWNLOAD_DURATION_MS
   const progressIntervalMs = options.progressIntervalMs ?? PROGRESS_INTERVAL_MS
   const ignoreVideoStop = options.ignoreVideoStop ?? false
+  const libraryReportAfterDownload = options.libraryReportAfterDownload ?? false
   const videoDurationSec = options.videoDurationSec
 
   const gameRunStartDelayMs =
@@ -205,6 +211,8 @@ export function createSimulatedHeadset(
   let spaceSetup: { startedAt: number | null } | null = null
 
   let playback: Playback | null = null
+  /** A `videoLibraryStateRequest` held back until the downloads end. */
+  let libraryReportHeld = false
   let game: GameState | null = null
 
   let program = idleProgram()
@@ -344,7 +352,13 @@ export function createSimulatedHeadset(
   }
 
   function handleVideo(event: string, payload: unknown): Emit[] {
-    if (event === VIDEO_EVENT.LibraryStateRequest) return [libraryState()]
+    if (event === VIDEO_EVENT.LibraryStateRequest) {
+      if (libraryReportAfterDownload && downloads.size > 0) {
+        libraryReportHeld = true
+        return []
+      }
+      return [libraryState()]
+    }
     if (typeof payload !== 'string') return []
 
     switch (event) {
@@ -405,6 +419,11 @@ export function createSimulatedHeadset(
           } satisfies VideoDownloadProgressPayload),
         )
       }
+    }
+
+    if (libraryReportHeld && downloads.size === 0) {
+      libraryReportHeld = false
+      emits.push(libraryState())
     }
 
     return emits
