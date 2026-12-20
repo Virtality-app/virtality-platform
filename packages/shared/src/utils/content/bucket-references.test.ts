@@ -23,6 +23,7 @@ function createReader(
     findUserReferences: async () => [],
     findPartnerLogoReferences: async () => [],
     findPromoVideoReferences: async () => [],
+    findGameGuideReferences: async () => [],
     findMosaicTileReferences: async () => [],
     findEmailAttachmentReferences: async () => [],
     ...overrides,
@@ -294,6 +295,30 @@ describe('findKnownBucketObjectReferences', () => {
         resourceType: 'promoVideo',
         resourceId: 'promo-1',
         resourceLabel: 'Landing promo video',
+        field: 'video',
+      },
+    ])
+  })
+
+  it('detects game guide videos by object key', async () => {
+    const outcome = await findKnownBucketObjectReferences({
+      reader: createReader({
+        findGameGuideReferences: async () => [
+          {
+            guideKey: 'roomScan',
+            title: 'Room scan',
+            video: 'guides/room-scan.mp4',
+          },
+        ],
+      }),
+      objectKey: 'guides/room-scan.mp4',
+    })
+
+    expect(outcome.references).toEqual([
+      {
+        resourceType: 'gameGuide',
+        resourceId: 'roomScan',
+        resourceLabel: 'Game guide: Room scan',
         field: 'video',
       },
     ])

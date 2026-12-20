@@ -352,30 +352,16 @@
     "timedOut": "The headset unloaded the game because the patient was inactive. The game session was ended.",
     "loadRefused": {
       "busy": "The headset is busy. Try loading the game again when it is free.",
-      "unknownGame": "This game is not on the headset. Update the headset and try again.",
-      "roomNotUsable": "Room scan not usable here: clear the floor or rescan.",
-      "room": {
-        "noRoomAccess": "Room access is off in the headset: press Allow room access, then allow it in the headset.",
-        "roomLoadFailed": "The headset could not load its room scan. Try loading the game again, or rescan.",
-        "noScan": "The headset has no room scan: press Scan room and scan in the headset.",
-        "outsideScannedRoom": "The patient is outside the scanned room: they need to move into it, or rescan this room.",
-        "noClearFloor": "The scanned room has no clear floor area big enough: clear the floor or rescan."
-      }
+      "unknownGame": "This game is not on the headset. Update the headset and try again."
     },
     "scan": {
       "found": "Room scan found",
       "missing": "No room scan",
-      "noAccess": "Room access is off in the headset",
-      "unknown": "Room scan: unknown",
       "scan": "Scan room",
-      "rescan": "Rescan",
-      "allowAccess": "Allow room access",
+      "rescan": "Rescan room",
       "scanning": "Scanning in the headset: finish the steps there",
       "notUsable": "Room scan not usable here: clear the floor or rescan.",
-      "busy": "The headset is busy. Try scanning again when it is free.",
-      "noAnswer": "The headset did not answer. Try scanning again.",
       "loadBlocked": "Scan the room before loading this game.",
-      "loadBlockedNoAccess": "Allow room access before loading this game.",
       "loadWhileScanning": "Finish the room scan in the headset first.",
       "leaveGame": {
         "title": "Go back to the waiting room to rescan?",
@@ -383,6 +369,71 @@
         "runInProgress": "The run in progress is saved as cut short.",
         "confirm": "Unload and rescan",
         "cancel": "Keep playing"
+      },
+      "scanningShort": "Scanning…",
+      "foundHint": "The game uses this scan to fit play to the floor. Rescan if the room or furniture has changed: Space Setup opens in the headset.",
+      "foundHintLoaded": "Rescan if the room or furniture has changed. Rescanning unloads the game first, which ends this game session.",
+      "missingHint": "This game needs a scan of the floor before it loads. Scanning opens Space Setup in the headset.",
+      "showMeHow": "Show me how",
+      "checking": "Checking the room scan…",
+      "checkingHint": "Asking the headset whether it has a scan of this room.",
+      "noHeadset": "Room scan: headset not connected",
+      "noHeadsetHint": "Connect the headset to check its room scan.",
+      "noStatus": "The headset didn’t report its room scan",
+      "noStatusHint": "You can still load the game: the headset checks the room when it loads.",
+      "checkAgain": "Check again",
+      "checkingShort": "Checking room…",
+      "loadWhileChecking": "Checking the headset’s room scan…",
+      "error": {
+        "close": "Close",
+        "ok": "OK",
+        "action": {
+          "checkAgain": "Check again",
+          "showMeHow": "Show me how",
+          "scan": "Scan room"
+        },
+        "noAnswer": {
+          "title": "The headset didn’t answer",
+          "body": "Check that the headset is on, awake and in the Virtality app, then press Scan room again."
+        },
+        "busy": {
+          "title": "The headset is busy",
+          "body": "The headset scans only from the waiting room. Unload the game, or wait for the program or video to end, then press Scan room again."
+        },
+        "noScanSaved": {
+          "title": "No room scan was saved",
+          "body": "Space Setup closed before the scan was finished. Press Scan room and finish every step in the headset."
+        },
+        "noStatus": {
+          "title": "The headset didn’t report its room scan",
+          "body": "Check that the headset is on and in the Virtality app, then check again. You can still load the game: the headset checks the room when it loads."
+        },
+        "room": {
+          "noRoomAccess": {
+            "title": "Room access is off in the headset",
+            "body": "The game needs room access to use the scan. Press Scan room: the headset asks for access, then opens Space Setup only if it has no scan."
+          },
+          "roomLoadFailed": {
+            "title": "The headset couldn’t load its room scan",
+            "body": "Try loading the game again. If it fails again, rescan the room."
+          },
+          "noScan": {
+            "title": "The headset has no room scan",
+            "body": "This game needs a scan of the floor. Scan the room, then load the game."
+          },
+          "outsideScannedRoom": {
+            "title": "The patient is outside the scanned room",
+            "body": "Ask the patient to move into the scanned room, or rescan the room they are in."
+          },
+          "noClearFloor": {
+            "title": "Not enough clear floor",
+            "body": "The scanned room has no clear floor area big enough for the game. Clear the floor, or rescan the room."
+          },
+          "notUsable": {
+            "title": "The room scan can’t be used here",
+            "body": "Clear the floor, or rescan the room."
+          }
+        }
       }
     }
   }

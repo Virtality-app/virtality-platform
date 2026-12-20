@@ -66,6 +66,7 @@ const SIGNED_IN: Record<string, string[]> = {
   exercise: ['list', 'listCategories', 'listItems'],
   favoriteExercise: ['add', 'list', 'remove'],
   game: ['list'],
+  gameGuide: ['get'],
   immersiveVideo: ['list'],
   map: ['list'],
   me: [''],

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GameTransport } from './game-transport'
+import type { GameScanAction } from './game-scan-button'
 
 afterEach(cleanup)
 
@@ -29,16 +30,56 @@ describe('GameTransport', () => {
     expect(onLoad).toHaveBeenCalledTimes(1)
   })
 
-  it('disables Load and says why', () => {
-    const { onLoad } = setup({
-      loadEnabled: false,
-      loadBlockedReason: 'Select a game to load.',
-    })
+  it('disables Load and points to the line that says why', () => {
+    const { onLoad } = setup({ loadEnabled: false, loadHintId: 'why' })
     const button = screen.getByRole('button', { name: 'Load game' })
     expect(button).toBeDisabled()
-    expect(screen.getByText('Select a game to load.')).toBeInTheDocument()
+    expect(button).toHaveAttribute('aria-describedby', 'why')
     fireEvent.click(button)
     expect(onLoad).not.toHaveBeenCalled()
+  })
+
+  it('says it is checking the room instead of Load while the headset answers', () => {
+    render(
+      <GameTransport
+        status='idle'
+        loadEnabled
+        checking
+        onLoad={vi.fn()}
+        onUnload={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Checking room…' }),
+    ).toBeDisabled()
+  })
+
+  describe('while the chosen game waits for a room scan', () => {
+    const scan = (over: Partial<GameScanAction> = {}): GameScanAction => ({
+      starting: false,
+      scanning: false,
+      disabled: false,
+      onScan: vi.fn(),
+      ...over,
+    })
+
+    it('offers Scan room in place of Load', () => {
+      const action = scan()
+      setup({ loadEnabled: false, scan: action })
+      expect(screen.queryByRole('button', { name: 'Load game' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Scan room' }))
+      expect(action.onScan).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the scan going on in the headset', () => {
+      setup({ loadEnabled: false, scan: scan({ scanning: true }) })
+      expect(screen.getByRole('button', { name: 'Scanning…' })).toBeDisabled()
+    })
+
+    it('disables Scan room while the headset has not answered', () => {
+      setup({ loadEnabled: false, scan: scan({ starting: true }) })
+      expect(screen.getByRole('button', { name: 'Scan room' })).toBeDisabled()
+    })
   })
 
   it.each(['loading', 'loaded'] as const)(

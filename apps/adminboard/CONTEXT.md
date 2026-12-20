@@ -144,6 +144,14 @@ _Avoid_: Slug, key, mode name, row id (in copy)
 Where a **Game** is in its lifecycle: `Draft`, `Published`, `Unpublished`. Only `Published` games reach the console. Unpublishing hides a game from physios; past **Game Sessions** keep the title they copied at start.
 _Avoid_: Status (in copy), enabled/disabled, live
 
+**Game Guide**:
+A video the console plays to walk physios through one step around a **Game**, such as scanning the room. Staff add each guide on the Games page's Guides tab, with a name, a **Guide ID** and an MP4 **Bucket Object** (picked from the Bucket or uploaded under `guides/`), and can later change its video or remove it. Not tied to a single **Game**. Removing a guide leaves its **Bucket Object** in storage.
+_Avoid_: Tutorial, help video, game video
+
+**Guide ID**:
+The identifier code asks for a **Game Guide** by (e.g. `roomScan`): letters and digits, starting with a lowercase letter. Typed by the admin when adding the guide and fixed after that. The guide is added first, then the code that asks for its ID ships; when no guide has the ID, the console shows that step without a video.
+_Avoid_: Slot, key, slug (in copy)
+
 **Immersive Video**:
 A catalog entry for one 180° FPV clip (cycling or walking) that physios push to headsets from the console. Owns title, activity, description, thumbnail and one bucket object under `immersive-videos/`: a bundle under the filename Unity gave it, a raw video as `<Video ID>.<ext>`.
 _Avoid_: FPV video, 360 video, movie, clip (as the entity name)

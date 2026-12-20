@@ -104,6 +104,19 @@ export function createPrismaBucketReferenceReader(
             video: objectKey,
           })),
         ),
+    findGameGuideReferences: (lookupValues) =>
+      prisma.gameGuide
+        .findMany({
+          where: { objectKey: { in: lookupValues } },
+          select: { guideKey: true, title: true, objectKey: true },
+        })
+        .then((gameGuides) =>
+          gameGuides.map(({ guideKey, title, objectKey }) => ({
+            guideKey,
+            title,
+            video: objectKey,
+          })),
+        ),
     findMosaicTileReferences: (lookupValues) =>
       prisma.marketingMosaicTile
         .findMany({

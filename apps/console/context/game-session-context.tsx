@@ -12,6 +12,7 @@ import { summarizeGameRuns } from '@virtality/shared/utils'
 import { usePatientDashboard } from '@/context/patient-dashboard-context'
 import { useGameSession, type GameLoadRequest } from '@/hooks/use-game-session'
 import { useImmersiveSessionTimer } from '@/hooks/use-immersive-session-timer'
+import { useVrHeadsetPresence } from '@/hooks/use-vr-headset-presence'
 import { useRoomScan, type RoomScan } from '@/hooks/use-room-scan'
 import type { GameSessionState } from '@/lib/game-session-state'
 
@@ -50,7 +51,13 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const { data, isSuccess, isLoading, isError, refetch } = useGameList()
   const games = useMemo(() => data?.games ?? [], [data?.games])
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null)
-  const roomScan = useRoomScan(dashboard.selectedDevice)
+  const headsetPresent = useVrHeadsetPresence(dashboard.selectedDevice)
+  const roomScan = useRoomScan(dashboard.selectedDevice, {
+    headsetPresent,
+    watching:
+      dashboard.selectedMode === 'game' &&
+      games.find((game) => game.id === selectedGameId)?.needsRoomScan === true,
+  })
   const { state, load, unload, togglePause, closeSession } = useGameSession(
     dashboard.selectedDevice,
     patientId,

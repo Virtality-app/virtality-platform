@@ -9,6 +9,7 @@ export type BucketReferenceResourceType =
   | 'user'
   | 'partnerLogo'
   | 'promoVideo'
+  | 'gameGuide'
   | 'mosaic'
   | 'emailAttachment'
 
@@ -95,6 +96,13 @@ export type BucketReferenceReader = {
       video: string
     }>
   >
+  findGameGuideReferences: (lookupValues: string[]) => Promise<
+    Array<{
+      guideKey: string
+      title: string
+      video: string
+    }>
+  >
   findMosaicTileReferences: (lookupValues: string[]) => Promise<
     Array<{
       id: string
@@ -121,6 +129,7 @@ const RESOURCE_TYPE_ORDER: BucketReferenceResourceType[] = [
   'user',
   'partnerLogo',
   'promoVideo',
+  'gameGuide',
   'mosaic',
   'emailAttachment',
 ]
@@ -210,6 +219,7 @@ export async function findKnownBucketObjectReferences({
     users,
     partnerLogos,
     promoVideos,
+    gameGuides,
     mosaicTiles,
     emailAttachments,
   ] = await Promise.all([
@@ -221,6 +231,7 @@ export async function findKnownBucketObjectReferences({
     reader.findUserReferences(lookupValues),
     reader.findPartnerLogoReferences(lookupValues),
     reader.findPromoVideoReferences(lookupValues),
+    reader.findGameGuideReferences(lookupValues),
     reader.findMosaicTileReferences(lookupValues),
     reader.findEmailAttachmentReferences(lookupValues),
   ])
@@ -309,6 +320,17 @@ export async function findKnownBucketObjectReferences({
         resourceType: 'promoVideo',
         resourceId: promoVideo.id,
         resourceLabel: promoVideo.label,
+        field: 'video',
+      })
+    }
+  }
+
+  for (const gameGuide of gameGuides) {
+    if (fieldMatchesReference(gameGuide.video, lookupValues)) {
+      references.push({
+        resourceType: 'gameGuide',
+        resourceId: gameGuide.guideKey,
+        resourceLabel: `Game guide: ${gameGuide.title}`,
         field: 'video',
       })
     }

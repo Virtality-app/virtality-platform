@@ -207,6 +207,24 @@ describe('useGameSession', () => {
   })
 
   it('says why at once when the headset refuses the load, and opens nothing', () => {
+    const { result, socket } = setup()
+    act(() => void result.current.load(request))
+    act(
+      () =>
+        void socket.emit(
+          'onGameLoadFailed',
+          JSON.stringify({ reason: 'busy' }),
+        ),
+    )
+
+    expect(result.current.state.status).toBe('idle')
+    expect(mocks.notifyError).toHaveBeenCalledWith({
+      key: 'game.loadRefused.busy',
+      ns: 'patient-dashboard',
+    })
+  })
+
+  it('leaves a refusal for the room to the room scan dialog', () => {
     const { result, socket, game } = setup()
     act(() => void result.current.load(request))
     act(
@@ -218,10 +236,7 @@ describe('useGameSession', () => {
     )
 
     expect(result.current.state.status).toBe('idle')
-    expect(mocks.notifyError).toHaveBeenCalledWith({
-      key: 'game.loadRefused.roomNotUsable',
-      ns: 'patient-dashboard',
-    })
+    expect(mocks.notifyError).not.toHaveBeenCalled()
     expect(mocks.track).toHaveBeenCalledWith('game_load_failed', {
       game_id: 'PlankObjectCatcher',
       reason: 'room_not_usable',
@@ -231,7 +246,7 @@ describe('useGameSession', () => {
     expect(game.End).not.toHaveBeenCalled()
   })
 
-  it('names what the room is missing when the headset says', () => {
+  it('records what the room is missing when the headset says', () => {
     const { result, socket } = setup()
     act(() => void result.current.load(request))
     act(
@@ -243,10 +258,6 @@ describe('useGameSession', () => {
     )
 
     expect(result.current.state.status).toBe('idle')
-    expect(mocks.notifyError).toHaveBeenCalledWith({
-      key: 'game.loadRefused.room.noRoomAccess',
-      ns: 'patient-dashboard',
-    })
     expect(mocks.track).toHaveBeenCalledWith('game_load_failed', {
       game_id: 'PlankObjectCatcher',
       reason: 'room_not_usable',

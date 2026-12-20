@@ -277,14 +277,14 @@ export function useGameSession(
         pendingGameIdRef.current = null
         clearTimers()
         apply({ type: 'ended' })
-        // A room refusal names what is missing when the headset says so.
-        notify.error({
-          key:
-            payload.reason === 'roomNotUsable' && payload.problem
-              ? `game.loadRefused.room.${payload.problem}`
-              : `game.loadRefused.${payload.reason}`,
-          ns: 'patient-dashboard',
-        })
+        // A room refusal gets the room scan dialog (`useRoomScan`), which
+        // says what to do about it.
+        if (payload.reason !== 'roomNotUsable') {
+          notify.error({
+            key: `game.loadRefused.${payload.reason}`,
+            ns: 'patient-dashboard',
+          })
+        }
         if (gameKey) {
           trackAnalyticsEvent('game_load_failed', {
             game_id: gameKey,

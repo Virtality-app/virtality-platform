@@ -48,6 +48,7 @@ import {
 import i18next from '@/i18n/i18next'
 import type { GameAutoLaunchGate } from '@/lib/patient-dashboard-auto-launch'
 import { isLeavingImmersiveLocked } from '@/lib/control-panel-mode'
+import type { GameScanAction } from './game-scan-button'
 import useCoachSettings from './use-coach-settings'
 import { useLaunchIntentFromUrl } from './use-launch-intent-from-url'
 import { useAutoConnectHeadset } from './use-auto-connect-headset'
@@ -246,20 +247,36 @@ const useControlPanel = () => {
     roomScan,
   } = gameSession
   const gameActive = isGameSessionActive(gameSession.state.status)
-  // A game that needs a room scan waits for one. An unknown status doesn't
-  // block: the headset checks the room again when it loads the game.
+  // A game that needs a room scan waits for one, and for the headset to say
+  // whether it has one. A headset that never answered doesn't block: it
+  // checks the room again when it loads the game.
+  const roomScanChecking =
+    !gameActive &&
+    selectedGame?.needsRoomScan === true &&
+    roomScan.view === 'checking' &&
+    !roomScan.scanning
   const roomScanBlockedReason = !selectedGame?.needsRoomScan
     ? null
     : roomScan.scanning || roomScan.starting
       ? i18next.t('game.scan.loadWhileScanning', { ns: 'patient-dashboard' })
-      : isLoadBlockedByRoomScan(true, roomScan.status)
-        ? i18next.t(
-            roomScan.status?.access === false
-              ? 'game.scan.loadBlockedNoAccess'
-              : 'game.scan.loadBlocked',
-            { ns: 'patient-dashboard' },
-          )
-        : null
+      : roomScanChecking
+        ? i18next.t('game.scan.loadWhileChecking', { ns: 'patient-dashboard' })
+        : isLoadBlockedByRoomScan(true, roomScan.view)
+          ? i18next.t('game.scan.loadBlocked', { ns: 'patient-dashboard' })
+          : null
+  // While the chosen game waits for a scan, the toolbar offers Scan room in
+  // place of Load. Scanning needs the headset, not VR access.
+  const gameScan: GameScanAction | null =
+    !gameActive &&
+    selectedGame?.needsRoomScan &&
+    (roomScan.scanning || roomScan.starting || roomScan.view === 'missing')
+      ? {
+          starting: roomScan.starting,
+          scanning: roomScan.scanning,
+          disabled: !connected || !headsetPresent,
+          onScan: roomScan.startScan,
+        }
+      : null
   // Same rule as Exercise Mode: console connected, headset present, and the
   // Entitlement Clock (or an admin/tester) allows VR.
   const gameLoadReady =
@@ -447,6 +464,8 @@ const useControlPanel = () => {
     gameActive,
     gameStatus: gameSession.state.status,
     gameLoadEnabled: gameLoadReady && selectedGame != null,
+    gameScan,
+    gameLoadChecking: roomScanChecking,
     gameLoadBlockedReason: gameActive
       ? null
       : selectedGame == null

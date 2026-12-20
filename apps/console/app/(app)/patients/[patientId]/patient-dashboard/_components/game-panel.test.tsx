@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({ value: null as GameSessionValue | null }))
 vi.mock('@/context/game-session-context', () => ({
   useGameSessionContext: () => mocks.value,
 }))
+vi.mock('@/context/room-scan-tour-context', () => ({
+  useRoomScanTour: () => ({ run: null, start: vi.fn() }),
+}))
 
 afterEach(cleanup)
 
@@ -118,13 +121,15 @@ describe('GamePanel', () => {
 
   it('shows the room scan for a game that needs one', () => {
     show({})
-    expect(screen.getByText('Room scan: unknown')).toBeInTheDocument()
+    expect(screen.getByText('Checking the room scan…')).toBeInTheDocument()
   })
 
   it('leaves the room scan out for a game that does not need one', () => {
     const game = { ...plankGame, needsRoomScan: false }
     show({}, { selectedGame: game })
-    expect(screen.queryByText('Room scan: unknown')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Checking the room scan…'),
+    ).not.toBeInTheDocument()
   })
 
   it('asks to go back to the waiting room before a rescan with a game loaded', () => {
@@ -141,7 +146,7 @@ describe('GamePanel', () => {
       },
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rescan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan room' }))
     expect(
       screen.getByText('Go back to the waiting room to rescan?'),
     ).toBeInTheDocument()

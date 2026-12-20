@@ -5,16 +5,20 @@ import { Button } from '@virtality/ui/components/button'
 import { useClientT } from '@/i18n/use-client-t'
 import type { GameSessionStatus } from '@/lib/game-session-state'
 import { GamePauseButton } from './game-pause-button'
+import { GameScanButton, type GameScanAction } from './game-scan-button'
 
 /**
  * Load, Pause/Resume and Unload. There is no end-run control: the headset
- * runs the game and its clock ends each run.
+ * runs the game and its clock ends each run. While the chosen game waits for
+ * a room scan, Scan room stands in for Load.
  */
 export function GameTransport({
   className,
   status,
   loadEnabled,
-  loadBlockedReason = null,
+  checking = false,
+  loadHintId,
+  scan = null,
   onLoad,
   onUnload,
   paused = false,
@@ -26,8 +30,12 @@ export function GameTransport({
   status: GameSessionStatus
   /** A game is chosen and the headset gate is open. */
   loadEnabled: boolean
-  /** Why Load is disabled, in words; shown beside the button. */
-  loadBlockedReason?: string | null
+  /** Waiting for the headset to say whether it has a room scan. */
+  checking?: boolean
+  /** The id of the line that says why Load is held back, when there is one. */
+  loadHintId?: string
+  /** Shown in place of Load while the chosen game waits for a room scan. */
+  scan?: GameScanAction | null
   onLoad: () => void
   onUnload: () => void
   /** The headset confirmed a pause. */
@@ -39,23 +47,32 @@ export function GameTransport({
   const { t } = useClientT('patient-dashboard')
 
   if (status === 'idle') {
-    return (
-      <>
-        {!loadEnabled && loadBlockedReason ? (
-          <span className='text-muted-foreground text-xs' role='status'>
-            {loadBlockedReason}
-          </span>
-        ) : null}
-        <Button
-          variant='primary'
+    if (scan) {
+      return (
+        <GameScanButton
           className={className}
-          disabled={!loadEnabled}
-          onClick={onLoad}
-        >
+          scan={scan}
+          describedBy={loadHintId}
+        />
+      )
+    }
+    return (
+      <Button
+        variant='primary'
+        className={className}
+        data-tour='game-load'
+        disabled={!loadEnabled || checking}
+        aria-busy={checking}
+        aria-describedby={loadHintId}
+        onClick={onLoad}
+      >
+        {checking ? (
+          <Loader2 className='size-4 animate-spin' />
+        ) : (
           <Play className='size-4' />
-          {t('game.load')}
-        </Button>
-      </>
+        )}
+        {checking ? t('game.scan.checkingShort') : t('game.load')}
+      </Button>
     )
   }
 

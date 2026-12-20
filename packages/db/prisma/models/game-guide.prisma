@@ -1,0 +1,14 @@
+// Game guides, managed by staff in Adminboard.
+
+/// A video the console plays to walk physios through a step, such as
+/// scanning the room. `guideKey` is the Guide ID: code asks for a guide by it,
+/// so it is fixed once created. Removing a guide never deletes its Bucket
+/// Object.
+model GameGuide {
+  id        String   @id @default(cuid())
+  guideKey  String   @unique
+  title     String
+  objectKey String
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+}

@@ -8,22 +8,41 @@ import {
   parseGameLoadFailedPayload,
   parseSpaceSetupStartAckPayload,
   parseSpaceStatusPayload,
+  type GameRoomProblem,
   type SpaceStatusPayload,
 } from '@virtality/shared/types'
 import { subscribe } from '@/lib/device-event-controller'
-import { notify } from '@/lib/notify'
 import { clientLog } from '@/lib/client-log'
-import { roomScanView, type RoomScanView } from '@/lib/room-scan-status'
+import {
+  roomScanView,
+  type RoomScanPending,
+  type RoomScanView,
+} from '@/lib/room-scan-status'
 import type { VRDevice } from '@/types/models'
 
 /** How long the headset has to answer a request to open Space Setup. */
 export const SPACE_SETUP_ACK_TIMEOUT_MS = 10_000
+/** How long the headset has to report its room scan once it is in the room. */
+export const ROOM_STATUS_TIMEOUT_MS = 8_000
 /**
  * How long a headset that left mid-scan may stay away before the console
  * stops showing it as scanning. Space Setup may pause the app and drop its
  * connection, so this is minutes, not seconds.
  */
 export const ROOM_SCAN_AWAY_WAIT_MS = 5 * 60_000
+
+/** Something went wrong with the room scan; the dashboard shows a dialog. */
+export type RoomScanError =
+  /** Scan room got no answer. */
+  | { kind: 'noAnswer' }
+  /** The headset refused to scan: it is not in the waiting room. */
+  | { kind: 'busy' }
+  /** Space Setup closed without saving a scan. */
+  | { kind: 'noScanSaved' }
+  /** The headset never reported its room scan. */
+  | { kind: 'noStatus' }
+  /** The headset refused to load the game for the room. */
+  | { kind: 'loadRefused'; problem: GameRoomProblem | null }
 
 export type RoomScan = {
   /** The headset's last answer; `null` until it answers. */
@@ -34,6 +53,20 @@ export type RoomScan = {
   /** Asked the headset to open Space Setup; no answer yet. */
   starting: boolean
   startScan: () => void
+  /** Asks the headset for its room scan again, after it did not answer. */
+  checkAgain: () => void
+  error: RoomScanError | null
+  dismissError: () => void
+}
+
+export type RoomScanOptions = {
+  /** The headset is in the room. */
+  headsetPresent: boolean
+  /**
+   * A game that needs a scan is chosen: only then does a headset that never
+   * reports its room scan count as an error.
+   */
+  watching: boolean
 }
 
 /**
@@ -41,12 +74,18 @@ export type RoomScan = {
  * console asks for it whenever the headset joins the room, and the headset
  * also sends it unasked when Space Setup closes or room access changes. Only
  * the physio starts a scan, from here, and only while the headset is in the
- * waiting room (no game loaded); the headset refuses it otherwise.
+ * waiting room (no game loaded); the headset refuses it otherwise. What goes
+ * wrong becomes `error`, for the dashboard's dialog.
  */
-export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
+export function useRoomScan(
+  device: VRDevice | null | undefined,
+  { headsetPresent, watching }: RoomScanOptions,
+): RoomScan {
   const [status, setStatus] = useState<SpaceStatusPayload | null>(null)
   const [scanning, setScanningState] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [timedOut, setTimedOut] = useState(false)
+  const [error, setError] = useState<RoomScanError | null>(null)
   const scanningRef = useRef(false)
   const ackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const awayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -65,29 +104,34 @@ export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
     ref.current = null
   }
 
+  const request = () => deviceRef.current?.events.space.StatusRequest()
+
   const socket = device?.socket
   useEffect(() => {
     if (!socket) return
     setStatus(null)
     setScanning(false)
     setStarting(false)
-
-    const request = () => deviceRef.current?.events.space.StatusRequest()
+    setTimedOut(false)
 
     const unsubscribeSpace = subscribe(socket, SPACE_EVENT, {
       // Also the sign that Space Setup closed, whether or not it scanned.
       Status: (raw: unknown) => {
         const next = parseSpaceStatusPayload(raw)
         if (!next) {
-          // The card would stay on its old answer (or "unknown") with no
-          // trace: record what the headset sent.
+          // The card would stay on its old answer with no trace: record what
+          // the headset sent.
           clientLog.warn('console.room_scan.status.unparsed', {
             payload: typeof raw === 'string' ? raw : JSON.stringify(raw),
           })
           return
         }
         clearTimer(awayTimeoutRef)
+        if (scanningRef.current && roomScanView(next) !== 'found') {
+          setError({ kind: 'noScanSaved' })
+        }
         setStatus(next)
+        setTimedOut(false)
         setScanning(false)
       },
       SetupStartAck: (raw: unknown) => {
@@ -99,7 +143,7 @@ export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
           setScanning(true)
           return
         }
-        notify.error({ key: 'game.scan.busy', ns: 'patient-dashboard' })
+        setError({ kind: 'busy' })
       },
     })
 
@@ -125,16 +169,22 @@ export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
       },
     })
 
-    // A load refused for the room means what this card shows may be stale,
-    // say a scan "found" while access was turned off since. Ask again, so the
-    // button matches what the refusal message tells the physio to press.
+    // A load refused for the room: say why, and ask again, since what the
+    // card shows may be stale (say a scan "found" while access was turned
+    // off since).
     const unsubscribeGame = subscribe(socket, GAME_EVENT, {
       LoadFailed: (raw: unknown) => {
-        if (parseGameLoadFailedPayload(raw)?.reason === 'roomNotUsable') {
-          request()
-        }
+        const payload = parseGameLoadFailedPayload(raw)
+        if (payload?.reason !== 'roomNotUsable') return
+        setError({ kind: 'loadRefused', problem: payload.problem ?? null })
+        request()
       },
     })
+
+    // The console's own connection dropped: what the headset said may no
+    // longer hold. Reconnecting rejoins the room, which asks again.
+    const forget = () => setStatus(null)
+    socket.on('disconnect', forget)
 
     // The connection outlives the page, so the room may already be complete.
     if (socket.connected) request()
@@ -143,10 +193,24 @@ export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
       unsubscribeSpace()
       unsubscribeRoom()
       unsubscribeGame()
+      socket.off('disconnect', forget)
       clearTimer(ackTimeoutRef)
       clearTimer(awayTimeoutRef)
     }
   }, [socket])
+
+  // A headset in the room has a few seconds to report its room scan.
+  const awaiting =
+    watching && headsetPresent && status == null && !scanning && !timedOut
+  useEffect(() => {
+    if (!awaiting) return
+    deviceRef.current?.events.space.StatusRequest()
+    const timer = setTimeout(() => {
+      setTimedOut(true)
+      setError({ kind: 'noStatus' })
+    }, ROOM_STATUS_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [awaiting])
 
   const startScan = () => {
     const target = deviceRef.current
@@ -156,15 +220,27 @@ export function useRoomScan(device: VRDevice | null | undefined): RoomScan {
     clearTimer(ackTimeoutRef)
     ackTimeoutRef.current = setTimeout(() => {
       setStarting(false)
-      notify.error({ key: 'game.scan.noAnswer', ns: 'patient-dashboard' })
+      setError({ kind: 'noAnswer' })
     }, SPACE_SETUP_ACK_TIMEOUT_MS)
   }
 
+  const pending: RoomScanPending = !headsetPresent
+    ? 'noHeadset'
+    : timedOut
+      ? 'noStatus'
+      : 'checking'
+
   return {
     status,
-    view: roomScanView(status),
+    view: roomScanView(status, pending),
     scanning,
     starting,
     startScan,
+    checkAgain: () => {
+      setError(null)
+      setTimedOut(false)
+    },
+    error,
+    dismissError: () => setError(null),
   }
 }

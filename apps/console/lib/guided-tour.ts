@@ -10,6 +10,12 @@ export const TOUR_STEP_PARAM = 'tourStep'
 
 export type TourId = 'device' | 'patient' | 'program' | 'session'
 
+/**
+ * Every tour the coach card can show: the Getting started tours, plus the
+ * room scan tour the patient dashboard starts from code (`room-scan-tour.ts`).
+ */
+export type CoachTourId = TourId | 'roomScan'
+
 export type TourStep = {
   /**
    * Value of the `data-tour` attribute on the highlighted element. Also keys
@@ -20,8 +26,10 @@ export type TourStep = {
    * `click`: the step is done when the clinician clicks inside the target, or
    * only on elements inside it that match `selector`.
    * `next`: for typing or choosing; the card shows a Next button.
+   * `event`: done when something outside the page happens, such as the
+   * headset finishing a room scan; the card shows that it is waiting.
    */
-  advance: { on: 'click'; selector?: string } | { on: 'next' }
+  advance: { on: 'click'; selector?: string } | { on: 'next' } | { on: 'event' }
   /** A branch step: skipped when its target is not on screen. */
   optional?: boolean
   /**

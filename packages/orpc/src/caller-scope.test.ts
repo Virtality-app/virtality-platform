@@ -618,6 +618,7 @@ const NO_OWNED_RECORD_ID = [
   'favoriteExercise.add',
   'favoriteExercise.list',
   'game.list',
+  'gameGuide.get',
   'immersiveVideo.list',
   'map.list',
   'me',
