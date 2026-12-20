@@ -20,7 +20,11 @@ import { Loader2 } from 'lucide-react'
 import SignupForm from '@/components/auth/sign-up-form'
 import { Label } from '@virtality/ui/components/label'
 import { Input } from '@virtality/ui/components/input'
-import { getConsoleUrl, getWebsiteUrl } from '@virtality/shared/types'
+import {
+  VERIFICATION_EMAIL_NOT_SENT,
+  getConsoleUrl,
+  getWebsiteUrl,
+} from '@virtality/shared/types'
 import { isTrialRedeemWaitlistRedirect } from '@virtality/shared/utils'
 import {
   readAccessCodeFromSearchParams,
@@ -28,6 +32,7 @@ import {
 } from '@/lib/auth-access-code-url'
 import { Trans } from 'react-i18next'
 import { useClientT } from '@/i18n/use-client-t'
+import { verifyEmailHref } from '@/lib/verify-email-href'
 
 const baseURL = getConsoleUrl()
 const websiteURL = getWebsiteUrl()
@@ -56,11 +61,16 @@ const SignUp = () => {
     const { error } = await authClient.signUp.email({
       ...values,
       ...(testerCode?.trim() && { testerCode: testerCode.trim() }),
-      callbackURL: `${baseURL}/verify-email?email=${encodeURIComponent(values.email)}`,
+      callbackURL: `${baseURL}${verifyEmailHref(values.email)}`,
       fetchOptions: {
-        onSuccess: () => router.push(`/verify-email?email=${values.email}`),
+        onSuccess: () => router.push(verifyEmailHref(values.email)),
       },
     })
+    // The account exists; the verify-email page offers to send it again.
+    if (error?.code === VERIFICATION_EMAIL_NOT_SENT) {
+      router.push(verifyEmailHref(values.email, { notSent: true }))
+      return
+    }
     if (isTrialRedeemWaitlistRedirect(error?.message)) {
       window.location.assign(`${websiteURL}/waitlist`)
       return

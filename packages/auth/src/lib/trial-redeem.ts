@@ -13,7 +13,10 @@ import {
   type TrialRedeemAccessGateIssuer,
   type TrialRedeemConsumeStore,
 } from '@virtality/shared/utils'
-import { logAccessCodeRedeemResult } from './access-code-log.ts'
+import {
+  logAccessCodeRedeemFailure,
+  logAccessCodeRedeemResult,
+} from './access-code-log.ts'
 import { createPrismaAccessGrantStore } from './access-grant-access.ts'
 import { createAccessCodeVariantGateway } from './access-code-variant-adapter.ts'
 import { consumeAccessCodeAndAssignDevices } from './provisioned-device-ownership.ts'
@@ -108,7 +111,13 @@ export async function assertTrialRedeemAllowedAtSignUp(
   }
 }
 
-export async function redeemTrialCodeForCustomer(input: {
+/**
+ * Redeems the Access Code a new account signed up with. Needs only the
+ * database (and the Stripe catalog for a Plan Variant), never the Stripe
+ * customer, so it runs even when creating the customer fails. Never throws:
+ * the account exists either way, and failures are logged.
+ */
+export async function redeemTrialCodeAtSignUp(input: {
   rawCode: string | null | undefined
   userId: string
   stripeClient?: Stripe | null
@@ -116,13 +125,17 @@ export async function redeemTrialCodeForCustomer(input: {
   const routed = routeSignUpCode(input.rawCode)
   if (routed.kind !== 'trial_redeem') return
 
-  const result = await redeemTrialCodeAfterSignUp(
-    createPrismaTrialRedeemConsumeStore(prisma, input.stripeClient ?? null),
-    createTrialRedeemAccessGateIssuer(),
-    {
-      code: routed.code,
-      userId: input.userId,
-    },
-  )
-  logAccessCodeRedeemResult(input.userId, result)
+  try {
+    const result = await redeemTrialCodeAfterSignUp(
+      createPrismaTrialRedeemConsumeStore(prisma, input.stripeClient ?? null),
+      createTrialRedeemAccessGateIssuer(),
+      {
+        code: routed.code,
+        userId: input.userId,
+      },
+    )
+    logAccessCodeRedeemResult(input.userId, result)
+  } catch (error) {
+    logAccessCodeRedeemFailure(input.userId, error)
+  }
 }

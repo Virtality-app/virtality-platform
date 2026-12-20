@@ -19,6 +19,11 @@ import {
 } from '@virtality/react-query'
 import { getConsoleUrl } from '@virtality/shared/types'
 import { useClientT } from '@/i18n/use-client-t'
+import { EmailNotSentNotice } from './email-not-sent-notice'
+import {
+  VERIFY_EMAIL_NOT_SENT_PARAM,
+  verifyEmailHref,
+} from '@/lib/verify-email-href'
 
 const COOKIE_NAME = 'verification_time'
 
@@ -27,19 +32,26 @@ const baseURL = getConsoleUrl()
 const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
   const router = useRouter()
   const { t } = useClientT('auth')
-  const [countdown, setCountdown] = useState(remainingTime ?? 60)
+  const searchParams = useSearchParams()
+  const email = searchParams.get('email')
+  // Sign-up created the account, but the email didn't go out: offer Send
+  // straight away instead of a countdown.
+  const [notSent, setNotSent] = useState(
+    searchParams.has(VERIFY_EMAIL_NOT_SENT_PARAM),
+  )
+  const [countdown, setCountdown] = useState(
+    notSent ? 0 : (remainingTime ?? 60),
+  )
   const [canResend, setCanResend] = useState(
-    (!remainingTime && countdown <= 0) || remainingTime === 0,
+    notSent || (!remainingTime && countdown <= 0) || remainingTime === 0,
   )
   const [isResending, setIsResending] = useState(false)
 
-  const searchParams = useSearchParams()
-  const email = searchParams.get('email')
   const { data: isVerified } = useIsUserVerified({ email })
   const entitlementStanding = useEntitlementStanding()
 
   useEffect(() => {
-    if (!remainingTime) setVerificationCookie()
+    if (!remainingTime && !notSent) setVerificationCookie()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -67,12 +79,20 @@ const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
   const handleResend = async () => {
     if (!email) return
     setIsResending(true)
-    await authClient.sendVerificationEmail({
+    const { error } = await authClient.sendVerificationEmail({
       email,
-      callbackURL: `${baseURL}/verify-email?email=${encodeURIComponent(email)}`,
+      callbackURL: `${baseURL}${verifyEmailHref(email)}`,
     })
 
-    // Reset countdown + cookie
+    if (error) {
+      setNotSent(true)
+      setIsResending(false)
+      return
+    }
+
+    // Reset countdown + cookie, and drop "not sent" from the address
+    if (notSent) router.replace(verifyEmailHref(email))
+    setNotSent(false)
     setCountdown(60)
     setCanResend(false)
     setVerificationCookie()
@@ -110,10 +130,10 @@ const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
           </div>
           <div className='space-y-2'>
             <CardTitle className='text-2xl font-semibold text-balance'>
-              {t('verifyEmail.title')}
+              {notSent ? t('verifyEmail.notSentTitle') : t('verifyEmail.title')}
             </CardTitle>
             <CardDescription className='text-base text-pretty'>
-              {t('verifyEmail.sentTo')}
+              {notSent ? t('verifyEmail.notSentTo') : t('verifyEmail.sentTo')}
             </CardDescription>
           </div>
         </CardHeader>
@@ -123,12 +143,18 @@ const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
           </div>
 
           <div className='space-y-4'>
-            <div className='bg-muted/50 flex items-start gap-3 rounded-lg p-4'>
-              <CheckCircle2 className='text-vital-blue-700 mt-0.5 size-5 shrink-0' />
-              <p className='text-muted-foreground text-sm leading-relaxed'>
-                {t('verifyEmail.instructions')}
-              </p>
-            </div>
+            {notSent ? (
+              <EmailNotSentNotice
+                message={t('verifyEmail.notSentInstructions')}
+              />
+            ) : (
+              <div className='bg-muted/50 flex items-start gap-3 rounded-lg p-4'>
+                <CheckCircle2 className='text-vital-blue-700 mt-0.5 size-5 shrink-0' />
+                <p className='text-muted-foreground text-sm leading-relaxed'>
+                  {t('verifyEmail.instructions')}
+                </p>
+              </div>
+            )}
 
             <div className='pt-2'>
               <Button
@@ -140,9 +166,11 @@ const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
               >
                 {isResending
                   ? t('verifyEmail.sending')
-                  : canResend
-                    ? t('verifyEmail.resend')
-                    : t('verifyEmail.resendIn', { seconds: countdown })}
+                  : notSent
+                    ? t('verifyEmail.send')
+                    : canResend
+                      ? t('verifyEmail.resend')
+                      : t('verifyEmail.resendIn', { seconds: countdown })}
               </Button>
             </div>
 

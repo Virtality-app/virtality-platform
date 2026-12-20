@@ -12,8 +12,12 @@ import { billingLogger } from './lib/loggers.ts'
 import {
   assertTrialRedeemAllowedAtSignUp,
   readSignUpCodeFromUnknown,
-  redeemTrialCodeForCustomer,
+  redeemTrialCodeAtSignUp,
 } from './lib/trial-redeem.ts'
+import {
+  assertVerificationEmailSent,
+  recordVerificationEmailFailure,
+} from './lib/verification-email-outcome.ts'
 import { redeemAccessCodeForUser } from './lib/console-access-code-redeem-adapter.ts'
 import { logAccessCodeRedeemFailure } from './lib/access-code-log.ts'
 import { createRenewPromptLifecycle } from './lib/renew-prompt-lifecycle.ts'
@@ -118,20 +122,6 @@ async function readSignUpCodeFromOAuthState(): Promise<string | undefined> {
   return readSignUpCodeFromUnknown(await getOAuthState().catch(() => null))
 }
 
-async function resolveSignUpCodeForCustomerCreate(
-  body: unknown,
-  path: unknown,
-): Promise<string | undefined> {
-  const fromBody = readSignUpCodeFromUnknown(body)
-  if (fromBody !== undefined) return fromBody
-
-  if (typeof path === 'string' && path.startsWith('/callback')) {
-    return readSignUpCodeFromOAuthState()
-  }
-
-  return undefined
-}
-
 /** Checkout complete and live subscription sync: re-arm to the new clock epoch. */
 async function rearmRenewPromptsAfterCheckout(
   subscription: RenewPromptSubscriptionClock,
@@ -164,7 +154,14 @@ export const auth = betterAuth({
   },
   emailVerification: {
     autoSignInAfterVerification: true,
-    sendVerificationEmail,
+    sendVerificationEmail: async (data, request) => {
+      try {
+        await sendVerificationEmail(data)
+      } catch (error) {
+        recordVerificationEmailFailure(request)
+        throw error
+      }
+    },
   },
   socialProviders: {
     ...(googleEnabled
@@ -203,17 +200,9 @@ export const auth = betterAuth({
           stripe({
             stripeClient,
             stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET!,
+            // Access Codes are redeemed in `databaseHooks`, not in
+            // `onCustomerCreate`, so a failed Stripe customer can't drop them.
             createCustomerOnSignUp: true,
-            onCustomerCreate: async ({ user }, ctx) => {
-              await redeemTrialCodeForCustomer({
-                rawCode: await resolveSignUpCodeForCustomerCreate(
-                  ctx.body,
-                  ctx.path,
-                ),
-                userId: user.id,
-                stripeClient,
-              })
-            },
             subscription: {
               enabled: true,
               // One `pro` row per Assigned Variant Price pair so webhooks match
@@ -422,13 +411,21 @@ export const auth = betterAuth({
         after: async (user, ctx) => {
           if (ctx?.path === '/sign-up/email') {
             await consumeTesterCodeIfPresent(ctx.body?.testerCode, user.id)
+            await redeemTrialCodeAtSignUp({
+              rawCode: readSignUpCodeFromUnknown(ctx.body),
+              userId: user.id,
+              stripeClient,
+            })
           }
 
           if (ctx?.path === '/callback/:id') {
-            await consumeTesterCodeIfPresent(
-              readSignUpCodeFromUnknown(await getOAuthState()),
-              user.id,
-            )
+            const rawCode = await readSignUpCodeFromOAuthState()
+            await consumeTesterCodeIfPresent(rawCode, user.id)
+            await redeemTrialCodeAtSignUp({
+              rawCode,
+              userId: user.id,
+              stripeClient,
+            })
           }
         },
       },
@@ -514,6 +511,8 @@ export const auth = betterAuth({
           await redeemTrialCodeOnSignInIfPresent(rawCode, newSession.user.id)
         }
       }
+
+      assertVerificationEmailSent(ctx)
     }),
   },
 })
