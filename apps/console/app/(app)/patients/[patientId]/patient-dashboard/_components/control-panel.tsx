@@ -15,6 +15,7 @@ import { useSessionWakeLock } from './use-session-wake-lock'
 import { NavigationGuardDialog } from '@/components/dialogs/navigation-guard-dialog'
 import { GamePicker } from './game-picker'
 import { GameTransport } from './game-transport'
+import { GameLoadHint, GAME_LOAD_HINT_ID } from './game-load-hint'
 import { ImmersiveVideoPicker } from './immersive-video-picker'
 import { ImmersiveVideoTransport } from './immersive-video-transport'
 import { ImmersiveVideoStopAfterPicker } from './immersive-video-stop-after-picker'
@@ -63,6 +64,7 @@ const ControlPanel = ({
     gameActive,
     gameStatus,
     gameLoadEnabled,
+    gameScan,
     gameLoadBlockedReason,
     loadGame,
     unloadGame,
@@ -74,6 +76,8 @@ const ControlPanel = ({
   const { playback, frozen } = useImmersiveVideoSession()
   const isImmersive = selectedMode === 'immersive'
   const isGame = selectedMode === 'game'
+  // Set only while no game is loaded and Load is held back.
+  const gameLoadHint = isGame ? gameLoadBlockedReason : null
   const sessionPhase: SessionRunningPhase | null =
     isMain && programState !== 'ready' ? programState : null
 
@@ -129,7 +133,12 @@ const ControlPanel = ({
               className='max-sm:w-full'
               status={gameStatus}
               loadEnabled={gameLoadEnabled && !frozen}
-              loadBlockedReason={gameLoadBlockedReason}
+              loadHintId={gameLoadHint ? GAME_LOAD_HINT_ID : undefined}
+              scan={
+                gameScan
+                  ? { ...gameScan, disabled: gameScan.disabled || frozen }
+                  : null
+              }
               onLoad={loadGame}
               onUnload={unloadGame}
               paused={gamePaused}
@@ -157,6 +166,8 @@ const ControlPanel = ({
             </>
           )}
         </div>
+
+        {gameLoadHint ? <GameLoadHint reason={gameLoadHint} /> : null}
       </div>
 
       {sessionPhase && (

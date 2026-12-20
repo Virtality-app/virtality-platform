@@ -269,7 +269,7 @@ A patient session of kind `GAME`: one **Game** played by one patient, started by
 _Avoid_: Game mode session, minigame session, warmup
 
 **Room Scan**:
-The headset's scan of the room (Meta's Space Setup), which a **Game** that needs floor space depends on. The headset reports whether it has one and, while a game is loaded, whether the room it stands in is usable. Only the physio starts a scan, from the Games card, and only while the headset is in the waiting room, so there is no rescan between runs. Pressing Rescan with a game loaded asks to go back to the waiting room; confirming unloads the game, which ends the **Game Session**, and the scan starts once the headset has unloaded it. The game never opens Space Setup by itself. Load waits for a scan only when the headset says it has none.
+The headset's scan of the room (Meta's Space Setup), which a **Game** that needs floor space depends on. The headset reports whether it has one and, while a game is loaded, whether the room it stands in is usable. Only the physio starts a scan, and only while the headset is in the waiting room, so there is no rescan between runs. While the chosen game waits for a scan, Scan room (or Allow room access) takes the place of Load in the Games toolbar; once there is a scan, the Games card offers Rescan room and says what it is for. Pressing Rescan with a game loaded asks to go back to the waiting room; confirming unloads the game, which ends the **Game Session**, and the scan starts once the headset has unloaded it. The game never opens Space Setup by itself. Load waits for a scan only when the headset says it has none.
 _Avoid_: Space Setup (for the result), room setup, guardian
 
 **Game Run**:

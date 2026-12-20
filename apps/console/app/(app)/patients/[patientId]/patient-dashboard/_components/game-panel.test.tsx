@@ -141,7 +141,7 @@ describe('GamePanel', () => {
       },
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rescan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan room' }))
     expect(
       screen.getByText('Go back to the waiting room to rescan?'),
     ).toBeInTheDocument()

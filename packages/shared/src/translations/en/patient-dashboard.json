@@ -368,7 +368,7 @@
       "noAccess": "Room access is off in the headset",
       "unknown": "Room scan: unknown",
       "scan": "Scan room",
-      "rescan": "Rescan",
+      "rescan": "Rescan room",
       "allowAccess": "Allow room access",
       "scanning": "Scanning in the headset: finish the steps there",
       "notUsable": "Room scan not usable here: clear the floor or rescan.",
@@ -383,7 +383,13 @@
         "runInProgress": "The run in progress is saved as cut short.",
         "confirm": "Unload and rescan",
         "cancel": "Keep playing"
-      }
+      },
+      "scanningShort": "Scanning…",
+      "foundHint": "The game uses this scan to fit play to the floor. Rescan if the room or furniture has changed: Space Setup opens in the headset.",
+      "foundHintLoaded": "Rescan if the room or furniture has changed. Rescanning unloads the game first, which ends this game session.",
+      "missingHint": "This game needs a scan of the floor before it loads. Scanning opens Space Setup in the headset.",
+      "noAccessHint": "Without room access the headset cannot use its scan. Allowing access opens Space Setup only if no scan turns up.",
+      "unknownHint": "The headset has not reported its room scan yet. It checks the room again when the game loads."
     }
   }
 }

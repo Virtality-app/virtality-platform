@@ -117,6 +117,7 @@ export function GamePanel({
           {game?.needsRoomScan ? (
             <GameRoomScan
               roomScan={roomScan}
+              gameActive={active}
               scanDisabled={loading || unloading}
               onScan={rescan.requestScan}
             />
