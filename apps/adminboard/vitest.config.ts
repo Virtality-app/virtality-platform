@@ -14,6 +14,10 @@ export default defineConfig({
         __dirname,
         '../../packages/shared/src/types/index.ts',
       ),
+      '@virtality/react-query/logging': path.resolve(
+        __dirname,
+        '../../packages/react-query/src/logging.ts',
+      ),
       '@virtality/react-query': path.resolve(
         __dirname,
         '../../packages/react-query/src/index.ts',

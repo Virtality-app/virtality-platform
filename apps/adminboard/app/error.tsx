@@ -4,6 +4,7 @@ import PageContainer from '@/components/layout/page-container'
 import PageHeader from '@/components/layout/page-header'
 import ErrorState from '@/components/shared/error-state'
 import { useEffect } from 'react'
+import { logRenderFailure } from '@/lib/browser-logs'
 
 type RouteErrorProps = {
   error: Error & { digest?: string }
@@ -13,7 +14,7 @@ type RouteErrorProps = {
 /** A page that threw while rendering. The sidebar and top bar stay in view. */
 const RouteError = ({ error, retry }: RouteErrorProps) => {
   useEffect(() => {
-    console.error(error)
+    logRenderFailure(error, 'route')
   }, [error])
 
   return (

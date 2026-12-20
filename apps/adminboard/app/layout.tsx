@@ -5,6 +5,7 @@ import { cookies } from 'next/headers'
 import './globals.css'
 import { ThemeProvider } from '@/components/ui/ThemeProvider'
 import AppShell from '@/components/layout/app-shell'
+import UncaughtErrorLogger from '@/components/layout/uncaught-error-logger'
 import { QueryProvider, ORPCProvider } from '@virtality/react-query'
 import { Toaster } from '@/components/ui/sonner'
 import { getServerUrl, ORPC_PREFIX } from '@virtality/shared/types'
@@ -48,6 +49,7 @@ const RootLayout = async ({
                 {children}
               </AppShell>
               <Toaster />
+              <UncaughtErrorLogger />
             </ThemeProvider>
           </ORPCProvider>
         </QueryProvider>

@@ -143,11 +143,11 @@ export const useAdminEmailDraftActions = ({
     setFinalSendBreakdown(null)
     setFinalSendOpen(true)
 
-    const { data } = await refetchRecipients()
+    const { data, error } = await refetchRecipients()
     if (data) {
       setFinalSendBreakdown(data)
     } else {
-      notify.error('Failed to resolve recipients')
+      notify.error('Failed to resolve recipients', error ?? undefined)
       setFinalSendOpen(false)
     }
   }

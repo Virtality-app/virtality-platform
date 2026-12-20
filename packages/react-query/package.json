@@ -11,6 +11,10 @@
     "./provider": {
       "types": "./src/provider.tsx",
       "default": "./dist/provider.js"
+    },
+    "./logging": {
+      "types": "./src/logging.ts",
+      "default": "./dist/logging.js"
     }
   },
   "scripts": {

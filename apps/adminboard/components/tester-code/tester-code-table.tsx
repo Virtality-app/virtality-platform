@@ -32,8 +32,7 @@ const TesterCodeTable = () => {
         notify.success('Tester code generated successfully')
       },
       onError: (error) => {
-        notify.error('Failed to generate tester code')
-        console.error(error)
+        notify.error('Failed to generate tester code', error)
       },
     })
   }

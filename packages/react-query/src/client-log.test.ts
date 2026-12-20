@@ -1,24 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clientLog, errorAttributes, errorCodeOf } from './client-log'
 
 const mocks = vi.hoisted(() => ({
   write: vi.fn(),
+  writeAdminboard: vi.fn(),
   getORPC: vi.fn(),
 }))
 
-vi.mock('@virtality/react-query', () => ({ getORPC: mocks.getORPC }))
+vi.mock('./orpc.js', () => ({ getORPC: mocks.getORPC }))
+
+const { createClientLog, errorAttributes, errorCodeOf } =
+  await import('./client-log.ts')
+
+const orpcWith = (write = mocks.write) => ({
+  clientLog: {
+    write: { call: write },
+    writeAdminboard: { call: mocks.writeAdminboard },
+  },
+})
 
 afterEach(() => vi.clearAllMocks())
 
-describe('clientLog', () => {
+describe('createClientLog', () => {
   it('sends the record without undefined attributes', () => {
     mocks.write.mockResolvedValue(undefined)
-    mocks.getORPC.mockReturnValue({
-      clientLog: { write: { call: mocks.write } },
-    })
+    mocks.getORPC.mockReturnValue(orpcWith())
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    clientLog.warn('console.session_end.no_session', {
+    createClientLog('write').warn('console.session_end.no_session', {
       trigger: 'end',
       patientSessionId: undefined,
     })
@@ -30,42 +38,52 @@ describe('clientLog', () => {
     })
   })
 
+  it("sends through the app's own procedure", () => {
+    mocks.writeAdminboard.mockResolvedValue(undefined)
+    mocks.getORPC.mockReturnValue(orpcWith())
+
+    createClientLog('writeAdminboard').info('adminboard.page.render.failed')
+
+    expect(mocks.writeAdminboard).toHaveBeenCalledOnce()
+    expect(mocks.write).not.toHaveBeenCalled()
+  })
+
   it('cuts long strings so the server does not drop the record', () => {
     mocks.write.mockResolvedValue(undefined)
-    mocks.getORPC.mockReturnValue({
-      clientLog: { write: { call: mocks.write } },
-    })
+    mocks.getORPC.mockReturnValue(orpcWith())
 
-    clientLog.info('console.session_end.received', { note: 'x'.repeat(5000) })
+    createClientLog('write').info('console.session_end.received', {
+      note: 'x'.repeat(5000),
+    })
 
     expect(mocks.write.mock.calls[0][0].attributes.note).toHaveLength(2000)
   })
 
   it('never throws, before setup or when the request fails', async () => {
+    const log = createClientLog('write')
     mocks.getORPC.mockImplementation(() => {
       throw new Error('ORPC not available')
     })
-    expect(() => clientLog.info('console.session_end.received')).not.toThrow()
+    expect(() => log.info('console.session_end.received')).not.toThrow()
 
-    mocks.getORPC.mockReturnValue({
-      clientLog: { write: { call: vi.fn().mockRejectedValue(new Error('x')) } },
-    })
-    expect(() => clientLog.info('console.session_end.received')).not.toThrow()
+    mocks.getORPC.mockReturnValue(
+      orpcWith(vi.fn().mockRejectedValue(new Error('x'))),
+    )
+    expect(() => log.info('console.session_end.received')).not.toThrow()
   })
 })
 
 describe('errorAttributes', () => {
-  it('carries the oRPC code, name and message', () => {
+  it('carries the oRPC code, status, name and message', () => {
     const error = Object.assign(
       new Error('Patient session already completed'),
-      {
-        code: 'CONFLICT',
-      },
+      { code: 'CONFLICT', status: 409 },
     )
 
     expect(errorCodeOf(error)).toBe('CONFLICT')
     expect(errorAttributes(error)).toMatchObject({
       errorCode: 'CONFLICT',
+      errorStatus: 409,
       errorName: 'Error',
       errorMessage: 'Patient session already completed',
     })
@@ -74,6 +92,7 @@ describe('errorAttributes', () => {
   it('handles values that are not errors', () => {
     expect(errorAttributes('boom')).toMatchObject({
       errorCode: undefined,
+      errorStatus: undefined,
       errorMessage: 'boom',
     })
   })

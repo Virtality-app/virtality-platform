@@ -200,13 +200,14 @@ Recommended Unity default attributes:
 
 ## Console Producer
 
-The console runs in the browser, which can't reach the OTLP collector. It logs through `clientLog` (`apps/console/lib/client-log.ts`), which posts each record to the signed-in `clientLog.write` procedure. The server writes it under `service.name=console`, `runtime=browser`, adds the caller's `userId`, and Loki shows it as `{service_name="console"}`.
+The console runs in the browser, which can't reach the OTLP collector. It logs through `clientLog` (`apps/console/lib/client-log.ts`, built on `createClientLog` from `@virtality/react-query/logging`), which posts each record to the signed-in `clientLog.write` procedure. The server writes it under `service.name=console`, `runtime=browser`, adds the caller's `userId`, and Loki shows it as `{service_name="console"}`.
 
 - Event names must match `console.<subject>.<action>[.<outcome>]`; the server refuses others.
 - Attributes are flat strings, numbers, booleans or null: at most 30, with strings cut to 2000 characters.
 - Logging never throws or blocks the UI. A record sent before the oRPC client is set up is dropped.
-- Failures carry `errorCode` (the oRPC code), `errorName`, `errorMessage` and `errorStack` (`errorAttributes()`).
+- Failures carry `errorCode` (the oRPC code), `errorStatus` (its HTTP status), `errorName`, `errorMessage` and `errorStack` (`errorAttributes()`).
 - Never log form text such as session notes or free-text therapies. Log ids, counts and flags instead.
+- Uncaught errors and unhandled rejections are logged as `console.browser.uncaught_error` (error), with `kind`, `path` and, for errors, `source`, `line` and `column`. Each distinct message is sent once, at most 20 per page load. Signed-out pages, such as sign-up, can't write logs.
 
 Session end and completion events, for tracing a session that didn't finish:
 
@@ -233,6 +234,17 @@ Games and the room scan:
 | `console.room_scan.status.unparsed` | warn  | A `spaceStatus` this console can't parse, with the `payload`: the card stays on its old answer |
 
 On the server, `patientSession.complete` logs `patient_session.completed`, `patient_session.completion.already_completed` (warn) and `patient_session.completion.failed` (warn for a refused request, error for a broken save), all keyed by `patientSessionId`.
+
+## Adminboard Producer
+
+Adminboard logs the same way, through `apps/adminboard/lib/client-log.ts` and the admin-only `clientLog.writeAdminboard` procedure. The server writes under `service.name=adminboard`, `runtime=browser`, with the caller's `userId`, so Loki shows it as `{service_name="adminboard"}`. Event names must match `adminboard.<subject>.<action>[.<outcome>]`, and the other rules above apply.
+
+| Event                               | Level       | Where                                                                                                               |
+| ----------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `adminboard.action.failed`          | error       | A failure toast (`notify.error`) for a 5xx or a request that never got an answer: `toastTitle` is the toast's title |
+| `adminboard.action.rejected`        | warn / info | A failure toast for a refused request (4xx; 401 is info), or for a check in the browser that passes no error        |
+| `adminboard.page.render.failed`     | error       | A page threw while rendering: `boundary` is `route` (`app/error.tsx`) or `root` (`app/global-error.tsx`), `digest`  |
+| `adminboard.browser.uncaught_error` | error       | An uncaught error or unhandled rejection, as for the console                                                        |
 
 ## Data Safety and Privacy
 
