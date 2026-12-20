@@ -11,8 +11,10 @@ import type { GameGuideItem } from '@virtality/shared/types'
 
 const assign = vi.fn()
 const clear = vi.fn()
+const mockUseGameGuides = vi.fn()
 
 vi.mock('@virtality/react-query', () => ({
+  useGameGuides: () => mockUseGameGuides(),
   useAssignGameGuide: () => ({ mutateAsync: assign }),
   useClearGameGuide: () => ({ mutateAsync: clear }),
   useUploadBucketObjects: () => ({
@@ -49,7 +51,7 @@ vi.mock('@/components/ui/tabs', () => ({
   TabsContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 
-import { GameGuideSlotCard } from './game-guide-slot-card'
+import GameGuideTable from './game-guide-table'
 
 const empty: GameGuideItem = {
   slot: 'roomScan',
@@ -65,7 +67,14 @@ const withVideo: GameGuideItem = {
   updatedAt: new Date('2026-12-20T12:00:00Z'),
 }
 
-describe('GameGuideSlotCard', () => {
+const showGuides = (guides: GameGuideItem[]) =>
+  mockUseGameGuides.mockReturnValue({
+    data: guides,
+    isPending: false,
+    isError: false,
+  })
+
+describe('GameGuideTable', () => {
   afterEach(cleanup)
   beforeEach(() => {
     vi.clearAllMocks()
@@ -73,26 +82,18 @@ describe('GameGuideSlotCard', () => {
     clear.mockResolvedValue(empty)
   })
 
-  it('says where the slot plays and that it has no video yet', () => {
-    render(<GameGuideSlotCard guide={empty} />)
-    expect(screen.getByText('Room scan')).toBeInTheDocument()
-    expect(screen.getByText(/room scan tour/)).toBeInTheDocument()
-    expect(screen.getByText('No video chosen.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+  it('lists no guides until one has a video, and offers Add video', () => {
+    showGuides([empty])
+    render(<GameGuideTable />)
+    expect(screen.getByText('No guide videos yet.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add video' })).toBeEnabled()
   })
 
-  it('shows the chosen video with Replace and Remove', () => {
-    render(<GameGuideSlotCard guide={withVideo} />)
-    expect(screen.getByText('guides/room-scan.mp4')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Replace video' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
-  })
-
-  it('saves an MP4 picked from the Bucket to the slot', async () => {
-    render(<GameGuideSlotCard guide={empty} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Choose video' }))
+  it('adds a video to the only guide without one', async () => {
+    showGuides([empty])
+    render(<GameGuideTable />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add video' }))
+    expect(screen.getByText('Add a guide video')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Mock pick mp4'))
     expect(await screen.findByText('guides/room-scan.mp4')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -104,9 +105,50 @@ describe('GameGuideSlotCard', () => {
     )
   })
 
+  it('shows a guide with a video as a row, and disables Add video when all have one', () => {
+    showGuides([withVideo])
+    render(<GameGuideTable />)
+    expect(screen.getByText('Room scan')).toBeInTheDocument()
+    expect(screen.getByText('guides/room-scan.mp4')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add video' })).toBeDisabled()
+  })
+
+  it('plays the video large when the thumbnail is pressed', () => {
+    showGuides([withVideo])
+    render(<GameGuideTable />)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Play the Room scan guide video' }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Room scan guide' }),
+    ).toBeInTheDocument()
+  })
+
+  it('changes the video of a guide', async () => {
+    showGuides([withVideo])
+    render(<GameGuideTable />)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change the Room scan guide video' }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Change the Room scan guide video' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Mock pick mp4'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith({
+        slot: 'roomScan',
+        objectKey: 'guides/room-scan.mp4',
+      }),
+    )
+  })
+
   it('removes the video after confirming', async () => {
-    render(<GameGuideSlotCard guide={withVideo} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    showGuides([withVideo])
+    render(<GameGuideTable />)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove the Room scan guide video' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Remove video' }))
     await waitFor(() =>
       expect(clear).toHaveBeenCalledWith({ slot: 'roomScan' }),

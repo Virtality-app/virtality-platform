@@ -145,7 +145,7 @@ Where a **Game** is in its lifecycle: `Draft`, `Published`, `Unpublished`. Only 
 _Avoid_: Status (in copy), enabled/disabled, live
 
 **Game Guide**:
-A video the console plays to walk physios through one step around a **Game**, such as scanning the room. Each guide is a slot the console names in code (`roomScan`), so staff cannot add or remove guides. They only choose each slot's video, an MP4 **Bucket Object**, picked from the Bucket or uploaded under `guides/`. Not tied to a single **Game**. Removing a slot's video leaves the **Bucket Object** in storage, and the console shows the guide without a video.
+A video the console plays to walk physios through one step around a **Game**, such as scanning the room. Each guide is a slot the console names in code (`roomScan`), so staff cannot create guides. On the Games page's Guides tab they add, change or remove each guide's video, an MP4 **Bucket Object**, picked from the Bucket or uploaded under `guides/`. Not tied to a single **Game**. Removing a slot's video leaves the **Bucket Object** in storage, and the console shows the guide without a video.
 _Avoid_: Tutorial, help video, game video
 
 **Immersive Video**:
