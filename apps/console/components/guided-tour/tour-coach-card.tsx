@@ -1,14 +1,20 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { MousePointerClick } from 'lucide-react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { Loader2, MousePointerClick } from 'lucide-react'
 import { Button } from '@virtality/ui/components/button'
 import { useClientT } from '@/i18n/use-client-t'
 import { cn } from '@/lib/utils'
 import {
   coachCardPosition,
+  type CoachTourId,
   type Rect,
-  type TourId,
   type TourStep,
 } from '@/lib/guided-tour'
 
@@ -20,7 +26,8 @@ const HINT_DELAY_MS = 10_000
 
 /**
  * Explains the current step next to the highlighted element. While the
- * element has not appeared yet it waits in the bottom-right corner.
+ * element has not appeared yet it waits in the bottom-right corner; a step
+ * with nothing to highlight can sit in the middle of the screen instead.
  */
 const TourCoachCard = ({
   tourId,
@@ -29,13 +36,31 @@ const TourCoachCard = ({
   rect,
   onNext,
   onEnd,
+  centered = false,
+  wide = false,
+  media,
+  note,
+  endLabel,
+  waitingLabel,
 }: {
-  tourId: TourId
+  tourId: CoachTourId
   step: TourStep
   isLast: boolean
   rect: Rect | null
   onNext: () => void
   onEnd: () => void
+  /** With no element to highlight, sit in the middle of the screen. */
+  centered?: boolean
+  /** Room for media, such as a video. */
+  wide?: boolean
+  /** Shown under the step's text: a video or a picture. */
+  media?: ReactNode
+  /** A line above the step's text, such as why the tour went back a step. */
+  note?: ReactNode
+  /** In place of End tour, such as Skip. */
+  endLabel?: string
+  /** What an `event` step waits for. */
+  waitingLabel?: string
 }) => {
   const { t } = useClientT('layout')
   const ref = useRef<HTMLElement>(null)
@@ -88,23 +113,38 @@ const TourCoachCard = ({
       style={position}
       className={cn(
         'bg-popover text-popover-foreground pointer-events-auto fixed z-60 w-80 max-w-[calc(100vw-2rem)] rounded-xl border p-4 shadow-lg transition-[top,left] duration-200',
-        !position && 'right-4 bottom-4',
+        wide && 'w-xl',
+        !position &&
+          (centered
+            ? 'top-1/2 left-1/2 max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto'
+            : 'right-4 bottom-4'),
       )}
     >
       <p className='text-vital-blue-700 dark:text-vital-blue-400 text-xs font-medium'>
         {t(`tour.${tourId}.title`)}
       </p>
+      {note ? (
+        <p role='status' className='mt-2 text-sm font-medium'>
+          {note}
+        </p>
+      ) : null}
       <p className='mt-1 font-semibold'>
         {t(`tour.${tourId}.steps.${step.target}.title`)}
       </p>
       <p className='text-muted-foreground mt-1 text-sm'>
         {t(`tour.${tourId}.steps.${step.target}.body`)}
       </p>
+      {media ? <div className='mt-3'>{media}</div> : null}
       <div className='mt-3 flex items-center justify-between gap-2'>
         <Button variant='ghost' size='sm' onClick={onEnd}>
-          {t('tour.end')}
+          {endLabel ?? t('tour.end')}
         </Button>
-        {step.advance.on === 'next' ? (
+        {step.advance.on === 'event' ? (
+          <span className='text-muted-foreground flex items-center gap-1.5 text-xs'>
+            <Loader2 className='size-4 animate-spin' aria-hidden />
+            {waitingLabel ?? t('tour.waiting')}
+          </span>
+        ) : step.advance.on === 'next' ? (
           <Button variant='primary' size='sm' onClick={onNext}>
             {isLast ? t('tour.done') : t('tour.next')}
           </Button>

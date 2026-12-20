@@ -57,6 +57,7 @@ export function GameTransport({
       <Button
         variant='primary'
         className={className}
+        data-tour='game-load'
         disabled={!loadEnabled}
         aria-describedby={loadHintId}
         onClick={onLoad}

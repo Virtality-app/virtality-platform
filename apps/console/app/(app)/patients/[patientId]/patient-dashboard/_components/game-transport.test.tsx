@@ -41,7 +41,6 @@ describe('GameTransport', () => {
 
   describe('while the chosen game waits for a room scan', () => {
     const scan = (over: Partial<GameScanAction> = {}): GameScanAction => ({
-      needsAccess: false,
       starting: false,
       scanning: false,
       disabled: false,
@@ -55,13 +54,6 @@ describe('GameTransport', () => {
       expect(screen.queryByRole('button', { name: 'Load game' })).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Scan room' }))
       expect(action.onScan).toHaveBeenCalledTimes(1)
-    })
-
-    it('offers Allow room access when access is off', () => {
-      setup({ loadEnabled: false, scan: scan({ needsAccess: true }) })
-      expect(
-        screen.getByRole('button', { name: 'Allow room access' }),
-      ).toBeEnabled()
     })
 
     it('shows the scan going on in the headset', () => {

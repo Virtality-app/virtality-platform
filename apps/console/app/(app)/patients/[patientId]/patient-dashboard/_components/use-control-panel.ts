@@ -254,12 +254,7 @@ const useControlPanel = () => {
     : roomScan.scanning || roomScan.starting
       ? i18next.t('game.scan.loadWhileScanning', { ns: 'patient-dashboard' })
       : isLoadBlockedByRoomScan(true, roomScan.status)
-        ? i18next.t(
-            roomScan.status?.access === false
-              ? 'game.scan.loadBlockedNoAccess'
-              : 'game.scan.loadBlocked',
-            { ns: 'patient-dashboard' },
-          )
+        ? i18next.t('game.scan.loadBlocked', { ns: 'patient-dashboard' })
         : null
   // While the chosen game waits for a scan, the toolbar offers Scan room in
   // place of Load. Scanning needs the headset, not VR access.
@@ -270,7 +265,6 @@ const useControlPanel = () => {
       roomScan.starting ||
       isLoadBlockedByRoomScan(true, roomScan.status))
       ? {
-          needsAccess: roomScan.status?.access === false,
           starting: roomScan.starting,
           scanning: roomScan.scanning,
           disabled: !connected || !headsetPresent,

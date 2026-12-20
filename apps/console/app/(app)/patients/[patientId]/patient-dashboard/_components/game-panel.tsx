@@ -14,6 +14,7 @@ import {
 import { useClientT } from '@/i18n/use-client-t'
 import { cn } from '@/lib/utils'
 import { useGameSessionContext } from '@/context/game-session-context'
+import { useRoomScanTour } from '@/context/room-scan-tour-context'
 import { formatSessionTimer } from '@/lib/immersive-video-status'
 import { GameRescanConfirmDialog } from './game-rescan-confirm-dialog'
 import { GameRoomScan } from './game-room-scan'
@@ -49,6 +50,7 @@ export function GamePanel({
   const loading = state.status === 'loading'
   const unloading = state.status === 'unloading'
   const active = state.status !== 'idle'
+  const roomScanTour = useRoomScanTour()
   const rescan = useWaitingRoomRescan({
     status: state.status,
     unload,
@@ -120,6 +122,7 @@ export function GamePanel({
               gameActive={active}
               scanDisabled={loading || unloading}
               onScan={rescan.requestScan}
+              onShowGuide={roomScanTour.run ? undefined : roomScanTour.start}
             />
           ) : null}
 

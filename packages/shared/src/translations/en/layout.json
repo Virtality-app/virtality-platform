@@ -121,6 +121,33 @@
           "body": "Press Launch on headset. The session opens on the patient dashboard."
         }
       }
+    },
+    "skip": "Skip",
+    "roomScan": {
+      "title": "Scan the room",
+      "waitingHeadset": "Waiting for the headset…",
+      "retry": {
+        "noScan": "The headset closed the scan without saving one. Press Scan room to try again.",
+        "notStarted": "The headset did not open the scan. Press Scan room to try again."
+      },
+      "steps": {
+        "room-scan-start": {
+          "title": "Press Scan room",
+          "body": "This game needs a scan of your space before it can load. Press Scan room to open the scan in the headset."
+        },
+        "room-scan-video": {
+          "title": "How to scan your space",
+          "body": "Watch how the scan works, then put the headset on."
+        },
+        "room-scan-status": {
+          "title": "Put the headset on",
+          "body": "Wear the headset and follow the instructions in it to scan your space. This page moves on by itself when the scan is done."
+        },
+        "game-load": {
+          "title": "Room scanned, you’re ready",
+          "body": "Press Load game to start the game."
+        }
+      }
     }
   },
   "avatar": {

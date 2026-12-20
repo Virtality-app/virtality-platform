@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({ value: null as GameSessionValue | null }))
 vi.mock('@/context/game-session-context', () => ({
   useGameSessionContext: () => mocks.value,
 }))
+vi.mock('@/context/room-scan-tour-context', () => ({
+  useRoomScanTour: () => ({ run: null, start: vi.fn() }),
+}))
 
 afterEach(cleanup)
 

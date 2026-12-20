@@ -25,7 +25,7 @@ export type NavItem =
   | 'landing_page'
   | 'user_profile'
 export type PatientProfileTab = 'basic-info' | 'medical-history' | 'sessions'
-export type TourId = 'device' | 'patient' | 'program' | 'session'
+export type TourId = 'device' | 'patient' | 'program' | 'session' | 'roomScan'
 export type LaunchBlockedReason =
   | 'no_exercises'
   | 'entitlement_pending'

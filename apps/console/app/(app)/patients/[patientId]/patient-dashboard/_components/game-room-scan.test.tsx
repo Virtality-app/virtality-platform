@@ -14,7 +14,17 @@ const status = (
 
 function show(
   roomScan: Partial<RoomScan> = {},
-  { gameActive = false, scanDisabled = false, onScan = vi.fn() } = {},
+  {
+    gameActive = false,
+    scanDisabled = false,
+    onScan = vi.fn(),
+    onShowGuide,
+  }: {
+    gameActive?: boolean
+    scanDisabled?: boolean
+    onScan?: () => void
+    onShowGuide?: () => void
+  } = {},
 ) {
   render(
     <GameRoomScan
@@ -22,6 +32,7 @@ function show(
       gameActive={gameActive}
       scanDisabled={scanDisabled}
       onScan={onScan}
+      onShowGuide={onShowGuide}
     />,
   )
   return { onScan }
@@ -57,16 +68,36 @@ describe('GameRoomScan', () => {
     expect(screen.getByRole('button', { name: 'Scan room' })).toBeEnabled()
   })
 
-  it('offers to allow room access while a game is loaded', () => {
+  it('treats room access off as no scan', () => {
     const { onScan } = show(
       { status: status(false, null) },
       { gameActive: true },
     )
-    expect(
-      screen.getByText('Room access is off in the headset'),
-    ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Allow room access' }))
+    expect(screen.getByText('No room scan')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan room' }))
     expect(onScan).toHaveBeenCalled()
+  })
+
+  it('offers Show me how when there is no scan', () => {
+    const onShowGuide = vi.fn()
+    show({ status: status(true, false) }, { onShowGuide })
+    fireEvent.click(screen.getByRole('button', { name: 'Show me how' }))
+    expect(onShowGuide).toHaveBeenCalled()
+  })
+
+  it('offers Show me how while the headset scans', () => {
+    show(
+      { status: status(true, true), scanning: true },
+      { onShowGuide: vi.fn() },
+    )
+    expect(
+      screen.getByRole('button', { name: 'Show me how' }),
+    ).toBeInTheDocument()
+  })
+
+  it('leaves Show me how out when there is a scan', () => {
+    show({ status: status(true, true) }, { onShowGuide: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Show me how' })).toBeNull()
   })
 
   it('offers nothing to press when the status is unknown', () => {
