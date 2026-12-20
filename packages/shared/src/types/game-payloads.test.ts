@@ -79,14 +79,14 @@ describe('game payload parsers', () => {
     ).toEqual({ reason: 'roomNotUsable', problem: null })
   })
 
-  // A problem added to the list must parse and have a message in both
-  // languages, or the console would quietly fall back to the general one.
+  // A problem added to the list must parse and have a room scan error in
+  // both languages, or the console's dialog would show a missing key.
   it.each(GAME_ROOM_PROBLEMS)('knows the room problem %s', (problem) => {
     expect(
       parseGameLoadFailedPayload({ reason: 'roomNotUsable', problem }),
     ).toEqual({ reason: 'roomNotUsable', problem })
-    expect(enDashboard.game.loadRefused.room).toHaveProperty(problem)
-    expect(elDashboard.game.loadRefused.room).toHaveProperty(problem)
+    expect(enDashboard.game.scan.error.room).toHaveProperty(problem)
+    expect(elDashboard.game.scan.error.room).toHaveProperty(problem)
   })
 
   it('parses onGameState with a run in progress and finished runs', () => {
