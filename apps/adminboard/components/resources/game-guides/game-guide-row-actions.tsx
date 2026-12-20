@@ -28,7 +28,7 @@ export function GameGuideRowActions({
         variant='ghost'
         size='sm'
         onClick={onRemove}
-        aria-label={`Remove the ${title} guide video`}
+        aria-label={`Remove the ${title} guide`}
       >
         <Trash2 />
         Remove

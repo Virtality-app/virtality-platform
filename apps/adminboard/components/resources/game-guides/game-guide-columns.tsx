@@ -2,45 +2,20 @@
 
 import DateCell from '@/components/tables/date-cell'
 import { ColumnHeader } from '@/components/tables/header-cell'
-import { GAME_GUIDE_SLOT_PLACEMENT } from '@/lib/game-guide'
 import type { ColumnDef } from '@tanstack/react-table'
-import {
-  GAME_GUIDE_SLOT_TITLES,
-  type GameGuideItem,
-} from '@virtality/shared/types'
+import type { GameGuideItem } from '@virtality/shared/types'
 import { GameGuideRowActions } from './game-guide-row-actions'
 import { GameGuideThumbnail } from './game-guide-thumbnail'
 
-/** A guide that has a video: the table only lists those. */
-export type GameGuideRow = GameGuideItem & {
-  objectKey: string
-  cdnUrl: string
-  title: string
-}
-
 export type GameGuideRowHandlers = {
-  onPlay: (row: GameGuideRow) => void
-  onChange: (row: GameGuideRow) => void
-  onRemove: (row: GameGuideRow) => void
+  onPlay: (guide: GameGuideItem) => void
+  onChange: (guide: GameGuideItem) => void
+  onRemove: (guide: GameGuideItem) => void
 }
-
-export const toGameGuideRows = (guides: GameGuideItem[]): GameGuideRow[] =>
-  guides.flatMap((guide) =>
-    guide.objectKey && guide.cdnUrl
-      ? [
-          {
-            ...guide,
-            objectKey: guide.objectKey,
-            cdnUrl: guide.cdnUrl,
-            title: GAME_GUIDE_SLOT_TITLES[guide.slot],
-          },
-        ]
-      : [],
-  )
 
 export function createGameGuideColumns(
   handlers: GameGuideRowHandlers,
-): ColumnDef<GameGuideRow>[] {
+): ColumnDef<GameGuideItem>[] {
   return [
     {
       id: 'thumbnail',
@@ -56,14 +31,16 @@ export function createGameGuideColumns(
     },
     {
       accessorKey: 'title',
-      header: ({ column }) => <ColumnHeader column={column} title='Guide' />,
+      header: ({ column }) => <ColumnHeader column={column} title='Name' />,
       cell: ({ row }) => (
-        <div className='flex max-w-sm flex-col gap-0.5'>
-          <span className='font-medium'>{row.original.title}</span>
-          <span className='text-muted-foreground text-sm text-pretty'>
-            {GAME_GUIDE_SLOT_PLACEMENT[row.original.slot]}
-          </span>
-        </div>
+        <span className='font-medium'>{row.original.title}</span>
+      ),
+    },
+    {
+      accessorKey: 'guideKey',
+      header: ({ column }) => <ColumnHeader column={column} title='Guide ID' />,
+      cell: ({ row }) => (
+        <span className='font-mono text-sm'>{row.original.guideKey}</span>
       ),
     },
     {

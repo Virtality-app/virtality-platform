@@ -6,7 +6,7 @@ import { FormFileInput } from '@/components/ui/form'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   GAME_GUIDE_UPLOAD_PREFIX,
-  type AssignGameGuideFormValues,
+  type GameGuideVideoValues,
 } from '@/lib/game-guide'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
@@ -23,7 +23,7 @@ type SourceMode = 'pick' | 'upload'
  * uploaded under `guides/`. Either way it fills the form's `objectKey`.
  */
 export function GameGuideVideoSource() {
-  const form = useFormContext<AssignGameGuideFormValues>()
+  const form = useFormContext<GameGuideVideoValues>()
   const [sourceMode, setSourceMode] = useState<SourceMode>('pick')
   const [pickerOpen, setPickerOpen] = useState(false)
   const uploadMutation = useUploadBucketObjects()
@@ -55,7 +55,7 @@ export function GameGuideVideoSource() {
       chooseVideo(uploaded.objectKey)
       form.setValue('file', undefined)
       setSourceMode('pick')
-      notify.success('Video uploaded. Save to use it for this guide.')
+      notify.success('Video uploaded.')
     } catch (error) {
       notify.error('Upload failed', error)
     }

@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useORPC } from '../../../orpc-context.js'
 
-export function useClearGameGuide() {
+/** Creates a Game Guide. */
+export function useCreateGameGuide() {
   const orpc = useORPC()
   const queryClient = useQueryClient()
 
   return useMutation(
-    orpc.gameGuide.clear.mutationOptions({
+    orpc.gameGuide.create.mutationOptions({
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: orpc.gameGuide.key() })
       },

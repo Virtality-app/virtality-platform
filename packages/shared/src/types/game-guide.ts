@@ -1,36 +1,48 @@
 import { z } from 'zod'
 
 /**
- * Game Guide slots. Code owns them: each one is a place in the console that
- * plays a guide video, and staff only choose each slot's video in Adminboard.
- * Add a slot here when the console gets a new place to show one.
+ * A Guide ID: what code asks for a Game Guide by, such as `roomScan`.
+ * Letters and digits, starting with a lowercase letter.
  */
-export const GAME_GUIDE_SLOTS = ['roomScan'] as const
+export const GAME_GUIDE_KEY_PATTERN = /^[a-z][A-Za-z0-9]*$/
 
-export type GameGuideSlot = (typeof GAME_GUIDE_SLOTS)[number]
+export const GAME_GUIDE_KEY_HINT =
+  'Letters and digits, starting with a lowercase letter, like roomScan.'
 
-/** Staff-facing name of each slot, in Adminboard and bucket references. */
-export const GAME_GUIDE_SLOT_TITLES: Record<GameGuideSlot, string> = {
-  roomScan: 'Room scan',
-}
+export const gameGuideKeySchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter a Guide ID.')
+  .max(64, 'A Guide ID is at most 64 characters.')
+  .regex(GAME_GUIDE_KEY_PATTERN, GAME_GUIDE_KEY_HINT)
 
-export const gameGuideSlotSchema = z.enum(GAME_GUIDE_SLOTS)
-
-export const gameGuideSlotInputSchema = z.object({
-  slot: gameGuideSlotSchema,
+export const gameGuideKeyInputSchema = z.object({
+  guideKey: gameGuideKeySchema,
 })
 
-export const assignGameGuideInputSchema = z.object({
-  slot: gameGuideSlotSchema,
+export const createGameGuideInputSchema = z.object({
+  guideKey: gameGuideKeySchema,
+  title: z.string().trim().min(1, 'Enter a name.').max(120),
   objectKey: z.string().min(1),
 })
 
-export type AssignGameGuideInput = z.infer<typeof assignGameGuideInputSchema>
+export type CreateGameGuideInput = z.infer<typeof createGameGuideInputSchema>
 
-/** One slot and its video; `objectKey` and `cdnUrl` are null until one is chosen. */
+export const changeGameGuideVideoInputSchema = z.object({
+  guideKey: gameGuideKeySchema,
+  objectKey: z.string().min(1),
+})
+
+export type ChangeGameGuideVideoInput = z.infer<
+  typeof changeGameGuideVideoInputSchema
+>
+
+/** A Game Guide and its video. */
 export type GameGuideItem = {
-  slot: GameGuideSlot
-  objectKey: string | null
-  cdnUrl: string | null
-  updatedAt: Date | null
+  guideKey: string
+  title: string
+  objectKey: string
+  cdnUrl: string
+  createdAt: Date
+  updatedAt: Date
 }

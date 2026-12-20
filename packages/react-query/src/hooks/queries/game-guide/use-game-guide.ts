@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import type { GameGuideSlot } from '@virtality/shared/types'
 import { useORPC } from '../../../orpc-context.js'
 
-/** One Game Guide slot's video, for the console. */
-export function useGameGuide(slot: GameGuideSlot) {
+/** One Game Guide by its Guide ID, for the console. Null when there is none. */
+export function useGameGuide(guideKey: string) {
   const orpc = useORPC()
-  return useQuery(orpc.gameGuide.get.queryOptions({ input: { slot } }))
+  return useQuery(orpc.gameGuide.get.queryOptions({ input: { guideKey } }))
 }

@@ -1,35 +1,54 @@
 import { z } from 'zod/v4'
-import { GAME_GUIDE_SLOTS, type GameGuideSlot } from '@virtality/shared/types'
+import {
+  GAME_GUIDE_KEY_HINT,
+  GAME_GUIDE_KEY_PATTERN,
+} from '@virtality/shared/types'
 
 /** Where an uploaded guide video goes in the Bucket. */
 export const GAME_GUIDE_UPLOAD_PREFIX = 'guides'
 
-/** Where each guide's video plays in the console, for staff. */
-export const GAME_GUIDE_SLOT_PLACEMENT: Record<GameGuideSlot, string> = {
-  roomScan: "The console's room scan tour, after the physio presses Scan room.",
-}
-
-const isGameGuideSlot = (value: string): value is GameGuideSlot =>
-  (GAME_GUIDE_SLOTS as readonly string[]).includes(value)
-
-/**
- * Add or change a guide's video: which guide, the MP4's Bucket key, plus a
- * file staged for upload. The file is checked when Upload is pressed.
- */
-export const assignGameGuideFormSchema = z.object({
-  slot: z.string().refine(isGameGuideSlot, { error: 'Choose a guide' }),
+/** The video part of both guide forms; the file is checked on Upload. */
+const videoFields = {
   objectKey: z.string().min(1, { error: 'Pick or upload an MP4' }),
   file: z.custom<File>((value) => value instanceof File).optional(),
+}
+
+export type GameGuideVideoValues = {
+  objectKey: string
+  file?: File
+}
+
+/** Add video: a new guide, its Guide ID and its MP4. */
+export const addGameGuideFormSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: 'Enter a name' })
+    .max(120, { error: 'A name is at most 120 characters' }),
+  guideKey: z
+    .string()
+    .trim()
+    .min(1, { error: 'Enter a Guide ID' })
+    .max(64, { error: 'A Guide ID is at most 64 characters' })
+    .regex(GAME_GUIDE_KEY_PATTERN, { error: GAME_GUIDE_KEY_HINT }),
+  ...videoFields,
 })
 
-export type AssignGameGuideFormValues = z.input<
-  typeof assignGameGuideFormSchema
->
+export type AddGameGuideFormValues = z.input<typeof addGameGuideFormSchema>
 
-export const assignGameGuideDefaults = (
-  slot?: GameGuideSlot,
-): AssignGameGuideFormValues => ({
-  slot: slot ?? '',
+export const ADD_GAME_GUIDE_DEFAULTS: AddGameGuideFormValues = {
+  title: '',
+  guideKey: '',
   objectKey: '',
   file: undefined,
-})
+}
+
+/** Change video: another MP4 for a guide. */
+export const changeGameGuideVideoFormSchema = z.object(videoFields)
+
+export type ChangeGameGuideVideoFormValues = z.input<
+  typeof changeGameGuideVideoFormSchema
+>
+
+export const CHANGE_GAME_GUIDE_VIDEO_DEFAULTS: ChangeGameGuideVideoFormValues =
+  { objectKey: '', file: undefined }

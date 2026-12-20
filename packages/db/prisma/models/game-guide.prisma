@@ -1,10 +1,13 @@
-// Game Guides, managed by staff in Adminboard.
+// Game guides, managed by staff in Adminboard.
 
-/// The video for one Game Guide slot. The console names its slots in code
-/// (`roomScan`); staff only choose each slot's video, a Bucket Object.
-/// Clearing a slot deletes the row, never the Bucket Object.
+/// A video the console plays to walk physios through a step, such as
+/// scanning the room. `guideKey` is the Guide ID: code asks for a guide by it,
+/// so it is fixed once created. Removing a guide never deletes its Bucket
+/// Object.
 model GameGuide {
-  slot      String   @id
+  id        String   @id @default(cuid())
+  guideKey  String   @unique
+  title     String
   objectKey String
   createdAt DateTime @default(now()) @db.Timestamp(6)
   updatedAt DateTime @updatedAt @db.Timestamp(6)

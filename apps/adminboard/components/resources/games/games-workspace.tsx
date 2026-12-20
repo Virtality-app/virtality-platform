@@ -18,8 +18,7 @@ const GamesWorkspace = () => {
       <TabsContent value='guides' className='mt-6 flex flex-col gap-4'>
         <p className='text-muted-foreground max-w-3xl text-sm text-pretty'>
           Videos the console plays to walk physios through a step, such as
-          scanning the room. The console decides where each guide shows; here
-          you choose its video.
+          scanning the room. The console asks for each guide by its Guide ID.
         </p>
         <GameGuideTable />
       </TabsContent>

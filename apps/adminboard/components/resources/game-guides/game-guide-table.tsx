@@ -9,42 +9,32 @@ import {
   DataTableHeader,
 } from '@virtality/ui/components/data-table'
 import { useResourceTable } from '@virtality/ui/lib/use-resource-table'
+import type { GameGuideItem } from '@virtality/shared/types'
 import { useGameGuides } from '@virtality/react-query'
 import { Film, PlusSquare } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { AssignGameGuideDialog } from './assign-game-guide-dialog'
-import { ClearGameGuideDialog } from './clear-game-guide-dialog'
-import {
-  createGameGuideColumns,
-  toGameGuideRows,
-  type GameGuideRow,
-} from './game-guide-columns'
+import { AddGameGuideDialog } from './add-game-guide-dialog'
+import { ChangeGameGuideVideoDialog } from './change-game-guide-video-dialog'
+import { createGameGuideColumns } from './game-guide-columns'
 import { GameGuidePlayerDialog } from './game-guide-player-dialog'
+import { RemoveGameGuideDialog } from './remove-game-guide-dialog'
 
 type DialogTarget =
   | { kind: 'add' }
-  | { kind: 'change' | 'remove' | 'play'; row: GameGuideRow }
+  | { kind: 'change' | 'remove' | 'play'; guide: GameGuideItem }
 
-/** Guides that have a video, with Add video for the ones that don't. */
+/** Every guide video, with Add video, and a player on each thumbnail. */
 export default function GameGuideTable() {
   const guides = useGameGuides()
   const [dialog, setDialog] = useState<DialogTarget | null>(null)
 
-  const data = useMemo(() => toGameGuideRows(guides.data ?? []), [guides.data])
-  const freeSlots = useMemo(
-    () =>
-      (guides.data ?? [])
-        .filter((guide) => !guide.objectKey)
-        .map((guide) => guide.slot),
-    [guides.data],
-  )
-
+  const data = useMemo(() => guides.data ?? [], [guides.data])
   const columns = useMemo(
     () =>
       createGameGuideColumns({
-        onPlay: (row) => setDialog({ kind: 'play', row }),
-        onChange: (row) => setDialog({ kind: 'change', row }),
-        onRemove: (row) => setDialog({ kind: 'remove', row }),
+        onPlay: (guide) => setDialog({ kind: 'play', guide }),
+        onChange: (guide) => setDialog({ kind: 'change', guide }),
+        onRemove: (guide) => setDialog({ kind: 'remove', guide }),
       }),
     [],
   )
@@ -53,14 +43,13 @@ export default function GameGuideTable() {
     tableId: 'game-guides',
     data,
     columns,
-    getRowId: (row) => row.slot,
+    getRowId: (guide) => guide.guideKey,
   })
 
   const closeDialog = (open: boolean) => {
     if (!open) setDialog(null)
   }
-  const target = dialog && dialog.kind !== 'add' ? dialog.row : null
-  const allHaveVideo = !guides.isPending && freeSlots.length === 0
+  const target = dialog && dialog.kind !== 'add' ? dialog.guide : null
 
   return (
     <div>
@@ -72,8 +61,6 @@ export default function GameGuideTable() {
         <Button
           variant='primary'
           className='ml-auto flex items-center'
-          disabled={guides.isPending || allHaveVideo}
-          title={allHaveVideo ? 'Every guide has a video.' : undefined}
           onClick={() => setDialog({ kind: 'add' })}
         >
           <PlusSquare />
@@ -101,7 +88,7 @@ export default function GameGuideTable() {
               className='rounded-none border-0'
               icon={Film}
               title='No guide videos yet.'
-              description='Add a video to a guide and the console plays it there. Until then the console shows the guide without a video.'
+              description='Add a video with the Guide ID the console asks for. Until then the console shows that step without a video.'
             />
           ) : (
             <EmptyState
@@ -113,17 +100,19 @@ export default function GameGuideTable() {
       />
       <DataTableFooter table={table} />
 
-      <AssignGameGuideDialog
-        open={dialog?.kind === 'add' || dialog?.kind === 'change'}
+      <AddGameGuideDialog
+        open={dialog?.kind === 'add'}
         onOpenChange={closeDialog}
-        slot={dialog?.kind === 'change' ? dialog.row.slot : undefined}
-        freeSlots={freeSlots}
       />
       {target ? (
         <>
-          <ClearGameGuideDialog
+          <ChangeGameGuideVideoDialog
             guide={target}
-            title={target.title}
+            open={dialog?.kind === 'change'}
+            onOpenChange={closeDialog}
+          />
+          <RemoveGameGuideDialog
+            guide={target}
             open={dialog?.kind === 'remove'}
             onOpenChange={closeDialog}
           />

@@ -304,7 +304,11 @@ describe('findKnownBucketObjectReferences', () => {
     const outcome = await findKnownBucketObjectReferences({
       reader: createReader({
         findGameGuideReferences: async () => [
-          { slot: 'roomScan', video: 'guides/room-scan.mp4' },
+          {
+            guideKey: 'roomScan',
+            title: 'Room scan',
+            video: 'guides/room-scan.mp4',
+          },
         ],
       }),
       objectKey: 'guides/room-scan.mp4',

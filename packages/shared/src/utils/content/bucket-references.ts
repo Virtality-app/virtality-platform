@@ -1,8 +1,3 @@
-import {
-  GAME_GUIDE_SLOTS,
-  GAME_GUIDE_SLOT_TITLES,
-  type GameGuideSlot,
-} from '../../types/game-guide.ts'
 import { bucketCdnUrl } from './bucket.ts'
 
 export type BucketReferenceResourceType =
@@ -103,7 +98,8 @@ export type BucketReferenceReader = {
   >
   findGameGuideReferences: (lookupValues: string[]) => Promise<
     Array<{
-      slot: string
+      guideKey: string
+      title: string
       video: string
     }>
   >
@@ -122,12 +118,6 @@ export type BucketReferenceReader = {
       objectKey: string
     }>
   >
-}
-
-function gameGuideTitle(slot: string): string {
-  return GAME_GUIDE_SLOTS.includes(slot as GameGuideSlot)
-    ? GAME_GUIDE_SLOT_TITLES[slot as GameGuideSlot]
-    : slot
 }
 
 const RESOURCE_TYPE_ORDER: BucketReferenceResourceType[] = [
@@ -339,8 +329,8 @@ export async function findKnownBucketObjectReferences({
     if (fieldMatchesReference(gameGuide.video, lookupValues)) {
       references.push({
         resourceType: 'gameGuide',
-        resourceId: gameGuide.slot,
-        resourceLabel: `Game guide: ${gameGuideTitle(gameGuide.slot)}`,
+        resourceId: gameGuide.guideKey,
+        resourceLabel: `Game guide: ${gameGuide.title}`,
         field: 'video',
       })
     }

@@ -1,13 +1,13 @@
-import {
-  GAME_GUIDE_SLOTS,
-  type AssignGameGuideInput,
-  type GameGuideItem,
-  type GameGuideSlot,
+import type {
+  ChangeGameGuideVideoInput,
+  CreateGameGuideInput,
+  GameGuideItem,
 } from '../../types/game-guide.ts'
 import { bucketCdnUrl, validateBucketObjectKey } from './bucket.ts'
 
 export type GameGuideRecord = {
-  slot: string
+  guideKey: string
+  title: string
   objectKey: string
   createdAt: Date
   updatedAt: Date
@@ -15,70 +15,108 @@ export type GameGuideRecord = {
 
 export type GameGuideStore = {
   findAll: () => Promise<GameGuideRecord[]>
-  find: (slot: GameGuideSlot) => Promise<GameGuideRecord | null>
-  upsert: (slot: GameGuideSlot, objectKey: string) => Promise<GameGuideRecord>
-  /** Deletes the slot's row, if any. Never touches the Bucket Object. */
-  remove: (slot: GameGuideSlot) => Promise<void>
+  find: (guideKey: string) => Promise<GameGuideRecord | null>
+  create: (record: {
+    guideKey: string
+    title: string
+    objectKey: string
+  }) => Promise<GameGuideRecord>
+  updateVideo: (guideKey: string, objectKey: string) => Promise<GameGuideRecord>
+  /** Deletes the guide, if it exists. Never touches the Bucket Object. */
+  remove: (guideKey: string) => Promise<void>
 }
 
-export class GameGuideValidationError extends Error {
-  constructor(message: string) {
+export type GameGuideErrorCode =
+  | 'INVALID_VIDEO'
+  | 'GUIDE_ID_TAKEN'
+  | 'GUIDE_NOT_FOUND'
+
+export class GameGuideError extends Error {
+  constructor(
+    readonly code: GameGuideErrorCode,
+    message: string,
+  ) {
     super(message)
-    this.name = 'GameGuideValidationError'
+    this.name = 'GameGuideError'
   }
 }
 
 function normalizeGameGuideObjectKey(objectKey: string): string {
   const trimmed = objectKey.trim()
   const objectKeyError = validateBucketObjectKey(trimmed)
-  if (objectKeyError) throw new GameGuideValidationError(objectKeyError)
+  if (objectKeyError) throw new GameGuideError('INVALID_VIDEO', objectKeyError)
   if (!trimmed.toLowerCase().endsWith('.mp4')) {
-    throw new GameGuideValidationError('A guide video must be an MP4 file.')
+    throw new GameGuideError(
+      'INVALID_VIDEO',
+      'A guide video must be an MP4 file.',
+    )
   }
   return trimmed
 }
 
-function toItem(
-  slot: GameGuideSlot,
-  record: GameGuideRecord | null,
-): GameGuideItem {
+function toItem(record: GameGuideRecord): GameGuideItem {
   return {
-    slot,
-    objectKey: record?.objectKey ?? null,
-    cdnUrl: record ? bucketCdnUrl(record.objectKey) : null,
-    updatedAt: record?.updatedAt ?? null,
+    guideKey: record.guideKey,
+    title: record.title,
+    objectKey: record.objectKey,
+    cdnUrl: bucketCdnUrl(record.objectKey),
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
   }
 }
 
-/** Every slot, in code order, with its video when one is chosen. */
+/** Every guide, by name. */
 export async function listGameGuides(
   store: GameGuideStore,
 ): Promise<GameGuideItem[]> {
   const records = await store.findAll()
-  return GAME_GUIDE_SLOTS.map((slot) =>
-    toItem(slot, records.find((record) => record.slot === slot) ?? null),
+  return records.map(toItem).sort((a, b) => a.title.localeCompare(b.title))
+}
+
+/** The guide with this Guide ID, or null when there is none. */
+export async function getGameGuide(
+  store: GameGuideStore,
+  guideKey: string,
+): Promise<GameGuideItem | null> {
+  const record = await store.find(guideKey)
+  return record ? toItem(record) : null
+}
+
+export async function createGameGuide(
+  store: GameGuideStore,
+  input: CreateGameGuideInput,
+): Promise<GameGuideItem> {
+  const objectKey = normalizeGameGuideObjectKey(input.objectKey)
+  if (await store.find(input.guideKey)) {
+    throw new GameGuideError(
+      'GUIDE_ID_TAKEN',
+      `A guide with the Guide ID ${input.guideKey} already exists.`,
+    )
+  }
+  return toItem(
+    await store.create({
+      guideKey: input.guideKey,
+      title: input.title,
+      objectKey,
+    }),
   )
 }
 
-export async function getGameGuide(
+export async function changeGameGuideVideo(
   store: GameGuideStore,
-  slot: GameGuideSlot,
-): Promise<GameGuideItem> {
-  return toItem(slot, await store.find(slot))
-}
-
-export async function assignGameGuide(
-  store: GameGuideStore,
-  input: AssignGameGuideInput,
+  input: ChangeGameGuideVideoInput,
 ): Promise<GameGuideItem> {
   const objectKey = normalizeGameGuideObjectKey(input.objectKey)
-  return toItem(input.slot, await store.upsert(input.slot, objectKey))
+  if (!(await store.find(input.guideKey))) {
+    throw new GameGuideError('GUIDE_NOT_FOUND', 'That guide no longer exists.')
+  }
+  return toItem(await store.updateVideo(input.guideKey, objectKey))
 }
 
-export async function clearGameGuide(
+/** Deletes the guide. Its Bucket Object stays in storage. */
+export async function removeGameGuide(
   store: GameGuideStore,
-  slot: GameGuideSlot,
-): Promise<GameGuideItem> {
-  await store.remove(slot)
-  return toItem(slot, null)
+  guideKey: string,
+): Promise<void> {
+  await store.remove(guideKey)
 }
