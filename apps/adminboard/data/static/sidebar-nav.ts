@@ -19,6 +19,7 @@ import {
   LinkIcon,
   Mail,
   Megaphone,
+  MonitorPlay,
   Newspaper,
   Sparkles,
   TicketPercent,
@@ -75,6 +76,11 @@ export const sidebarNav: SidebarNavGroup[] = [
         icon: Film,
       },
       { title: 'Games', href: '/resources/games', icon: Gamepad2 },
+      {
+        title: 'Game guides',
+        href: '/resources/game-guides',
+        icon: MonitorPlay,
+      },
     ],
   },
   {

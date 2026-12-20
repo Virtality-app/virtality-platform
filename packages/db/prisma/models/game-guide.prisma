@@ -1,0 +1,11 @@
+// Game Guides, managed by staff in Adminboard.
+
+/// The video for one Game Guide slot. The console names its slots in code
+/// (`roomScan`); staff only choose each slot's video, a Bucket Object.
+/// Clearing a slot deletes the row, never the Bucket Object.
+model GameGuide {
+  slot      String   @id
+  objectKey String
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+}

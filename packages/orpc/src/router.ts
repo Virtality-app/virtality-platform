@@ -42,6 +42,7 @@ import { devicePairing } from './procedures/device-pairing/index.ts'
 import { provisionedDevice } from './procedures/provisioned-device/index.ts'
 import { immersiveVideo } from './procedures/immersive-video.ts'
 import { game } from './procedures/game.ts'
+import { gameGuide } from './procedures/game-guide.ts'
 import { deviceVideo } from './procedures/device-video.ts'
 import { translation } from './procedures/translation.ts'
 import { productEvent } from './procedures/product-event.ts'
@@ -93,6 +94,7 @@ export const router = {
   account,
   immersiveVideo,
   game,
+  gameGuide,
   deviceVideo,
   productEvent,
   clientLog,

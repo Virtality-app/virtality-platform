@@ -191,6 +191,8 @@ export { useRemovePartnerLogo } from './partner-logo/use-remove-partner-logo.js'
 // Promo video mutations
 export { useAssignPromoVideo } from './promo-video/use-assign-promo-video.js'
 export { useClearPromoVideo } from './promo-video/use-clear-promo-video.js'
+export { useAssignGameGuide } from './game-guide/use-assign-game-guide.js'
+export { useClearGameGuide } from './game-guide/use-clear-game-guide.js'
 
 // Mosaic mutations
 export { useSaveMosaic } from './mosaic/use-save-mosaic.js'

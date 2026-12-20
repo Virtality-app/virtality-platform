@@ -1,3 +1,8 @@
+import {
+  GAME_GUIDE_SLOTS,
+  GAME_GUIDE_SLOT_TITLES,
+  type GameGuideSlot,
+} from '../../types/game-guide.ts'
 import { bucketCdnUrl } from './bucket.ts'
 
 export type BucketReferenceResourceType =
@@ -9,6 +14,7 @@ export type BucketReferenceResourceType =
   | 'user'
   | 'partnerLogo'
   | 'promoVideo'
+  | 'gameGuide'
   | 'mosaic'
   | 'emailAttachment'
 
@@ -95,6 +101,12 @@ export type BucketReferenceReader = {
       video: string
     }>
   >
+  findGameGuideReferences: (lookupValues: string[]) => Promise<
+    Array<{
+      slot: string
+      video: string
+    }>
+  >
   findMosaicTileReferences: (lookupValues: string[]) => Promise<
     Array<{
       id: string
@@ -112,6 +124,12 @@ export type BucketReferenceReader = {
   >
 }
 
+function gameGuideTitle(slot: string): string {
+  return GAME_GUIDE_SLOTS.includes(slot as GameGuideSlot)
+    ? GAME_GUIDE_SLOT_TITLES[slot as GameGuideSlot]
+    : slot
+}
+
 const RESOURCE_TYPE_ORDER: BucketReferenceResourceType[] = [
   'exercise',
   'exerciseDraft',
@@ -121,6 +139,7 @@ const RESOURCE_TYPE_ORDER: BucketReferenceResourceType[] = [
   'user',
   'partnerLogo',
   'promoVideo',
+  'gameGuide',
   'mosaic',
   'emailAttachment',
 ]
@@ -210,6 +229,7 @@ export async function findKnownBucketObjectReferences({
     users,
     partnerLogos,
     promoVideos,
+    gameGuides,
     mosaicTiles,
     emailAttachments,
   ] = await Promise.all([
@@ -221,6 +241,7 @@ export async function findKnownBucketObjectReferences({
     reader.findUserReferences(lookupValues),
     reader.findPartnerLogoReferences(lookupValues),
     reader.findPromoVideoReferences(lookupValues),
+    reader.findGameGuideReferences(lookupValues),
     reader.findMosaicTileReferences(lookupValues),
     reader.findEmailAttachmentReferences(lookupValues),
   ])
@@ -309,6 +330,17 @@ export async function findKnownBucketObjectReferences({
         resourceType: 'promoVideo',
         resourceId: promoVideo.id,
         resourceLabel: promoVideo.label,
+        field: 'video',
+      })
+    }
+  }
+
+  for (const gameGuide of gameGuides) {
+    if (fieldMatchesReference(gameGuide.video, lookupValues)) {
+      references.push({
+        resourceType: 'gameGuide',
+        resourceId: gameGuide.slot,
+        resourceLabel: `Game guide: ${gameGuideTitle(gameGuide.slot)}`,
         field: 'video',
       })
     }
