@@ -23,6 +23,7 @@ import {
   isProgramModeSwitchLocked,
 } from '@/lib/control-panel-mode'
 import { useClientT } from '@/i18n/use-client-t'
+import { resolveGamesEnabled } from '@/lib/games-feature'
 import type { GameSessionStatus } from '@/lib/game-session-state'
 import type { ImmersivePlaybackStatus } from '@/lib/immersive-video-playback-reducer'
 
@@ -53,6 +54,7 @@ const ModeSelector = ({
   const handleModeChange = (value: string) => {
     if (!isDashboardMode(value)) return
     if (value === 'immersive' && !canEnterImmersiveMode(programState)) return
+    if (value === 'game' && !resolveGamesEnabled()) return
     if (value === 'game' && !canEnterGameMode(programState)) return
     if (leavingLocked && value !== 'immersive') return
     if (gameLocked) return
@@ -102,13 +104,15 @@ const ModeSelector = ({
           >
             {t('mode.immersive')}
           </SelectItem>
-          <SelectItem
-            key='game'
-            value='game'
-            disabled={!canEnterGameMode(programState)}
-          >
-            {t('mode.game')}
-          </SelectItem>
+          {(resolveGamesEnabled() || selectedMode === 'game') && (
+            <SelectItem
+              key='game'
+              value='game'
+              disabled={!canEnterGameMode(programState)}
+            >
+              {t('mode.game')}
+            </SelectItem>
+          )}
         </SelectContent>
       </Select>
     </TooltipProvider>

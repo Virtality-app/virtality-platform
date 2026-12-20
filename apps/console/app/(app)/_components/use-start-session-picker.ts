@@ -31,6 +31,7 @@ import {
   withoutHomePickerParams,
 } from '@/lib/home-picker-return'
 import type { HomeDashboardData } from './use-home-dashboard-data'
+import { resolveGamesEnabled } from '@/lib/games-feature'
 
 /**
  * Local state of the three-step picker. The choice is handed to the patient
@@ -51,7 +52,11 @@ export function useStartSessionPicker(data: HomeDashboardData) {
   }))
   const [patientQuery, setPatientQuery] = useState('')
   // Which list the "What" step shows; a Last Activity pick opens its own.
-  const [initialTab] = useState(() => readHomePickerTab(searchParams))
+  // With Games off, nothing opens on Games and no game can be picked.
+  const gamesEnabled = resolveGamesEnabled()
+  const [initialTab] = useState<HomePickerTab>(() =>
+    gamesEnabled ? readHomePickerTab(searchParams) : 'program',
+  )
   const [chosenTab, setChosenTab] = useState<HomePickerTab>(initialTab)
   const gameList = useGameList()
   const games = useMemo(() => gameList.data?.games ?? [], [gameList.data])
@@ -60,12 +65,14 @@ export function useStartSessionPicker(data: HomeDashboardData) {
   // then be verified as published.
   const gameIds = useMemo(
     () =>
-      gameList.data
-        ? gameList.data.games.map((g) => g.id)
-        : gameList.isError
-          ? []
-          : undefined,
-    [gameList.data, gameList.isError],
+      !gamesEnabled
+        ? []
+        : gameList.data
+          ? gameList.data.games.map((g) => g.id)
+          : gameList.isError
+            ? []
+            : undefined,
+    [gamesEnabled, gameList.data, gameList.isError],
   )
   // True once the clinician (or the URL they arrived with) chose a program or
   // game; until then the pick is Last Activity's and is worked out again
