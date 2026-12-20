@@ -100,10 +100,28 @@ describe('GameRoomScan', () => {
     expect(screen.queryByRole('button', { name: 'Show me how' })).toBeNull()
   })
 
-  it('offers nothing to press when the status is unknown', () => {
+  it('says it is checking while the headset has not answered yet', () => {
     show()
-    expect(screen.getByText('Room scan: unknown')).toBeInTheDocument()
+    expect(screen.getByText('Checking the room scan…')).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('asks to connect the headset when there is none', () => {
+    show({ view: 'noHeadset' })
+    expect(
+      screen.getByText('Connect the headset to check its room scan.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('offers Check again when the headset did not answer', () => {
+    const checkAgain = vi.fn()
+    show({ view: 'noStatus', checkAgain })
+    expect(
+      screen.getByText('The headset didn’t report its room scan'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    expect(checkAgain).toHaveBeenCalled()
   })
 
   it('disables the scan while a load or unload is in flight', () => {

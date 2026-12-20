@@ -33,6 +33,9 @@ const scan = (
     scanning: false,
     starting: false,
     startScan: () => {},
+    checkAgain: () => {},
+    error: null,
+    dismissError: () => {},
     ...over,
   }
 }

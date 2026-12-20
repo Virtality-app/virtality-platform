@@ -247,23 +247,29 @@ const useControlPanel = () => {
     roomScan,
   } = gameSession
   const gameActive = isGameSessionActive(gameSession.state.status)
-  // A game that needs a room scan waits for one. An unknown status doesn't
-  // block: the headset checks the room again when it loads the game.
+  // A game that needs a room scan waits for one, and for the headset to say
+  // whether it has one. A headset that never answered doesn't block: it
+  // checks the room again when it loads the game.
+  const roomScanChecking =
+    !gameActive &&
+    selectedGame?.needsRoomScan === true &&
+    roomScan.view === 'checking' &&
+    !roomScan.scanning
   const roomScanBlockedReason = !selectedGame?.needsRoomScan
     ? null
     : roomScan.scanning || roomScan.starting
       ? i18next.t('game.scan.loadWhileScanning', { ns: 'patient-dashboard' })
-      : isLoadBlockedByRoomScan(true, roomScan.status)
-        ? i18next.t('game.scan.loadBlocked', { ns: 'patient-dashboard' })
-        : null
+      : roomScanChecking
+        ? i18next.t('game.scan.loadWhileChecking', { ns: 'patient-dashboard' })
+        : isLoadBlockedByRoomScan(true, roomScan.view)
+          ? i18next.t('game.scan.loadBlocked', { ns: 'patient-dashboard' })
+          : null
   // While the chosen game waits for a scan, the toolbar offers Scan room in
   // place of Load. Scanning needs the headset, not VR access.
   const gameScan: GameScanAction | null =
     !gameActive &&
     selectedGame?.needsRoomScan &&
-    (roomScan.scanning ||
-      roomScan.starting ||
-      isLoadBlockedByRoomScan(true, roomScan.status))
+    (roomScan.scanning || roomScan.starting || roomScan.view === 'missing')
       ? {
           starting: roomScan.starting,
           scanning: roomScan.scanning,
@@ -459,6 +465,7 @@ const useControlPanel = () => {
     gameStatus: gameSession.state.status,
     gameLoadEnabled: gameLoadReady && selectedGame != null,
     gameScan,
+    gameLoadChecking: roomScanChecking,
     gameLoadBlockedReason: gameActive
       ? null
       : selectedGame == null

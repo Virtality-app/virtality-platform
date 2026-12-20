@@ -6,6 +6,7 @@ import TourBackdrop from '@/components/guided-tour/tour-backdrop'
 import TourCoachCard from '@/components/guided-tour/tour-coach-card'
 import TourSpotlight from '@/components/guided-tour/tour-spotlight'
 import { useTourTarget } from '@/components/guided-tour/use-tour-target'
+import { useGameSessionContext } from '@/context/game-session-context'
 import { useRoomScanTour } from '@/context/room-scan-tour-context'
 import { useClientT } from '@/i18n/use-client-t'
 import type { TourStep } from '@/lib/guided-tour'
@@ -25,11 +26,13 @@ const ADVANCE: Record<RoomScanTourStep, TourStep['advance']> = {
 /**
  * The room scan tour's overlay: highlights Scan room, plays the guide video,
  * waits for the headset, then points at Load game. The tour moves on by
- * itself as the headset reports, so the physio only presses Scan room.
+ * itself as the headset reports, so the physio only presses Scan room. It
+ * hides while the room scan error dialog is open.
  */
 export function RoomScanTour() {
   const { t } = useClientT('layout')
   const { run, videoUrl, skip, nextFromVideo, finish } = useRoomScanTour()
+  const { roomScan } = useGameSessionContext()
   const stepId = run?.step ?? null
 
   const step = useMemo<TourStep | null>(
@@ -46,7 +49,8 @@ export function RoomScanTour() {
   )
   const rect = useTourTarget(highlighted, 0)?.rect ?? null
 
-  if (!run || !step) return null
+  // The room scan error dialog says what went wrong; the tour waits behind it.
+  if (!run || !step || roomScan.error) return null
   const isVideo = run.step === 'video'
 
   return createPortal(
@@ -62,7 +66,6 @@ export function RoomScanTour() {
         media={
           isVideo && videoUrl ? <RoomScanTourVideo src={videoUrl} /> : null
         }
-        note={run.retry ? t(`tour.roomScan.retry.${run.retry}`) : null}
         endLabel={t('tour.skip')}
         waitingLabel={t('tour.roomScan.waitingHeadset')}
         onNext={isVideo ? nextFromVideo : finish}

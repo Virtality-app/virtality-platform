@@ -16,6 +16,7 @@ export function GameTransport({
   className,
   status,
   loadEnabled,
+  checking = false,
   loadHintId,
   scan = null,
   onLoad,
@@ -29,6 +30,8 @@ export function GameTransport({
   status: GameSessionStatus
   /** A game is chosen and the headset gate is open. */
   loadEnabled: boolean
+  /** Waiting for the headset to say whether it has a room scan. */
+  checking?: boolean
   /** The id of the line that says why Load is held back, when there is one. */
   loadHintId?: string
   /** Shown in place of Load while the chosen game waits for a room scan. */
@@ -58,12 +61,17 @@ export function GameTransport({
         variant='primary'
         className={className}
         data-tour='game-load'
-        disabled={!loadEnabled}
+        disabled={!loadEnabled || checking}
+        aria-busy={checking}
         aria-describedby={loadHintId}
         onClick={onLoad}
       >
-        <Play className='size-4' />
-        {t('game.load')}
+        {checking ? (
+          <Loader2 className='size-4 animate-spin' />
+        ) : (
+          <Play className='size-4' />
+        )}
+        {checking ? t('game.scan.checkingShort') : t('game.load')}
       </Button>
     )
   }

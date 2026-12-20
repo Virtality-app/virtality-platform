@@ -6,7 +6,7 @@ import type { RoomScanView } from '@/lib/room-scan-status'
 
 /**
  * The Room Scan section's icon tile. Green and amber report what the headset
- * said; an unknown status stays neutral.
+ * said, or that it did not answer; a spinner while scanning or checking.
  */
 export function GameRoomScanIcon({
   className,
@@ -17,11 +17,13 @@ export function GameRoomScanIcon({
   view: RoomScanView
   scanning: boolean
 }) {
-  const Icon = scanning
+  const busy = scanning || view === 'checking'
+  const warn = view === 'missing' || view === 'noStatus'
+  const Icon = busy
     ? Loader2
     : view === 'found'
       ? CircleCheck
-      : view === 'missing'
+      : warn
         ? TriangleAlert
         : ScanLine
   return (
@@ -35,11 +37,11 @@ export function GameRoomScanIcon({
       <Icon
         className={cn(
           'size-4',
-          scanning
+          busy
             ? 'text-muted-foreground animate-spin'
             : view === 'found'
               ? 'text-emerald-600 dark:text-emerald-400'
-              : view === 'missing'
+              : warn
                 ? 'text-amber-600 dark:text-amber-400'
                 : 'text-muted-foreground',
         )}

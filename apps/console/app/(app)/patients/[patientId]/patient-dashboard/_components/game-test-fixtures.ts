@@ -89,6 +89,9 @@ export function roomScanValue(overrides: Partial<RoomScan> = {}): RoomScan {
     scanning: false,
     starting: false,
     startScan: () => {},
+    checkAgain: () => {},
+    error: null,
+    dismissError: () => {},
     ...overrides,
   }
 }

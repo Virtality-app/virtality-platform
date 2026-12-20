@@ -126,10 +126,6 @@
     "roomScan": {
       "title": "Scan the room",
       "waitingHeadset": "Waiting for the headset…",
-      "retry": {
-        "noScan": "The headset closed the scan without saving one. Press Scan room to try again.",
-        "notStarted": "The headset did not open the scan. Press Scan room to try again."
-      },
       "steps": {
         "room-scan-start": {
           "title": "Press Scan room",

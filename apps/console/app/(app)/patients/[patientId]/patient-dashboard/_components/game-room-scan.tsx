@@ -1,6 +1,12 @@
 'use client'
 
-import { CirclePlay, Loader2, RotateCcw, ScanLine } from 'lucide-react'
+import {
+  CirclePlay,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  ScanLine,
+} from 'lucide-react'
 import { Button } from '@virtality/ui/components/button'
 import { useClientT } from '@/i18n/use-client-t'
 import { cn } from '@/lib/utils'
@@ -15,9 +21,10 @@ import { GameRoomScanIcon } from './game-room-scan-icon'
  * section explains and offers Show me how, which starts the room scan tour.
  * With a game loaded it offers Scan room here, since the toolbar holds
  * Unload. Room access off counts as no scan: Scan room asks the headset for
- * access and opens Space Setup only if no scan turns up. With no answer from
- * the headset there is nothing to press. Only the physio scans, and only from
- * the waiting room: `onScan` asks to unload a loaded game first.
+ * access and opens Space Setup only if no scan turns up. While the console
+ * asks the headset it says so; a headset that never answers gets Check
+ * again. Only the physio scans, and only from the waiting room: `onScan`
+ * asks to unload a loaded game first.
  */
 export function GameRoomScan({
   className,
@@ -45,22 +52,12 @@ export function GameRoomScan({
   const showGuide =
     onShowGuide != null && (scanning || (view === 'missing' && !gameActive))
 
-  const label = scanning
-    ? t('game.scan.scanning')
-    : view === 'found'
-      ? t('game.scan.found')
-      : view === 'missing'
-        ? t('game.scan.missing')
-        : t('game.scan.unknown')
+  const label = scanning ? t('game.scan.scanning') : t(`game.scan.${view}`)
   const hint = scanning
     ? null
-    : view === 'found'
-      ? gameActive
-        ? t('game.scan.foundHintLoaded')
-        : t('game.scan.foundHint')
-      : view === 'missing'
-        ? t('game.scan.missingHint')
-        : t('game.scan.unknownHint')
+    : view === 'found' && gameActive
+      ? t('game.scan.foundHintLoaded')
+      : t(`game.scan.${view}Hint`)
 
   return (
     <div
@@ -94,6 +91,17 @@ export function GameRoomScan({
               <ScanLine className='size-4' />
             )}
             {view === 'found' ? t('game.scan.rescan') : t('game.scan.scan')}
+          </Button>
+        ) : null}
+        {view === 'noStatus' && !scanning ? (
+          <Button
+            size='sm'
+            variant='outline'
+            className='max-sm:w-full'
+            onClick={roomScan.checkAgain}
+          >
+            <RefreshCw className='size-4' />
+            {t('game.scan.checkAgain')}
           </Button>
         ) : null}
         {showGuide ? (

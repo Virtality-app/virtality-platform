@@ -61,7 +61,7 @@ describe('useWaitingRoomRescan', () => {
     const { result, rerender, startScan } = setup('loaded')
     act(() => result.current.requestScan())
     act(() => result.current.confirm())
-    rerender({ status: 'idle', view: 'unknown' })
+    rerender({ status: 'idle', view: 'noHeadset' })
     expect(startScan).not.toHaveBeenCalled()
   })
 })

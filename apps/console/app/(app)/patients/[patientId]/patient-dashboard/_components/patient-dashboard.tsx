@@ -18,6 +18,7 @@ import { GamePanel } from './game-panel'
 import { ImmersiveVideoPanel } from './immersive-video-panel'
 import { PatientDashboardVideoDialogs } from './patient-dashboard-video-dialogs'
 import { RoomScanTour } from '@/components/room-scan-tour/room-scan-tour'
+import { RoomScanErrorDialog } from './room-scan-error-dialog'
 import {
   dashboardChartClassName,
   dashboardExerciseListClassName,
@@ -69,6 +70,7 @@ const PatientDashboard = () => {
         <SessionDialog />
         <PatientDashboardVideoDialogs />
         <RoomScanTour />
+        <RoomScanErrorDialog />
         <ExerciseLibraryProvider>
           <QuickStartDialog />
         </ExerciseLibraryProvider>

@@ -121,13 +121,15 @@ describe('GamePanel', () => {
 
   it('shows the room scan for a game that needs one', () => {
     show({})
-    expect(screen.getByText('Room scan: unknown')).toBeInTheDocument()
+    expect(screen.getByText('Checking the room scan…')).toBeInTheDocument()
   })
 
   it('leaves the room scan out for a game that does not need one', () => {
     const game = { ...plankGame, needsRoomScan: false }
     show({}, { selectedGame: game })
-    expect(screen.queryByText('Room scan: unknown')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Checking the room scan…'),
+    ).not.toBeInTheDocument()
   })
 
   it('asks to go back to the waiting room before a rescan with a game loaded', () => {

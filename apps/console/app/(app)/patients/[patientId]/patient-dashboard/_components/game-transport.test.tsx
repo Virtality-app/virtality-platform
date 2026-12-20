@@ -39,6 +39,21 @@ describe('GameTransport', () => {
     expect(onLoad).not.toHaveBeenCalled()
   })
 
+  it('says it is checking the room instead of Load while the headset answers', () => {
+    render(
+      <GameTransport
+        status='idle'
+        loadEnabled
+        checking
+        onLoad={vi.fn()}
+        onUnload={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Checking room…' }),
+    ).toBeDisabled()
+  })
+
   describe('while the chosen game waits for a room scan', () => {
     const scan = (over: Partial<GameScanAction> = {}): GameScanAction => ({
       starting: false,

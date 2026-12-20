@@ -32,15 +32,8 @@ export type RoomScanSnapshot = {
   scanning: boolean
 }
 
-/**
- * Why the tour went back to `press`: Space Setup closed without a scan, or
- * the headset never opened it (refused or did not answer).
- */
-export type RoomScanTourRetry = 'noScan' | 'notStarted'
-
 export type RoomScanTourRun = {
   step: RoomScanTourStep
-  retry: RoomScanTourRetry | null
 }
 
 const afterPress = (hasVideo: boolean): RoomScanTourStep =>
@@ -53,14 +46,14 @@ export function roomScanTourStart(
 ): RoomScanTourRun {
   return {
     step: scan.starting || scan.scanning ? afterPress(hasVideo) : 'press',
-    retry: null,
   }
 }
 
 /**
  * The tour's next state when the headset's room scan changes from `prev` to
  * `next`. Steps 1 to 3 jump to `ready` as soon as a scan is in; a scan that
- * stops without one sends the tour back to `press`.
+ * stops without one (Space Setup closed, or the headset never opened it)
+ * sends the tour back to `press`, while the room scan dialog says why.
  */
 export function advanceRoomScanTour(
   run: RoomScanTourRun,
@@ -71,20 +64,14 @@ export function advanceRoomScanTour(
   if (run.step === 'ready') return run
 
   const busy = next.starting || next.scanning
-  if (!busy && next.view === 'found') return { step: 'ready', retry: null }
+  if (!busy && next.view === 'found') return { step: 'ready' }
 
   if (run.step === 'press') {
-    return busy ? { step: afterPress(hasVideo), retry: null } : run
+    return busy ? { step: afterPress(hasVideo) } : run
   }
 
   const wasBusy = prev.starting || prev.scanning
-  if (wasBusy && !busy) {
-    return {
-      step: 'press',
-      retry: prev.scanning ? 'noScan' : 'notStarted',
-    }
-  }
-  return run
+  return wasBusy && !busy ? { step: 'press' } : run
 }
 
 /** Next on the video step. */

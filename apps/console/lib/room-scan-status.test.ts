@@ -13,28 +13,34 @@ const status = (
 
 describe('roomScanView', () => {
   it.each([
-    ['no answer', null, 'unknown'],
     ['a scan', status(true, true), 'found'],
     ['no scan', status(true, false), 'missing'],
     ['no room access', status(false, null), 'missing'],
-    ['access but no scan answer', status(true, null), 'unknown'],
+    ['access but no scan answer', status(true, null), 'noStatus'],
   ] as const)('%s reads as %s', (_, value, view) => {
     expect(roomScanView(value)).toBe(view)
+  })
+
+  it('says why there is no answer yet', () => {
+    expect(roomScanView(null)).toBe('checking')
+    expect(roomScanView(null, 'noHeadset')).toBe('noHeadset')
+    expect(roomScanView(null, 'noStatus')).toBe('noStatus')
   })
 })
 
 describe('isLoadBlockedByRoomScan', () => {
-  it('blocks a game that needs a scan when the headset has none', () => {
-    expect(isLoadBlockedByRoomScan(true, status(true, false))).toBe(true)
-    expect(isLoadBlockedByRoomScan(true, status(false, null))).toBe(true)
+  it('blocks a game that needs a scan while there is none or it is checking', () => {
+    expect(isLoadBlockedByRoomScan(true, 'missing')).toBe(true)
+    expect(isLoadBlockedByRoomScan(true, 'checking')).toBe(true)
   })
 
-  it('does not block when the status is unknown', () => {
-    expect(isLoadBlockedByRoomScan(true, null)).toBe(false)
+  it('does not block when the headset never answered', () => {
+    expect(isLoadBlockedByRoomScan(true, 'noStatus')).toBe(false)
+    expect(isLoadBlockedByRoomScan(true, 'found')).toBe(false)
   })
 
   it('never blocks a game that does not need a scan', () => {
-    expect(isLoadBlockedByRoomScan(false, status(true, false))).toBe(false)
+    expect(isLoadBlockedByRoomScan(false, 'missing')).toBe(false)
   })
 })
 

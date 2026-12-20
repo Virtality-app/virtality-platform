@@ -66,6 +66,7 @@ const ControlPanel = ({
     gameLoadEnabled,
     gameScan,
     gameLoadBlockedReason,
+    gameLoadChecking,
     loadGame,
     unloadGame,
     gamePaused,
@@ -133,6 +134,7 @@ const ControlPanel = ({
               className='max-sm:w-full'
               status={gameStatus}
               loadEnabled={gameLoadEnabled && !frozen}
+              checking={gameLoadChecking}
               loadHintId={gameLoadHint ? GAME_LOAD_HINT_ID : undefined}
               scan={
                 gameScan

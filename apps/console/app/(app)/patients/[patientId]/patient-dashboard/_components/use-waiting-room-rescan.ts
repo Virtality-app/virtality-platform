@@ -26,8 +26,8 @@ export function useWaitingRoomRescan({
   useEffect(() => {
     if (!scanAfterUnloadRef.current || status !== 'idle') return
     scanAfterUnloadRef.current = false
-    // An unknown status means the headset left: there is nothing to scan with.
-    if (roomScan.view !== 'unknown') roomScan.startScan()
+    // The headset left: there is nothing to scan with.
+    if (roomScan.view !== 'noHeadset') roomScan.startScan()
   }, [status, roomScan])
 
   const requestScan = () => {

@@ -16,10 +16,7 @@ const starting: RoomScanSnapshot = { ...missing, starting: true }
 const scanning: RoomScanSnapshot = { ...missing, scanning: true }
 const found: RoomScanSnapshot = { ...missing, view: 'found' }
 
-const at = (step: RoomScanTourRun['step']): RoomScanTourRun => ({
-  step,
-  retry: null,
-})
+const at = (step: RoomScanTourRun['step']): RoomScanTourRun => ({ step })
 
 describe('roomScanTourStart', () => {
   it('starts at Scan room when nothing is under way', () => {
@@ -58,26 +55,14 @@ describe('advanceRoomScanTour', () => {
 
   it('goes back to Scan room when Space Setup closes without a scan', () => {
     expect(advanceRoomScanTour(at('headset'), scanning, missing, true)).toEqual(
-      { step: 'press', retry: 'noScan' },
+      at('press'),
     )
   })
 
   it('goes back to Scan room when the headset never opens Space Setup', () => {
-    expect(advanceRoomScanTour(at('video'), starting, missing, true)).toEqual({
-      step: 'press',
-      retry: 'notStarted',
-    })
-  })
-
-  it('clears the retry note once the physio presses Scan room again', () => {
-    expect(
-      advanceRoomScanTour(
-        { step: 'press', retry: 'noScan' },
-        missing,
-        starting,
-        true,
-      ),
-    ).toEqual(at('video'))
+    expect(advanceRoomScanTour(at('video'), starting, missing, true)).toEqual(
+      at('press'),
+    )
   })
 
   it('stays ready', () => {
