@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseGameLoadFailedPayload,
   parseGameLoadPayload,
+  parseGameSetupStepPayload,
   parseGameStatePayload,
   parseSpaceSetupStartAckPayload,
   parseSpaceStatusPayload,
@@ -95,6 +96,7 @@ describe('game payload parsers', () => {
       currentRunNumber: 3,
       runs: [roundEnd],
       paused: false,
+      setupStep: null,
     }
     expect(parseGameStatePayload(JSON.stringify(state))).toEqual(state)
   })
@@ -102,7 +104,13 @@ describe('game payload parsers', () => {
   it('parses onGameState with no game loaded', () => {
     expect(
       parseGameStatePayload({ game: null, currentRunNumber: null, runs: [] }),
-    ).toEqual({ game: null, currentRunNumber: null, runs: [], paused: false })
+    ).toEqual({
+      game: null,
+      currentRunNumber: null,
+      runs: [],
+      paused: false,
+      setupStep: null,
+    })
   })
 
   it('rejects onGameState with a broken run', () => {
@@ -123,12 +131,46 @@ describe('game payload parsers', () => {
     }
     expect(parseGameStatePayload({ ...state, paused: true })?.paused).toBe(true)
     expect(parseGameStatePayload(state)?.paused).toBe(false)
-    // As headset build 0.1.19 sends it, with a field the console ignores.
+    // As headset build 0.1.19 sends it.
     expect(
       parseGameStatePayload(
         '{"game":null,"currentRunNumber":null,"runs":[],"setupStep":null,"paused":false}',
       ),
-    ).toEqual({ game: null, currentRunNumber: null, runs: [], paused: false })
+    ).toEqual({
+      game: null,
+      currentRunNumber: null,
+      runs: [],
+      paused: false,
+      setupStep: null,
+    })
+  })
+
+  it('reads setupStep from onGameState, and no step when a build leaves it out', () => {
+    const state = {
+      game: 'PlankObjectCatcher',
+      currentRunNumber: null,
+      runs: [],
+    }
+    expect(
+      parseGameStatePayload({ ...state, setupStep: 'takePosition' })?.setupStep,
+    ).toBe('takePosition')
+    expect(parseGameStatePayload(state)?.setupStep).toBeNull()
+    // A malformed step doesn't cost the rest of the state.
+    expect(parseGameStatePayload({ ...state, setupStep: 42 })?.game).toBe(
+      'PlankObjectCatcher',
+    )
+  })
+
+  it('parses onGameSetupStep, including a step this console does not know', () => {
+    expect(parseGameSetupStepPayload('{"step":"tutorial"}')).toEqual({
+      step: 'tutorial',
+    })
+    expect(parseGameSetupStepPayload({ step: 'calibrate' })).toEqual({
+      step: 'calibrate',
+    })
+    expect(parseGameSetupStepPayload({ step: '' })).toBeNull()
+    expect(parseGameSetupStepPayload({})).toBeNull()
+    expect(parseGameSetupStepPayload('not json')).toBeNull()
   })
 
   it('parses spaceStatus', () => {

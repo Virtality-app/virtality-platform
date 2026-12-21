@@ -69,6 +69,15 @@ Agreed with the VR team on #462 (CORE-453); the platform work is #480 (CORE-469)
 | ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | headset → console | `onGameLoadFailed` | adds `problem?: 'noRoomAccess' \| 'roomLoadFailed' \| 'noScan' \| 'outsideScannedRoom' \| 'noClearFloor'`, with `roomNotUsable` only |
 
+## Amendment: setup steps
+
+18. **The headset says which setup step the patient is in.** While a game is loaded and no run is in progress, the headset sends `onGameSetupStep { step }` as each step begins. Plank Object Catcher sends `tutorial`, then `takePosition`, and `takePosition` again after each run. The step is over when the next run starts (`onRoundStart`). `step` is any non-empty string, so a step the console doesn't know still parses. `onGameState` carries the current step as `setupStep`, `null` during a run or when a build leaves it out. The relay forwards it and `@virtality/shared` parses it (`parseGameSetupStepPayload`, `parseGameStatePayload`). The console does not use it yet: the Games card still reads "Getting ready" and "Between runs".
+
+| Direction         | Event             | Payload                          |
+| ----------------- | ----------------- | -------------------------------- |
+| headset → console | `onGameSetupStep` | `{ step: string }`               |
+| headset → console | `onGameState`     | adds `setupStep: string \| null` |
+
 ## Considered Options
 
 | Alternative                                                                      | Why rejected                                                                                                                                                                      |

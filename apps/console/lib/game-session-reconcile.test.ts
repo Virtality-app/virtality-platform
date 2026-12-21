@@ -37,12 +37,14 @@ const loaded = (runs: GameRunEndPayload[] = [], currentRunNumber = null) => ({
   currentRunNumber,
   runs,
   paused: false,
+  setupStep: null,
 })
 const nothingLoaded = {
   game: null,
   currentRunNumber: null,
   runs: [],
   paused: false,
+  setupStep: null,
 }
 
 describe('decideGameReconcile', () => {

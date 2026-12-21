@@ -373,15 +373,21 @@ describe('game', () => {
     const headset = createSimulatedHeadset(options)
     expect(headset.handle(GAME_EVENT.Load, load)).toEqual<Emit[]>([
       { event: GAME_EVENT.LoadAck },
+      jsonEmitted(GAME_EVENT.SetupStep, { step: 'tutorial' }),
     ])
 
     const emits = collect(headset, 0, 1150, 50)
     expect(emits.map((emit) => emit.event)).toEqual([
+      GAME_EVENT.SetupStep,
       GAME_EVENT.RoundStart,
       GAME_EVENT.RoundEnd,
+      GAME_EVENT.SetupStep,
     ])
-    expect(JSON.parse(emits[0]!.payload as string)).toEqual({ runNumber: 1 })
-    expect(JSON.parse(emits[1]!.payload as string)).toMatchObject({
+    expect(JSON.parse(emits[0]!.payload as string)).toEqual({
+      step: 'takePosition',
+    })
+    expect(JSON.parse(emits[1]!.payload as string)).toEqual({ runNumber: 1 })
+    expect(JSON.parse(emits[2]!.payload as string)).toMatchObject({
       runNumber: 1,
       cutShort: false,
     })
@@ -465,17 +471,23 @@ describe('game', () => {
         currentRunNumber: null,
         runs: [],
         paused: false,
+        setupStep: null,
       }),
     ])
 
     headset.handle(GAME_EVENT.Load, load)
+    const state = () =>
+      JSON.parse(headset.handle(GAME_EVENT.StateRequest)[0]!.payload as string)
+    expect(state()).toMatchObject({ setupStep: 'tutorial' })
     // Run 1 ends at ~1100 ms; run 2 starts at ~1200 ms.
-    collect(headset, 0, 1300, 50)
-    const [state] = headset.handle(GAME_EVENT.StateRequest)
-    expect(JSON.parse(state!.payload as string)).toMatchObject({
+    collect(headset, 0, 1150, 50)
+    expect(state()).toMatchObject({ setupStep: 'takePosition' })
+    collect(headset, 1200, 1300, 50)
+    expect(state()).toMatchObject({
       game: 'PlankObjectCatcher',
       currentRunNumber: 2,
       runs: [{ runNumber: 1, cutShort: false }],
+      setupStep: null,
     })
   })
 
@@ -488,7 +500,9 @@ describe('game', () => {
     headset.handle(GAME_EVENT.Load, load)
 
     const emits = collect(headset, 0, 3500, 50)
+    // The last run allowed ends with no call to take position again.
     expect(emits.map((emit) => emit.event)).toEqual([
+      GAME_EVENT.SetupStep,
       GAME_EVENT.RoundStart,
       GAME_EVENT.RoundEnd,
       GAME_EVENT.End,
@@ -521,6 +535,7 @@ describe('game', () => {
     headset.handle(GAME_EVENT.Load, load)
     // Run 1 starts at 100 ms; 250 ms of it have gone by at the pause.
     expect(collect(headset, 0, 300, 50).map((emit) => emit.event)).toEqual([
+      GAME_EVENT.SetupStep,
       GAME_EVENT.RoundStart,
     ])
 
@@ -532,6 +547,7 @@ describe('game', () => {
     expect(collect(headset, 5050, 5750, 50)).toEqual([])
     expect(collect(headset, 5800, 5800, 50).map((emit) => emit.event)).toEqual([
       GAME_EVENT.RoundEnd,
+      GAME_EVENT.SetupStep,
     ])
   })
 
@@ -611,7 +627,10 @@ describe('room scan', () => {
         game: 'PlankObjectCatcher',
         language: 'English',
       }),
-    ).toEqual([{ event: GAME_EVENT.LoadAck }])
+    ).toEqual([
+      { event: GAME_EVENT.LoadAck },
+      jsonEmitted(GAME_EVENT.SetupStep, { step: 'tutorial' }),
+    ])
   })
 
   it('refuses to scan outside the waiting room: a program or a loaded game', () => {

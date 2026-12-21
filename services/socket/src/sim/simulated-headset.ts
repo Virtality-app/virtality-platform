@@ -10,6 +10,7 @@ import {
   type GameRoomProblem,
   type GameRunEndPayload,
   type GameRunStartPayload,
+  type GameSetupStep,
   type GameStatePayload,
   type SpaceSetupStartAckPayload,
   type SpaceStatusPayload,
@@ -171,6 +172,8 @@ type GameState = {
   paused: boolean
   /** When the pause began, set by the first tick after it. */
   pausedAt: number | null
+  /** The last `onGameSetupStep` sent; `null` while a run is in progress. */
+  setupStep: GameSetupStep | null
 }
 
 function isProgramStart(
@@ -578,8 +581,9 @@ export function createSimulatedHeadset(
           idleSince: null,
           paused: false,
           pausedAt: null,
+          setupStep: 'tutorial',
         }
-        return [{ event: GAME_EVENT.LoadAck }]
+        return [{ event: GAME_EVENT.LoadAck }, setupStep('tutorial')]
       }
       case GAME_EVENT.StateRequest:
         return [
@@ -589,6 +593,7 @@ export function createSimulatedHeadset(
               game?.runStartedAt != null ? game.runsStarted : null,
             runs: game?.runs ?? [],
             paused: game?.paused ?? false,
+            setupStep: game?.setupStep ?? null,
           } satisfies GameStatePayload),
         ]
       // A toggle, like `programPause`. With no game loaded there is nothing
@@ -643,15 +648,17 @@ export function createSimulatedHeadset(
     if (game.runsStarted >= gameRunLimit && game.runStartedAt === null) {
       return []
     }
+    // The tutorial is over: wait for the patient to take position.
     if (game.nextStartAt === null && game.runStartedAt === null) {
       game.nextStartAt = now + gameRunStartDelayMs
-      return []
+      return [setupStep('takePosition')]
     }
     if (game.runStartedAt === null) {
       if (game.nextStartAt === null || now < game.nextStartAt) return []
       game.runsStarted++
       game.runStartedAt = now
       game.nextStartAt = null
+      game.setupStep = null
       return [
         jsonEmit(GAME_EVENT.RoundStart, {
           runNumber: game.runsStarted,
@@ -665,7 +672,16 @@ export function createSimulatedHeadset(
     game.nextStartAt = now + gameRunStartDelayMs
     game.idleSince = now
     game.runs.push(results)
-    return [jsonEmit(GAME_EVENT.RoundEnd, results)]
+    if (game.runsStarted >= gameRunLimit) {
+      return [jsonEmit(GAME_EVENT.RoundEnd, results)]
+    }
+    return [jsonEmit(GAME_EVENT.RoundEnd, results), setupStep('takePosition')]
+  }
+
+  /** Sends `onGameSetupStep` and keeps the step for `onGameState`. */
+  function setupStep(step: GameSetupStep): Emit {
+    if (game) game.setupStep = step
+    return jsonEmit(GAME_EVENT.SetupStep, { step })
   }
 
   // ── Public API ───────────────────────────────────────────────────────────

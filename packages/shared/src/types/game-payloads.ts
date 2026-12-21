@@ -5,6 +5,7 @@ import type {
   GameStatePayload,
   GameRunEndPayload,
   GameRunStartPayload,
+  GameSetupStepPayload,
   SpaceSetupStartAckPayload,
   SpaceStatusPayload,
 } from './socket-events.js'
@@ -52,6 +53,17 @@ export const GameStatePayloadSchema = z.object({
   runs: z.array(GameRunEndPayloadSchema),
   // Older headset builds leave it out: not paused.
   paused: z.boolean().default(false),
+  // Builds before 0.1.19 leave it out: no step.
+  setupStep: z
+    .string()
+    .min(1)
+    .nullish()
+    .transform((value) => value ?? null)
+    .catch(null),
+})
+
+export const GameSetupStepPayloadSchema = z.object({
+  step: z.string().min(1),
 })
 
 /**
@@ -115,6 +127,12 @@ export function parseGameLoadFailedPayload(
 
 export function parseGameStatePayload(raw: unknown): GameStatePayload | null {
   return parseWith(GameStatePayloadSchema, raw)
+}
+
+export function parseGameSetupStepPayload(
+  raw: unknown,
+): GameSetupStepPayload | null {
+  return parseWith(GameSetupStepPayloadSchema, raw)
 }
 
 export function parseSpaceStatusPayload(

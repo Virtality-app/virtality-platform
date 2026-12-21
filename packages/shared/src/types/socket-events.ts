@@ -99,6 +99,12 @@ export const GAME_EVENT = {
   Pause: 'onGamePause',
   /** Headset → console, no payload: the pause or resume took effect. */
   PauseAck: 'onGamePauseAck',
+  /**
+   * Headset → console, payload `GameSetupStepPayload`: what the patient is
+   * doing while no run is in progress. Relayed and parsed; the console does
+   * not show it yet.
+   */
+  SetupStep: 'onGameSetupStep',
   OnHit: 'onHit',
 } as const
 
@@ -238,6 +244,7 @@ export const GAME_RELAY: RelayEventMap = {
   State: { name: GAME_EVENT.State, payload: true },
   Pause: { name: GAME_EVENT.Pause, payload: false },
   PauseAck: { name: GAME_EVENT.PauseAck, payload: false },
+  SetupStep: { name: GAME_EVENT.SetupStep, payload: true },
 } as const satisfies Record<GameEventKey, RelayEntry>
 
 export const SPACE_RELAY = {
@@ -402,13 +409,35 @@ export type GameLoadFailedPayload = {
  * `currentRunNumber` is the run in progress. `runs` holds every run finished
  * since the load, so the console can save the ones it missed; saving a run
  * twice is safe. `paused`: the game is paused (`onGamePause`); a build that
- * leaves it out counts as not paused.
+ * leaves it out counts as not paused. `setupStep`: the last
+ * `onGameSetupStep` while a game is loaded and no run is in progress, else
+ * `null` (also when a build leaves it out).
  */
 export type GameStatePayload = {
   game: string | null
   currentRunNumber: number | null
   runs: GameRunEndPayload[]
   paused: boolean
+  setupStep: GameSetupStep | null
+}
+
+/**
+ * The setup steps Plank Object Catcher sends, each as it begins: `tutorial`,
+ * then `takePosition`, and `takePosition` again after each run. The wire
+ * carries any string, so a step this console doesn't know still parses.
+ */
+export const GAME_SETUP_STEPS = ['tutorial', 'takePosition'] as const
+
+export type KnownGameSetupStep = (typeof GAME_SETUP_STEPS)[number]
+
+export type GameSetupStep = KnownGameSetupStep | (string & {})
+
+/**
+ * `onGameSetupStep`, headset → console. Sent as each step begins; the step
+ * is over when the next run starts (`onRoundStart`).
+ */
+export type GameSetupStepPayload = {
+  step: GameSetupStep
 }
 
 /**
@@ -637,6 +666,7 @@ export type GameEventPayloads = {
   State: [payload: GameStatePayload]
   Pause: []
   PauseAck: []
+  SetupStep: [payload: GameSetupStepPayload]
 }
 
 export type SpaceEventPayloads = {
