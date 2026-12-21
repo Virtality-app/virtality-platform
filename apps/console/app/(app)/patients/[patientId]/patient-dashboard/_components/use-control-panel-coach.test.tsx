@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => {
     headsetPresent: true,
     canLaunchVr: true,
     entitlementPending: false,
+    gameStatus: 'idle',
   }
 })
 
@@ -82,7 +83,12 @@ vi.mock('@/context/game-session-context', () => ({
     load: vi.fn(),
     unload: vi.fn(),
     togglePause: vi.fn(),
-    state: { status: 'idle', gameKey: null, currentRunNumber: null, runs: [] },
+    state: {
+      status: mocks.gameStatus,
+      gameKey: null,
+      currentRunNumber: null,
+      runs: [],
+    },
   }),
 }))
 vi.mock('@/context/immersive-video-session-context', () => ({
@@ -128,6 +134,20 @@ beforeEach(() => {
   mocks.headsetPresent = true
   mocks.canLaunchVr = true
   mocks.entitlementPending = false
+  mocks.gameStatus = 'idle'
+})
+
+describe('dashboard mode with a game on the headset', () => {
+  it('moves to Games when a game is picked back up after a reload', () => {
+    mocks.gameStatus = 'loaded'
+    renderHook(useControlPanel)
+    expect(mocks.handler.setSelectedMode).toHaveBeenCalledWith('game')
+  })
+
+  it('leaves the mode alone with no game on the headset', () => {
+    renderHook(useControlPanel)
+    expect(mocks.handler.setSelectedMode).not.toHaveBeenCalled()
+  })
 })
 
 describe('program launch coach setting', () => {

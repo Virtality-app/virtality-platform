@@ -9,14 +9,14 @@ import type { DashboardMode } from '@/types/models'
  */
 export function useRememberedDashboardMode(patientId: string) {
   const store = useStore()
-  const parsedMode = parseDashboardMode(
+  // Games included: a game still loaded on the headset is picked back up
+  // after a reload (ADR 0012), and an idle one reopens the Games card.
+  const rememberedMode = parseDashboardMode(
     useCell('patients', patientId, 'lastDashboardMode'),
   )
-  // A reload never lands in Games: nothing is loaded on the headset then.
-  const rememberedMode = parsedMode === 'game' ? null : parsedMode
 
   const rememberMode = (mode: DashboardMode) => {
-    if (!patientId || mode === 'game') return
+    if (!patientId) return
     store?.setCell('patients', patientId, 'lastDashboardMode', mode)
   }
 

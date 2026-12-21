@@ -53,3 +53,15 @@ export function canEnterGameMode(programState: DashboardProgramState): boolean {
 export function isLeavingGameLocked(status: GameSessionStatus): boolean {
   return isGameSessionActive(status)
 }
+
+/**
+ * A game on the headset belongs in Games mode. After a reload the session is
+ * picked back up whatever mode the page opened in, and the mode selector is
+ * locked while it runs, so the dashboard has to move there itself.
+ */
+export function shouldFollowActiveGame(
+  status: GameSessionStatus,
+  selectedMode: DashboardSelectedMode,
+): boolean {
+  return isGameSessionActive(status) && selectedMode !== 'game'
+}

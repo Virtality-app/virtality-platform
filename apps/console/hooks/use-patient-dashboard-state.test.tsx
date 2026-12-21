@@ -45,6 +45,15 @@ describe('usePatientDashboardState mode restore', () => {
     expect(result.current.state.selectedMode).toBe('immersive')
   })
 
+  it('restores Games mode, so a reload lands back on the Games card', () => {
+    const { result, rerender } = renderHook(() =>
+      usePatientDashboardState(props),
+    )
+    remembered.mode = 'game'
+    rerender()
+    expect(result.current.state.selectedMode).toBe('game')
+  })
+
   it('keeps a mode chosen before the persisted store loads', () => {
     const { result, rerender } = renderHook(() =>
       usePatientDashboardState(props),

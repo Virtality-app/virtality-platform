@@ -47,7 +47,10 @@ import {
 } from '@virtality/shared/types'
 import i18next from '@/i18n/i18next'
 import type { GameAutoLaunchGate } from '@/lib/patient-dashboard-auto-launch'
-import { isLeavingImmersiveLocked } from '@/lib/control-panel-mode'
+import {
+  isLeavingImmersiveLocked,
+  shouldFollowActiveGame,
+} from '@/lib/control-panel-mode'
 import type { GameScanAction } from './game-scan-button'
 import useCoachSettings from './use-coach-settings'
 import { useLaunchIntentFromUrl } from './use-launch-intent-from-url'
@@ -247,6 +250,11 @@ const useControlPanel = () => {
     roomScan,
   } = gameSession
   const gameActive = isGameSessionActive(gameSession.state.status)
+  useEffect(() => {
+    if (shouldFollowActiveGame(gameSession.state.status, selectedMode)) {
+      setSelectedMode('game')
+    }
+  }, [gameSession.state.status, selectedMode, setSelectedMode])
   // A game that needs a room scan waits for one, and for the headset to say
   // whether it has one. A headset that never answered doesn't block: it
   // checks the room again when it loads the game.

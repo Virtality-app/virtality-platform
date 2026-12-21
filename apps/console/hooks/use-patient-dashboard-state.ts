@@ -131,8 +131,8 @@ const usePatientDashboardState = ({
 
   // Restore this patient's last mode once the persisted store has loaded;
   // a patient with no memory yet opens in Exercise mode. The persisted store
-  // can load after a Launch Intent has picked the mode (Games is never
-  // remembered), so a chosen mode wins.
+  // can load after a Launch Intent has picked the mode, so a chosen mode
+  // wins.
   useEffect(() => {
     if (modeChosenRef.current === patientId) return
     dispatch({ type: 'setSelectedMode', payload: rememberedMode ?? 'main' })
