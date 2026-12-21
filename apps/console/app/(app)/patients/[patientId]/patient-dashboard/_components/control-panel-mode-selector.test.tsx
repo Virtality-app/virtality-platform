@@ -1,14 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import ModeSelector from './control-panel-mode-selector'
 import { TooltipProvider } from '@virtality/ui/components/tooltip'
 
@@ -19,13 +11,7 @@ beforeAll(() => {
   HTMLElement.prototype.scrollIntoView ??= () => {}
 })
 
-// These cover the selector with Games on; they are off by default.
-beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_GAMES_ENABLED', 'true')
-})
-
 afterEach(() => {
-  vi.unstubAllEnvs()
   cleanup()
   vi.clearAllMocks()
 })
@@ -49,13 +35,6 @@ function renderSelector(
 }
 
 describe('ModeSelector', () => {
-  it('leaves out the Games option when Games are off', () => {
-    vi.stubEnv('NEXT_PUBLIC_GAMES_ENABLED', 'false')
-    renderSelector()
-    fireEvent.click(screen.getByRole('combobox'))
-    expect(screen.queryByRole('option', { name: 'Games' })).toBeNull()
-  })
-
   it('includes the Immersive Video option', () => {
     renderSelector()
     fireEvent.click(screen.getByRole('combobox'))

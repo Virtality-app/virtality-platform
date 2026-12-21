@@ -1,5 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useStartSessionPicker } from './use-start-session-picker'
 import type { HomeDashboardData } from './use-home-dashboard-data'
 
@@ -41,13 +41,7 @@ const data = {
 
 const game = (id: string) => ({ id, title: id })
 
-// These cover the picker with Games on; they are off by default.
-beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_GAMES_ENABLED', 'true')
-})
-
 afterEach(() => {
-  vi.unstubAllEnvs()
   cleanup()
   mocks.search = new URLSearchParams()
   mocks.row = {}
@@ -145,15 +139,6 @@ describe('useStartSessionPicker first render', () => {
     expect(result.current.selection.patientId).toBe('p1')
     expect(result.current.tab).toBe('game')
     expect(result.current.gamesLoading).toBe(true)
-  })
-
-  it('stays on Programs for a remembered game when Games are off', () => {
-    vi.stubEnv('NEXT_PUBLIC_GAMES_ENABLED', 'false')
-    lastActivityGame()
-    const { result } = renderHook(() => useStartSessionPicker(data))
-
-    expect(result.current.tab).toBe('program')
-    expect(result.current.selection.gameId).toBeNull()
   })
 
   it('goes back to Programs once the game proves unpublished', () => {

@@ -8,7 +8,6 @@ import StartSessionProgramList from './start-session-program-list'
 import StartSessionProgramFooter from './start-session-program-footer'
 import StartSessionGameList from './start-session-game-list'
 import type { StartSessionPicker } from './use-start-session-picker'
-import { resolveGamesEnabled } from '@/lib/games-feature'
 
 /** Step 2: what to run, a program or a game, behind a Programs | Games switch. */
 const StartSessionWhatStep = ({
@@ -27,11 +26,7 @@ const StartSessionWhatStep = ({
       label={t('startSession.what')}
       tourTarget='session-program'
       done={Boolean(selection.programId || selection.gameId)}
-      toolbar={
-        resolveGamesEnabled() ? (
-          <StartSessionWhatTabs tab={tab} onChange={setTab} />
-        ) : undefined
-      }
+      toolbar={<StartSessionWhatTabs tab={tab} onChange={setTab} />}
       footer={
         tab === 'program' ? (
           <StartSessionProgramFooter picker={picker} />
