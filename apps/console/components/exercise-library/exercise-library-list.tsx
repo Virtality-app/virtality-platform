@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useClientT } from '@/i18n/use-client-t'
 import { Separator } from '@virtality/ui/components/separator'
 import { cn } from '@/lib/utils'
@@ -20,6 +21,7 @@ const ExerciseLibraryList = ({
   const { t } = useClientT('shared')
   const list = useExerciseLibraryList()
   const { rows } = list
+  const [playingRowKey, setPlayingRowKey] = useState<string | null>(null)
 
   return (
     <div className={cn('flex max-h-full w-full flex-col border', className)}>
@@ -42,6 +44,10 @@ const ExerciseLibraryList = ({
               index={index}
               isLast={index === rows.length - 1}
               list={list}
+              isVideoPlaying={playingRowKey === row.key}
+              onVideoPlayingChange={(playing) =>
+                setPlayingRowKey(playing ? row.key : null)
+              }
             />
           ))
         ) : (

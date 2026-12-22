@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import type { SegmentRow } from './exercise-library-list-segments'
 import type { ExerciseLibraryListState } from './use-exercise-library-list'
 import ExerciseDescriptionCard from './exercise-description-card'
+import ExerciseVideoThumbnail from './exercise-video-thumbnail'
 import SegmentDirectionToggles from './segment-direction-toggles'
 import SegmentSettings from './segment-settings'
 
@@ -15,6 +16,8 @@ interface ExerciseSegmentRowProps {
   index: number
   isLast: boolean
   list: ExerciseLibraryListState
+  isVideoPlaying: boolean
+  onVideoPlayingChange: (playing: boolean) => void
 }
 
 const ExerciseSegmentRow = ({
@@ -22,6 +25,8 @@ const ExerciseSegmentRow = ({
   index,
   isLast,
   list,
+  isVideoPlaying,
+  onVideoPlayingChange,
 }: ExerciseSegmentRowProps) => {
   return (
     <li
@@ -82,6 +87,13 @@ const ExerciseSegmentRow = ({
               <ChevronDown />
             </Button>
           </div>
+          {row.previewExercise ? (
+            <ExerciseVideoThumbnail
+              exercise={row.previewExercise}
+              isPlaying={isVideoPlaying}
+              onPlayingChange={onVideoPlayingChange}
+            />
+          ) : null}
           <div className='flex-1'>
             <SegmentSettings
               row={row}

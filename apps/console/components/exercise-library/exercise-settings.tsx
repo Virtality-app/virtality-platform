@@ -191,8 +191,9 @@ const ExerciseSettings = ({
   return (
     <div
       className={cn(
-        'space-y-2',
-        orientation === 'horizontal' && 'flex justify-between max-lg:flex-wrap',
+        orientation === 'horizontal'
+          ? 'flex flex-wrap items-center gap-x-5 gap-y-2'
+          : 'space-y-2',
       )}
     >
       <div className='flex items-center gap-2'>

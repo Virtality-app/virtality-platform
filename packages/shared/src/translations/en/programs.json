@@ -40,11 +40,6 @@
     "selectPrompt": "Select a starter template to preview its exercises.",
     "continue": "Continue to editor"
   },
-  "preview": {
-    "thumbnailAlt": "{{name}} thumbnail",
-    "play": "Play preview video",
-    "pause": "Pause preview video"
-  },
   "editor": {
     "createTitle": "Create program",
     "finalizeTitle": "Finalize program from template",
