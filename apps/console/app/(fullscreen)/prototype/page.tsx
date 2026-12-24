@@ -7,8 +7,8 @@ import PrototypeApp from './_components/prototype-app'
 export default async function PrototypePage({
   searchParams,
 }: {
-  searchParams: Promise<{ patient?: string }>
+  searchParams: Promise<{ patient?: string; session?: string }>
 }) {
-  const { patient } = await searchParams
-  return <PrototypeApp patientId={patient} />
+  const { patient, session } = await searchParams
+  return <PrototypeApp patientId={patient} sessionId={session} />
 }

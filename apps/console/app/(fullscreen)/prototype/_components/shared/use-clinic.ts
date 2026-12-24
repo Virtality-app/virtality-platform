@@ -102,6 +102,7 @@ export function useClinic() {
     people,
     byKind,
     history,
+    finished,
     historyOf: (id: string) => history.filter((h) => h.patientId === id),
     /** What Start is pre-filled with: last time's, else the first program. */
     suggest: (id: string | undefined): Activity | undefined =>

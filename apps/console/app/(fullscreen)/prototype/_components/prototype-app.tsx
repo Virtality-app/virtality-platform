@@ -7,7 +7,13 @@ import PrototypeBar from './shared/prototype-bar'
 import { useClinicContext } from './shared/clinic-context'
 import Sentence from './v1-sentence/sentence'
 
-const PrototypeApp = ({ patientId }: { patientId?: string }) => {
+const PrototypeApp = ({
+  patientId,
+  sessionId,
+}: {
+  patientId?: string
+  sessionId?: string
+}) => {
   const clinic = useClinicContext()
   const [taps, setTaps] = useState({ count: 0, over: false })
 
@@ -33,7 +39,11 @@ const PrototypeApp = ({ patientId }: { patientId?: string }) => {
         {clinic.isLoading ? (
           <Skeleton className='m-10 h-96 rounded-xl' />
         ) : (
-          <Sentence clinic={clinic} startWith={patientId} />
+          <Sentence
+            clinic={clinic}
+            startWith={patientId}
+            openSession={sessionId}
+          />
         )}
       </main>
       <PrototypeBar taps={taps.count} clinic={clinic} />

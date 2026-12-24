@@ -52,7 +52,7 @@ const AccountMenu = ({ className }: { className?: string }) => {
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='min-w-60'>
         <DropdownMenuItem asChild className='h-10 text-base'>
-          <Link href={`/prototype/account/${user.id}`}>
+          <Link href={`/prototype/account`}>
             <UserIcon /> Your profile
           </Link>
         </DropdownMenuItem>
@@ -76,9 +76,7 @@ const AccountMenu = ({ className }: { className?: string }) => {
         <DropdownMenuSeparator />
         {REST.map(({ label, href }) => (
           <DropdownMenuItem key={href} asChild className='h-10 text-base'>
-            <a href={href} target='_blank' rel='noreferrer'>
-              {label}
-            </a>
+            <Link href={href}>{label}</Link>
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

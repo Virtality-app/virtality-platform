@@ -2,16 +2,33 @@
 // visit to a profile.
 'use client'
 
-import { createContext, useContext, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { useClinic, type Clinic } from './use-clinic'
 
 const ClinicContext = createContext<Clinic | null>(null)
 
-export const ClinicProvider = ({ children }: { children: ReactNode }) => (
-  <ClinicContext.Provider value={useClinic()}>
-    {children}
-  </ClinicContext.Provider>
-)
+const never = () => () => {}
+
+export const ClinicProvider = ({ children }: { children: ReactNode }) => {
+  const clinic = useClinic()
+  // Data can be there before the page hydrates, which the server's HTML can't
+  // know, so nothing is drawn on the server.
+  const inBrowser = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  )
+  return (
+    <ClinicContext.Provider value={clinic}>
+      {inBrowser ? children : null}
+    </ClinicContext.Provider>
+  )
+}
 
 export const useClinicContext = (): Clinic => {
   const clinic = useContext(ClinicContext)

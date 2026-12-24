@@ -20,10 +20,13 @@ type Slot = 'who' | 'what' | 'where'
 const Sentence = ({
   clinic,
   startWith,
+  openSession,
 }: {
   clinic: Clinic
   /** The patient whose profile was just open. */
   startWith?: string
+  /** A running session tapped on another page. */
+  openSession?: string
 }) => {
   const [picked, setPicked] = useState<Person | null>(
     () => clinic.people.find((p) => p.id === startWith) ?? null,
@@ -31,7 +34,7 @@ const Sentence = ({
   const [changed, setChanged] = useState<Activity | null>(null)
   const [headsetId, setHeadsetId] = useState<string | null>(null)
   const [slot, setSlot] = useState<Slot | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState(openSession ?? null)
 
   const inSession = clinic.sessions.map((s) => s.patient.id)
   const free = clinic.people.filter((p) => !inSession.includes(p.id))
