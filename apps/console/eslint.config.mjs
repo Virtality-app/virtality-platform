@@ -10,7 +10,7 @@ const USER_FACING_ATTRIBUTES = [
   'description',
 ]
 
-export default [
+const config = [
   ...nextConfig,
   {
     files: ['**/*.{ts,tsx}'],
@@ -69,3 +69,5 @@ export default [
     },
   },
 ]
+
+export default config

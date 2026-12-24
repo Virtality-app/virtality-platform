@@ -35,7 +35,7 @@ export function useExerciseListActions() {
   const {
     state,
     handler,
-    currExercise,
+    currExercise: currExerciseRef,
     requestDirectExerciseSelection,
     applyCurrentExerciseSettings,
   } = usePatientDashboard()
@@ -51,7 +51,7 @@ export function useExerciseListActions() {
     }
 
     selectedDevice?.events.program.ChangeExercise(exerciseId)
-    currExercise.current = index
+    currExerciseRef.current = index
   }
 
   const applySettings = (index: number) => {
@@ -60,7 +60,7 @@ export function useExerciseListActions() {
     const exercise = exercises[index]
     const { sets, reps } = exercise
 
-    if (currExercise.current === index) {
+    if (currExerciseRef.current === index) {
       applyCurrentExerciseSettings({ reps, sets })
       notify.success({
         key: 'toast.settingsAppliedCurrent',
@@ -98,7 +98,7 @@ export function useExerciseListActions() {
         )
       }
     }
-    if (exercises[currExercise.current]) {
+    if (exercises[currExerciseRef.current]) {
       applyCurrentExerciseSettings({ reps, sets })
     }
     notify.success({

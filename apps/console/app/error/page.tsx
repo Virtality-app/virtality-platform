@@ -1,13 +1,11 @@
 'use client'
 
 import { ErrorDisplay } from '@/components/feedback/error-display'
-import { getWebsiteUrl } from '@virtality/shared/types'
 import { isTrialRedeemWaitlistRedirect } from '@virtality/shared/utils'
 import { useSearchParams } from 'next/navigation'
 import { useEffect } from 'react'
 import { useClientT } from '@/i18n/use-client-t'
-
-const websiteURL = getWebsiteUrl()
+import { WAITLIST_URL } from '@/lib/waitlist-url'
 
 const ErrorPage = () => {
   const { t } = useClientT('home')
@@ -15,7 +13,7 @@ const ErrorPage = () => {
 
   useEffect(() => {
     if (isTrialRedeemWaitlistRedirect(message)) {
-      window.location.assign(`${websiteURL}/waitlist`)
+      window.location.assign(WAITLIST_URL)
     }
   }, [message])
 

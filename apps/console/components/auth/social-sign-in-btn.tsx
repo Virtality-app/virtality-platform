@@ -2,7 +2,6 @@
 import { SiGoogle, SiGoogleHex } from '@icons-pack/react-simple-icons'
 import { authClient } from '@/auth-client'
 import { Button } from '@virtality/ui/components/button'
-import { getWebsiteUrl } from '@virtality/shared/types'
 import { isTrialRedeemWaitlistRedirect } from '@virtality/shared/utils'
 import { useCallback, useState } from 'react'
 import useTimeout from '@/hooks/use-timeout'
@@ -14,13 +13,12 @@ import {
   toSocialSignInCallbackUrl,
 } from '@/lib/sign-in-redirect'
 import { useClientT } from '@/i18n/use-client-t'
+import { WAITLIST_URL } from '@/lib/waitlist-url'
 
 interface SocialSignInButtonProps {
   testerCode?: string
   postLoginPath?: string
 }
-
-const websiteURL = getWebsiteUrl()
 
 const SocialSignInButton = ({
   testerCode,
@@ -53,7 +51,7 @@ const SocialSignInButton = ({
         },
         onError(context) {
           if (isTrialRedeemWaitlistRedirect(context.error.message)) {
-            window.location.assign(`${websiteURL}/waitlist`)
+            window.location.assign(WAITLIST_URL)
             return
           }
           setError(context.error.message)

@@ -1,6 +1,11 @@
 import type { LegalDocument } from '@/lib/legal-documents'
 import { ExternalLink } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
+
+/** Pixel size of every rendered page image (US Letter). */
+const PAGE_WIDTH = 1224
+const PAGE_HEIGHT = 1584
 
 const LegalPdfViewer = ({ title, pdfPath, pageImages }: LegalDocument) => {
   return (
@@ -28,11 +33,14 @@ const LegalPdfViewer = ({ title, pdfPath, pageImages }: LegalDocument) => {
         >
           <div className='mx-auto flex max-w-4xl flex-col gap-4'>
             {pageImages.map((pageImage, index) => (
-              <img
+              <Image
                 key={pageImage}
                 src={pageImage}
                 alt={`${title} page ${index + 1}`}
-                className='w-full rounded-sm bg-white shadow-sm'
+                width={PAGE_WIDTH}
+                height={PAGE_HEIGHT}
+                sizes='(min-width: 896px) 896px, 100vw'
+                className='h-auto w-full rounded-sm bg-white shadow-sm'
                 loading={index === 0 ? 'eager' : 'lazy'}
               />
             ))}

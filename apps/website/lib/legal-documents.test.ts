@@ -66,7 +66,7 @@ describe('legal documents (PRD 132)', () => {
     const viewer = readWebsiteFile('components/shared/legal-pdf-viewer.tsx')
 
     expect(viewer).toMatch(/pageImages\.map/)
-    expect(viewer).toMatch(/<img/)
+    expect(viewer).toMatch(/<Image/)
     expect(viewer).toMatch(/src=\{pageImage\}/)
     expect(viewer).not.toMatch(/<object/)
     expect(viewer).not.toMatch(/<iframe/)

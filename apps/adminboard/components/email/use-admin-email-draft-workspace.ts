@@ -70,6 +70,8 @@ export const useAdminEmailDraftWorkspace = ({
     draftForm.reset(toDraftFormState(draft))
     setPreviewOpen(false)
     setArchiveOpen(false)
+    // Reset only for another draft or a newer save, not for every refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.id, savedAt])
 
   const previewQueryDraftId = getAdminEmailDraftPreviewQueryDraftId({

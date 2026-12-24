@@ -100,6 +100,9 @@ const ReusableProgramFormView = ({
     defaultValues: { name: suggestedName },
   })
 
+  const templateId =
+    editorSource.kind === 'template' ? editorSource.template.id : null
+
   useEffect(() => {
     if (editorSource.kind !== 'template' || !exercises) return
 
@@ -116,10 +119,7 @@ const ReusableProgramFormView = ({
     )
     // Seed once when the template editor opens; catalog/template identity only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    editorSource.kind === 'template' ? editorSource.template.id : null,
-    exercises,
-  ])
+  }, [templateId, exercises])
 
   const onSubmit = async (values: ReusableProgramForm) => {
     const submitCheck = canSubmitReusableProgram(

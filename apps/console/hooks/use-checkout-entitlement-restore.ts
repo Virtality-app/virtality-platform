@@ -24,7 +24,7 @@ export type CheckoutEntitlementRestoreState = {
  */
 export function useCheckoutEntitlementRestore(): CheckoutEntitlementRestoreState {
   const { data: session } = authClient.useSession()
-  const query = useEntitlementStanding()
+  const { data: standing, isPending, refetch } = useEntitlementStanding()
   const [restoreStartedAtMs] = useState(() => Date.now())
   const [timedOut, setTimedOut] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -38,13 +38,13 @@ export function useCheckoutEntitlementRestore(): CheckoutEntitlementRestoreState
   }, [])
 
   const { entitled } = projectLiveEntitlementStanding({
-    standing: query.data,
+    standing,
     now: nowMs,
     role: session?.user?.role,
   })
 
   useEffect(() => {
-    if (query.isPending) return
+    if (isPending) return
     if (entitled) return
 
     const tick = () => {
@@ -58,7 +58,7 @@ export function useCheckoutEntitlementRestore(): CheckoutEntitlementRestoreState
         setTimedOut(true)
         return
       }
-      void query.refetch()
+      void refetch()
     }
 
     const pollId = window.setInterval(
@@ -74,12 +74,12 @@ export function useCheckoutEntitlementRestore(): CheckoutEntitlementRestoreState
       window.clearInterval(pollId)
       window.clearTimeout(stopId)
     }
-  }, [entitled, query.isPending, query.refetch, restoreStartedAtMs])
+  }, [entitled, isPending, refetch, restoreStartedAtMs])
 
   return {
     entitled,
-    isStandingPending: query.isPending,
-    isActivating: !query.isPending && !entitled && !timedOut,
+    isStandingPending: isPending,
+    isActivating: !isPending && !entitled && !timedOut,
     timedOut: timedOut && !entitled,
   }
 }

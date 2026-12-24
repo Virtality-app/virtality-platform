@@ -76,7 +76,6 @@ const Editor = ({
 
     quill.on(Quill.events.TEXT_CHANGE, (...args) => {
       onChange(quill.getText().replace(/\r?\n/g, ''))
-      deltasRef = quill.getContents()
       onTextChangeRef.current?.(...args)
     })
 

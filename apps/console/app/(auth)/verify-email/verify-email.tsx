@@ -48,7 +48,7 @@ const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
   const [isResending, setIsResending] = useState(false)
 
   const { data: isVerified } = useIsUserVerified({ email })
-  const entitlementStanding = useEntitlementStanding()
+  const { refetch: refetchStanding } = useEntitlementStanding()
 
   useEffect(() => {
     if (!remainingTime && !notSent) setVerificationCookie()
@@ -57,7 +57,7 @@ const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
 
   useEffect(() => {
     if (isVerified) {
-      void entitlementStanding.refetch()
+      void refetchStanding()
       posthog.reloadFeatureFlags()
       router.push('/')
       return
@@ -69,7 +69,7 @@ const VerifyEmail = ({ remainingTime }: { remainingTime?: number }) => {
     } else {
       setCanResend(true)
     }
-  }, [countdown, isVerified, router, entitlementStanding.refetch])
+  }, [countdown, isVerified, router, refetchStanding])
 
   const setVerificationCookie = () => {
     const now = Date.now()

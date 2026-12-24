@@ -23,7 +23,6 @@ import { Input } from '@virtality/ui/components/input'
 import {
   VERIFICATION_EMAIL_NOT_SENT,
   getConsoleUrl,
-  getWebsiteUrl,
 } from '@virtality/shared/types'
 import { isTrialRedeemWaitlistRedirect } from '@virtality/shared/utils'
 import {
@@ -33,9 +32,9 @@ import {
 import { Trans } from 'react-i18next'
 import { useClientT } from '@/i18n/use-client-t'
 import { verifyEmailHref } from '@/lib/verify-email-href'
+import { WAITLIST_URL } from '@/lib/waitlist-url'
 
 const baseURL = getConsoleUrl()
-const websiteURL = getWebsiteUrl()
 
 const SignUp = () => {
   const router = useRouter()
@@ -72,7 +71,7 @@ const SignUp = () => {
       return
     }
     if (isTrialRedeemWaitlistRedirect(error?.message)) {
-      window.location.assign(`${websiteURL}/waitlist`)
+      window.location.assign(WAITLIST_URL)
       return
     }
     if (error?.message) setSubmitError(error.message)

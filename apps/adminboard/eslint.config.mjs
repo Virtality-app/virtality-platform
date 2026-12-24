@@ -7,7 +7,7 @@ const RAW_PALETTE =
 const RAW_PALETTE_MESSAGE =
   'Use a colour token from DESIGN.md (for example text-muted-foreground, bg-muted, text-destructive, text-warning) instead of a raw Tailwind palette class.'
 
-export default [
+const config = [
   ...nextConfig,
   {
     files: ['**/*.ts', '**/*.tsx'],
@@ -53,3 +53,5 @@ export default [
     },
   },
 ]
+
+export default config

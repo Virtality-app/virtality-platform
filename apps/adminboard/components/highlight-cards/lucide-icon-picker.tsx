@@ -20,7 +20,7 @@ import {
 } from '@/lib/lucide-icons'
 import { cn } from '@/lib/utils'
 import { ChevronsUpDown } from 'lucide-react'
-import { useMemo, useState, type UIEvent } from 'react'
+import { useMemo, useState, type ReactNode, type UIEvent } from 'react'
 
 /** How many icons to mount per page so opening stays responsive. */
 export const LUCIDE_ICON_PICKER_PAGE_SIZE = 80
@@ -58,7 +58,6 @@ export function LucideIconPicker({
   const [search, setSearch] = useState('')
   const [visibleCount, setVisibleCount] = useState(LUCIDE_ICON_PICKER_PAGE_SIZE)
   const iconNames = useMemo(() => listRenderableLucideIconNames(), [])
-  const SelectedIcon = useMemo(() => resolveLucideIconComponent(value), [value])
 
   const matchedIconNames = useMemo(
     () => filterLucideIconNames(iconNames, search),
@@ -113,11 +112,11 @@ export function LucideIconPicker({
         className='bg-muted flex size-12 shrink-0 items-center justify-center rounded-lg border'
         aria-hidden
       >
-        {SelectedIcon ? (
-          <SelectedIcon className='size-6' />
-        ) : (
-          <span className='text-muted-foreground text-xs'>?</span>
-        )}
+        <LucideIconGlyph
+          name={value}
+          className='size-6'
+          fallback={<span className='text-muted-foreground text-xs'>?</span>}
+        />
       </div>
       {/* modal: lets CommandList scroll under Dialog's RemoveScroll lock */}
       <Popover modal open={open} onOpenChange={handleOpenChange}>
@@ -185,16 +184,26 @@ export function LucideIconPicker({
 export function LucideIconGlyph({
   name,
   className,
+  fallback,
 }: {
   name: string
   className?: string
+  /** Shown when no icon has this name; defaults to a muted square. */
+  fallback?: ReactNode
 }) {
   const Icon = resolveLucideIconComponent(name)
   if (!Icon) {
     return (
-      <span className={cn('bg-muted inline-block size-5 rounded', className)} />
+      fallback ?? (
+        <span
+          className={cn('bg-muted inline-block size-5 rounded', className)}
+        />
+      )
     )
   }
 
+  // Icon is looked up in the Lucide module, not created here, so its identity
+  // is stable across renders.
+  // eslint-disable-next-line react-hooks/static-components
   return <Icon className={cn('size-5', className)} />
 }

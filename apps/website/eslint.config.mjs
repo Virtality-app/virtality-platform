@@ -1,3 +1,5 @@
 import nextConfig from '@virtality/eslint-config/next'
 
-export default [...nextConfig]
+const config = [...nextConfig]
+
+export default config

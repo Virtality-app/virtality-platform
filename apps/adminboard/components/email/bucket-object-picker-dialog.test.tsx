@@ -24,6 +24,7 @@ vi.mock('@virtality/shared/utils', () => ({
 vi.mock('next/image', () => ({
   default: (props: Record<string, unknown>) => {
     const { alt, ...rest } = props
+    // eslint-disable-next-line @next/next/no-img-element -- stands in for next/image
     return <img alt={typeof alt === 'string' ? alt : ''} {...rest} />
   },
 }))

@@ -38,6 +38,16 @@ const config = [
       'react-hooks/set-state-in-effect': 'off',
     },
   },
+  {
+    files: ['**/*.{ts,tsx}'],
+    rules: {
+      // A leading underscore marks an argument that is unused on purpose.
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        { argsIgnorePattern: '^_' },
+      ],
+    },
+  },
 ]
 
 export default config

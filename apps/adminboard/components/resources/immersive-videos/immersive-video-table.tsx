@@ -25,7 +25,7 @@ import {
   usePublishImmersiveVideo,
 } from '@virtality/react-query'
 import { PlusSquare } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { notify } from '@/lib/notify'
 
 const STATE_FILTERS: ImmersiveVideoCatalogState[] = [
@@ -48,7 +48,7 @@ export default function ImmersiveVideoTable() {
   const [dialogRowId, setDialogRowId] = useState<string | null>(null)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [resumeTargetId, setResumeTargetId] = useState<string | null>(null)
-  const resumeInputRef = useRef<HTMLInputElement>(null)
+  const [resumeInput, setResumeInput] = useState<HTMLInputElement | null>(null)
 
   const data = catalog.data ?? []
   const showProgress = data.some((row) => row.state === 'Uploading')
@@ -87,7 +87,7 @@ export default function ImmersiveVideoTable() {
           onUploadFile: (row) => setDialogRowId(row.id),
           onResumeUpload: (row) => {
             setResumeTargetId(row.id)
-            resumeInputRef.current?.click()
+            resumeInput?.click()
           },
           onPublish: (row) => {
             const reason = publishPreconditionLabel(row)
@@ -105,7 +105,7 @@ export default function ImmersiveVideoTable() {
         },
         { showProgress },
       ),
-    [publish, showProgress, upload],
+    [publish, resumeInput, showProgress, upload],
   )
 
   const { table, globalFilter, setGlobalFilter, setColumnFilters } =
@@ -120,7 +120,7 @@ export default function ImmersiveVideoTable() {
   return (
     <div>
       <input
-        ref={resumeInputRef}
+        ref={setResumeInput}
         type='file'
         accept={immersiveVideoAcceptAll()}
         className='hidden'
