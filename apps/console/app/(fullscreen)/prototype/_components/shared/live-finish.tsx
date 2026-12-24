@@ -16,7 +16,10 @@ const LiveFinish = ({
   const [note, setNote] = useState('')
 
   return (
-    <div className='flex w-full max-w-xl flex-col gap-4'>
+    <div
+      data-tour='guide-finish'
+      className='flex w-full max-w-xl flex-col gap-4'
+    >
       <p className='text-muted-foreground text-base tabular-nums'>
         {session.activity.title}, {clock(session.elapsed)} on{' '}
         {session.headsetName}

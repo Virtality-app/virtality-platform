@@ -7,9 +7,9 @@ import type { Clinic } from '../shared/use-clinic'
 import Sentence from '../v1-sentence/sentence'
 import GuideEnd from './guide-end'
 import GuideHello from './guide-hello'
-import { cn } from '@/lib/utils'
-import { focusOn } from './focus'
-import GuideLine from './guide-line'
+import GuideLock from './guide-lock'
+import GuidePointer from './guide-pointer'
+import GuideSteps from './guide-steps'
 import GuideStroke from './guide-stroke'
 import { nextHint } from './next-hint'
 import type { Audience, Slot } from './types'
@@ -32,56 +32,69 @@ const Guide = ({
 }) => {
   const [stage, setStage] = useState<'hello' | 'practice' | 'end'>('hello')
   const [slot, setSlot] = useState<Slot | null>(null)
-  const [watching, setWatching] = useState(false)
   const [picked, setPicked] = useState<Slot[]>([])
+  const [nudge, setNudge] = useState({ target: '', count: 0 })
   const practice = usePractice(clinic)
   const hint = nextHint({
     slot,
     picked,
     session: practice.sessions[0],
     casting: practice.casting,
-    watching,
   })
+  const target = hint?.target ?? ''
+
+  if (stage !== 'practice')
+    return (
+      <>
+        {stage === 'hello' ? (
+          <GuideHello
+            audience={audience}
+            name={name}
+            onStart={() => setStage('practice')}
+            onClose={onClose}
+          />
+        ) : (
+          <GuideEnd paired={!clinic.headsets[0].example} onClose={onClose} />
+        )}
+        <GuideStroke key={stage} />
+        {bar(practice)}
+      </>
+    )
 
   return (
     <>
-      {stage === 'hello' ? (
-        <GuideHello
-          audience={audience}
-          name={name}
-          onStart={() => setStage('practice')}
-          onClose={onClose}
+      <GuideLock
+        hint={hint}
+        onNudge={() =>
+          setNudge((n) => ({
+            target,
+            count: n.target === target ? n.count + 1 : 1,
+          }))
+        }
+      >
+        <Sentence
+          clinic={{
+            ...practice,
+            finish: (id, note) => {
+              practice.finish(id, note)
+              setStage('end')
+            },
+          }}
+          onEvent={(event) => {
+            setSlot(event.slot)
+            const { picked: now } = event
+            if (now) setPicked((all) => [...all, now])
+          }}
         />
-      ) : stage === 'end' ? (
-        <GuideEnd paired={!clinic.headsets[0].example} onClose={onClose} />
-      ) : (
-        <>
-          <GuideLine hint={hint} onSkip={onClose} />
-          <main
-            className={cn(
-              'bg-background flex min-h-svh flex-col pt-24 pb-16 [&_[data-sentence]]:transition-colors [&_[data-sentence]]:duration-300 [&_button]:transition-[color,opacity,background-color] [&_button]:duration-300',
-              focusOn(hint.target),
-            )}
-          >
-            <Sentence
-              clinic={{
-                ...practice,
-                finish: (id, note) => {
-                  practice.finish(id, note)
-                  setStage('end')
-                },
-              }}
-              onEvent={(event) => {
-                if (event.slot !== undefined) setSlot(event.slot)
-                if (event.watching !== undefined) setWatching(event.watching)
-                const { picked: now } = event
-                if (now) setPicked((all) => [...all, now])
-              }}
-            />
-          </main>
-        </>
-      )}
-      <GuideStroke target={stage === 'practice' ? hint.target : 'guide-mark'} />
+      </GuideLock>
+      {hint ? (
+        <GuidePointer
+          hint={hint}
+          nudges={nudge.target === target ? nudge.count : 0}
+        />
+      ) : null}
+      {/* Waiting for the headset belongs to Start. */}
+      <GuideSteps step={hint?.step ?? 3} onSkip={onClose} />
       {bar(practice)}
     </>
   )

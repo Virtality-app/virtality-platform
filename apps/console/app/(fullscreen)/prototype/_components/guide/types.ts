@@ -14,9 +14,10 @@ export type Audience =
 export type Slot = 'who' | 'what' | 'where'
 
 /** What happened in the sentence, for the guide to follow. */
-export type SentenceEvent = {
-  slot?: Slot | null
-  picked?: Slot
-  /** The running session is on screen, or was left running. */
-  watching?: boolean
-}
+export type SentenceEvent = { slot: Slot | null; picked?: Slot }
+
+/** Where the words go, seen from the thing they are about. */
+export type Place = 'above' | 'above-left' | 'right' | 'list'
+
+/** Where something is on screen. */
+export type Box = { top: number; left: number; width: number; height: number }

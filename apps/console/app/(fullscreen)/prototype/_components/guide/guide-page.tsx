@@ -12,7 +12,7 @@ const GuidePage = ({
   children: ReactNode
   note?: string
 }) => (
-  <main className='bg-background flex min-h-svh flex-col pt-24 pb-16'>
+  <main className='bg-background flex min-h-svh flex-col pb-16'>
     <div className='flex flex-1 flex-col p-6 md:p-10'>
       <div className='mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-10'>
         <h1 className='text-4xl leading-[1.5] font-medium tracking-tight md:text-6xl md:leading-[1.4]'>

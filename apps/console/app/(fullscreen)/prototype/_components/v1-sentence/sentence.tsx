@@ -42,11 +42,7 @@ const Sentence = ({
     showSlot(next)
     onEvent?.({ slot: next, picked })
   }
-  const [openId, showSession] = useState(openSession ?? null)
-  const setOpenId = (id: string | null) => {
-    showSession(id)
-    onEvent?.({ watching: id !== null })
-  }
+  const [openId, setOpenId] = useState(openSession ?? null)
 
   const inSession = clinic.sessions.map((s) => s.patient.id)
   const free = clinic.people.filter((p) => !inSession.includes(p.id))
@@ -84,9 +80,7 @@ const Sentence = ({
   return (
     <div className='flex flex-1 flex-col p-6 md:p-10'>
       <div className='flex min-h-11 items-center justify-between'>
-        <div data-tour='guide-strip'>
-          <LiveStrip sessions={clinic.sessions} onOpen={setOpenId} />
-        </div>
+        <LiveStrip sessions={clinic.sessions} onOpen={setOpenId} />
         <AccountMenu className='ml-auto' />
       </div>
       <div
@@ -96,7 +90,7 @@ const Sentence = ({
         )}
       >
         <p
-          data-sentence
+          data-tour='guide-sentence'
           className='-mx-2 text-4xl leading-[1.5] font-medium tracking-tight md:text-6xl md:leading-[1.4]'
         >
           <Word {...word('who')} sensitive>
@@ -109,35 +103,39 @@ const Sentence = ({
           on{' '}
           <Word {...word('where')}>{headset?.name ?? 'no free headset'}</Word>
         </p>
-        {slot === 'who' ? (
-          <PeoplePicker
-            autoFocus
-            clinic={clinic}
-            selectedId={person?.id}
-            onPick={(next) => {
-              setPicked(next)
-              setChanged(null)
-              setSlot(null, 'who')
-            }}
-          />
-        ) : slot === 'what' ? (
-          <ActivityPicker
-            clinic={clinic}
-            selected={activity}
-            onPick={(next) => {
-              setChanged(next)
-              setSlot(null, 'what')
-            }}
-          />
-        ) : slot === 'where' ? (
-          <HeadsetPicker
-            headsets={clinic.headsets}
-            selectedId={headset?.id}
-            onPick={(id) => {
-              setHeadsetId(id)
-              setSlot(null, 'where')
-            }}
-          />
+        {slot ? (
+          <div data-tour='guide-picker'>
+            {slot === 'who' ? (
+              <PeoplePicker
+                autoFocus
+                clinic={clinic}
+                selectedId={person?.id}
+                onPick={(next) => {
+                  setPicked(next)
+                  setChanged(null)
+                  setSlot(null, 'who')
+                }}
+              />
+            ) : slot === 'what' ? (
+              <ActivityPicker
+                clinic={clinic}
+                selected={activity}
+                onPick={(next) => {
+                  setChanged(next)
+                  setSlot(null, 'what')
+                }}
+              />
+            ) : slot === 'where' ? (
+              <HeadsetPicker
+                headsets={clinic.headsets}
+                selectedId={headset?.id}
+                onPick={(id) => {
+                  setHeadsetId(id)
+                  setSlot(null, 'where')
+                }}
+              />
+            ) : null}
+          </div>
         ) : null}
         <div className='flex flex-col items-start gap-4'>
           {scanFirst ? (

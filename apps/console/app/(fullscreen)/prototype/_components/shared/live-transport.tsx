@@ -36,7 +36,7 @@ const LiveTransport = ({
     )
   }
   return (
-    <div className='flex w-full flex-wrap gap-3'>
+    <div data-tour='guide-transport' className='flex w-full flex-wrap gap-3'>
       {steps > 1 ? (
         <Button
           variant='outline'
