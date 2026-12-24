@@ -8,7 +8,7 @@ export const HINTS = 6
 export type Hint = {
   step: number
   text: string
-  /** `data-tour` of what to tap. Without one the light waits by the text. */
+  /** `data-tour` of what comes next. None while there is nothing to do. */
   target?: string
 }
 
@@ -37,7 +37,7 @@ export function nextHint({
     if (session.phase === 'done')
       return {
         step: 6,
-        text: 'Leave yourself a note for next time, or don’t. Press Done.',
+        text: 'Leave a note for next time if you like. Then Done.',
         target: 'guide-done',
       }
     if (session.phase !== 'running' && session.phase !== 'paused')
@@ -45,28 +45,33 @@ export function nextHint({
     return casting
       ? {
           step: 5,
-          text: `You can pause or change things at any time. When ${name} is done, end the session.`,
+          text: `When ${name} is done, end the session.`,
           target: 'guide-end',
         }
       : {
           step: 4,
-          text: `${name} is moving, and this follows along. Press Cast to see what ${name} sees.`,
+          text: `It’s running. Press Cast to see what ${name} sees.`,
           target: 'guide-cast',
         }
   }
   if (slot === 'who')
     return {
       step: 1,
-      text: 'Who is in front of you? These people are made up.',
+      text: 'Who is it for? These people are made up.',
+      target: 'guide-who',
     }
   if (slot === 'what')
-    return { step: 2, text: 'Exercises, a video or a game. Pick one.' }
+    return {
+      step: 2,
+      text: 'Exercises, a video or a game. Pick one.',
+      target: 'guide-what',
+    }
   if (slot === 'where')
     return { step: 3, text: 'This is the headset they will wear.' }
   if (!picked.includes('who'))
     return {
       step: 1,
-      text: 'Every session is one sentence. Tap the name to change who it’s for.',
+      text: 'A session is one sentence. Tap the name to change it.',
       target: 'guide-who',
     }
   if (!picked.includes('what'))
@@ -77,7 +82,7 @@ export function nextHint({
     }
   return {
     step: 3,
-    text: 'That’s all there is to set up. Press Start.',
+    text: 'That’s all there is. Press Start.',
     target: 'guide-start',
   }
 }

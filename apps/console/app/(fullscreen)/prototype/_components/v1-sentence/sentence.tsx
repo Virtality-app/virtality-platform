@@ -95,7 +95,10 @@ const Sentence = ({
           slot ? 'pt-8' : 'justify-center',
         )}
       >
-        <p className='-mx-2 text-4xl leading-[1.5] font-medium tracking-tight md:text-6xl md:leading-[1.4]'>
+        <p
+          data-sentence
+          className='-mx-2 text-4xl leading-[1.5] font-medium tracking-tight md:text-6xl md:leading-[1.4]'
+        >
           <Word {...word('who')} sensitive>
             {person?.name ?? 'Someone new'}
           </Word>{' '}

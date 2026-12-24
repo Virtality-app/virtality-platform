@@ -7,8 +7,10 @@ import type { Clinic } from '../shared/use-clinic'
 import Sentence from '../v1-sentence/sentence'
 import GuideEnd from './guide-end'
 import GuideHello from './guide-hello'
-import GuideLight from './guide-light'
+import { cn } from '@/lib/utils'
+import { focusOn } from './focus'
 import GuideLine from './guide-line'
+import GuideStroke from './guide-stroke'
 import { nextHint } from './next-hint'
 import type { Audience, Slot } from './types'
 import { usePractice } from './use-practice'
@@ -55,7 +57,12 @@ const Guide = ({
       ) : (
         <>
           <GuideLine hint={hint} onSkip={onClose} />
-          <main className='bg-background flex min-h-svh flex-col pt-24 pb-16'>
+          <main
+            className={cn(
+              'bg-background flex min-h-svh flex-col pt-24 pb-16 [&_[data-sentence]]:transition-colors [&_[data-sentence]]:duration-300 [&_button]:transition-[color,opacity,background-color] [&_button]:duration-300',
+              focusOn(hint.target),
+            )}
+          >
             <Sentence
               clinic={{
                 ...practice,
@@ -74,11 +81,7 @@ const Guide = ({
           </main>
         </>
       )}
-      <GuideLight
-        target={
-          stage === 'practice' ? (hint.target ?? 'guide-home') : 'guide-stage'
-        }
-      />
+      <GuideStroke target={stage === 'practice' ? hint.target : 'guide-mark'} />
       {bar(practice)}
     </>
   )
