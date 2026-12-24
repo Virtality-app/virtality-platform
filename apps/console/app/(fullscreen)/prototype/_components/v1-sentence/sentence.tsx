@@ -11,6 +11,7 @@ import PeoplePicker from '../shared/people-picker'
 import Takeover from '../shared/takeover'
 import type { Clinic } from '../shared/use-clinic'
 import type { Activity, Person } from '../shared/types'
+import ActivityName from './activity-name'
 import HeadsetPicker from './headset-picker'
 import Word from './word'
 
@@ -85,7 +86,10 @@ const Sentence = ({
             {person?.name ?? 'Someone new'}
           </Word>{' '}
           {activity ? VERB[activity.kind] : 'does'}{' '}
-          <Word {...word('what')}>{activity?.title ?? 'something'}</Word> on{' '}
+          <Word {...word('what')}>
+            {activity ? <ActivityName activity={activity} /> : 'something'}
+          </Word>{' '}
+          on{' '}
           <Word {...word('where')}>{headset?.name ?? 'no free headset'}</Word>
         </p>
         {slot === 'who' ? (
