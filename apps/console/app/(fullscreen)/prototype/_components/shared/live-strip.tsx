@@ -5,6 +5,9 @@ import { clock } from './session-clock'
 import type { Session } from './types'
 
 const PHASE = {
+  scan: 'Scanning the room',
+  'scan-lost': 'Room scan not saved',
+  scanned: 'Room scanned',
   download: 'Downloading',
   waiting: 'Waiting for headset',
   running: 'In session',

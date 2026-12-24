@@ -6,7 +6,10 @@ import { cn } from '@/lib/utils'
 import type { SessionListRowModel } from '@/lib/session-list-row'
 import KindIcon from '../shared/kind-icon'
 import SessionExercises from './session-exercises'
+import SessionGame from './session-game'
 import SessionNote from './session-note'
+import SessionVideo from './session-video'
+import SessionWhen from './session-when'
 
 function summary(row: SessionListRowModel): string {
   const minutes =
@@ -25,6 +28,9 @@ function summary(row: SessionListRowModel): string {
         : `${row.game.runCount} runs`
       : null,
     row.game?.bestScore != null ? `best score ${row.game.bestScore}` : null,
+    row.avgProgressPct != null
+      ? `${Math.round(row.avgProgressPct)}% progress`
+      : null,
     minutes,
     row.session.status === 'INTERRUPTED' ? 'stopped early' : null,
   ]
@@ -86,8 +92,15 @@ const SessionRow = ({
         />
       </button>
       {open ? (
-        <div className='flex flex-col gap-5 pt-1 pr-2 pb-6 pl-11'>
-          {kind === 'exercise' ? <SessionExercises row={row} /> : null}
+        <div className='flex min-w-0 flex-col gap-6 pt-1 pr-2 pb-8 pl-2 sm:pl-11'>
+          <SessionWhen row={row} />
+          {kind === 'exercise' ? (
+            <SessionExercises row={row} />
+          ) : kind === 'game' ? (
+            <SessionGame row={row} />
+          ) : (
+            <SessionVideo row={row} />
+          )}
           <SessionNote session={row.session} patientId={patientId} />
         </div>
       ) : null}

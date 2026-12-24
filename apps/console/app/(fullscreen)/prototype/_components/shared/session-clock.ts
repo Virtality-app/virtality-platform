@@ -2,10 +2,16 @@
 import type { Session, SessionAction, Step } from './types'
 
 export const SECONDS_PER_REP = 2
+const SCAN_SECONDS = 10
 const stepLength = (step: Step) => step.sets * step.reps * SECONDS_PER_REP
 
 export function tick(session: Session, online: boolean): Session {
   switch (session.phase) {
+    case 'scan':
+      if (!online) return session
+      return session.scan >= SCAN_SECONDS
+        ? { ...session, phase: 'scanned' }
+        : { ...session, scan: session.scan + 1 }
     case 'download': {
       const download = session.download + 20
       return download >= 100
@@ -15,6 +21,7 @@ export function tick(session: Session, online: boolean): Session {
     case 'waiting':
       return online ? { ...session, phase: 'running' } : session
     case 'running': {
+      if (!online) return session
       const next = {
         ...session,
         elapsed: session.elapsed + 1,
@@ -41,6 +48,10 @@ export function act(session: Session, action: SessionAction): Session {
         ...session,
         phase: session.phase === 'paused' ? 'running' : 'paused',
       }
+    case 'scan':
+      return { ...session, phase: 'scan', scan: 0 }
+    case 'play':
+      return { ...session, phase: 'waiting' }
     case 'next':
       return moveTo(session, session.stepIndex + 1)
     case 'previous':

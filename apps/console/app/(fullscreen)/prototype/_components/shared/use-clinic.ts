@@ -10,12 +10,12 @@ import type { Activity, HistoryRow, Person } from './types'
 import { useCatalog } from './use-catalog'
 import { useSessions, type BaseHeadset } from './use-sessions'
 
-const EXAMPLES: BaseHeadset[] = [2, 3].map((n) => ({
-  id: `example-${n}`,
-  name: `Example headset ${n}`,
+const EXAMPLE: BaseHeadset = {
+  id: 'example',
+  name: 'Example headset',
   online: false,
   example: true,
-}))
+}
 
 export function useClinic() {
   const [since] = useState(() => subDays(new Date(), 120))
@@ -26,16 +26,12 @@ export function useClinic() {
   const [added, setAdded] = useState<Person[]>([])
   const [finished, setFinished] = useState<HistoryRow[]>([])
 
+  // One pretend headset, named after the first paired one.
+  const paired = devices.find(({ data }) => data.deviceId)?.data
   const sessions = useSessions([
-    ...devices
-      .filter(({ data }) => data.deviceId)
-      .map(({ data }) => ({
-        id: data.id,
-        name: data.name,
-        online: false,
-        example: false,
-      })),
-    ...EXAMPLES,
+    paired
+      ? { id: paired.id, name: paired.name, online: false, example: false }
+      : EXAMPLE,
   ])
 
   const history = useMemo(() => {

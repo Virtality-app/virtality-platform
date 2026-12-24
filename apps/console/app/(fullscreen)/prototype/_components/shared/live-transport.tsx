@@ -3,30 +3,36 @@
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { Button } from '@virtality/ui/components/button'
 import { cn } from '@/lib/utils'
+import CastButton from './cast-button'
 import type { Session, SessionAction } from './types'
 
 /** Videos cannot pause on the headset today, so they only show End session. */
 const LiveTransport = ({
   session,
-  compact,
+  casting,
+  onCast,
   onAct,
 }: {
   session: Session
-  compact?: boolean
+  casting: boolean
+  onCast: () => void
   onAct: (action: SessionAction) => void
 }) => {
   const steps = session.activity.steps.length
-  const size = cn('h-14 text-base', compact ? 'px-4' : 'px-6')
+  const size = 'h-14 px-6 text-base'
 
   if (session.phase === 'download' || session.phase === 'waiting') {
     return (
-      <Button
-        variant='outline'
-        className={cn(size, 'self-start')}
-        onClick={() => onAct('cancel')}
-      >
-        Cancel
-      </Button>
+      <div className='flex flex-wrap gap-3'>
+        <Button
+          variant='outline'
+          className={size}
+          onClick={() => onAct('cancel')}
+        >
+          Cancel
+        </Button>
+        <CastButton casting={casting} onCast={onCast} />
+      </div>
     )
   }
   return (
@@ -67,6 +73,7 @@ const LiveTransport = ({
           <SkipForward className='size-5' />
         </Button>
       ) : null}
+      <CastButton casting={casting} onCast={onCast} />
       <Button
         variant='outline'
         className={cn(

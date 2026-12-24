@@ -1,61 +1,63 @@
 // PROTOTYPE: throwaway.
-/* eslint-disable i18next/no-literal-string */
 // What is left of the patient dashboard: it exists only while a session does.
+/* eslint-disable i18next/no-literal-string */
 import { cn } from '@/lib/utils'
-import Cover from './cover'
 import Face from './face'
 import LiveCounters from './live-counters'
 import LiveFinish from './live-finish'
+import LiveScan from './live-scan'
+import LiveSide from './live-side'
 import LiveStatus from './live-status'
-import LiveSteps from './live-steps'
 import LiveTransport from './live-transport'
 import { counters } from './session-clock'
 import type { Clinic } from './use-clinic'
-import type { Session } from './types'
+import type { Session, SessionAction } from './types'
 
 const LiveSession = ({
   clinic,
   session,
-  compact,
-  hidePatient,
   onFinished,
 }: {
   clinic: Clinic
   session: Session
-  /** For a column or a slot instead of the whole screen. */
-  compact?: boolean
-  /** When the page already says who it is. */
-  hidePatient?: boolean
-  onFinished?: () => void
+  onFinished: () => void
 }) => {
   const { activity, phase, patient } = session
   const live = phase === 'running' || phase === 'paused'
-  const side = !compact && (activity.steps.length > 1 || activity.thumbnailUrl)
+  const online = clinic.headsets.some(
+    (h) => h.id === session.headsetId && h.online,
+  )
+  const casting = clinic.casting && phase !== 'done'
+  const side =
+    casting || activity.steps.length > 1 || Boolean(activity.thumbnailUrl)
+  const act = (action: SessionAction) => {
+    clinic.act(session.id, action)
+    if (action === 'cancel') onFinished()
+  }
 
+  if (phase === 'scan' || phase === 'scan-lost' || phase === 'scanned')
+    return <LiveScan session={session} online={online} onAct={act} />
   return (
     <section
       aria-label='Live session'
       className={cn(
         'grid w-full gap-10',
-        side && 'items-center lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
+        side && 'items-center',
+        side &&
+          (casting
+            ? 'lg:grid-cols-2'
+            : 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'),
       )}
     >
-      <div className={cn('flex min-w-0 flex-col', compact ? 'gap-5' : 'gap-8')}>
-        {hidePatient ? null : (
-          <div className='flex items-center gap-3'>
-            <Face person={patient} className='size-11' />
-            <span className='ph-sensitive text-lg font-medium'>
-              {patient.name}
-            </span>
-          </div>
-        )}
-        <LiveStatus session={session} />
-        <h1
-          className={cn(
-            'font-semibold tracking-tight text-balance break-words',
-            compact ? 'text-2xl' : 'text-4xl md:text-5xl',
-          )}
-        >
+      <div className='flex min-w-0 flex-col gap-8'>
+        <div className='flex items-center gap-3'>
+          <Face person={patient} className='size-11' />
+          <span className='ph-sensitive text-lg font-medium'>
+            {patient.name}
+          </span>
+        </div>
+        <LiveStatus session={session} online={online} />
+        <h1 className='text-4xl font-semibold tracking-tight text-balance break-words md:text-5xl'>
           {(live && counters(session)?.step.name) || activity.title}
         </h1>
         {phase === 'done' ? (
@@ -63,32 +65,23 @@ const LiveSession = ({
             session={session}
             onDone={(note) => {
               clinic.finish(session.id, note)
-              onFinished?.()
+              onFinished()
             }}
           />
         ) : (
           <>
-            {live ? <LiveCounters session={session} compact={compact} /> : null}
+            {live ? <LiveCounters session={session} /> : null}
             <LiveTransport
               session={session}
-              compact={compact}
-              onAct={(action) => {
-                clinic.act(session.id, action)
-                if (action === 'cancel') onFinished?.()
-              }}
+              casting={clinic.casting}
+              onCast={clinic.toggleCasting}
+              onAct={act}
             />
           </>
         )}
       </div>
       {side ? (
-        activity.steps.length ? (
-          <LiveSteps session={session} />
-        ) : (
-          <Cover
-            activity={activity}
-            className='aspect-video size-auto w-full rounded-xl'
-          />
-        )
+        <LiveSide session={session} online={online} casting={casting} />
       ) : null}
     </section>
   )

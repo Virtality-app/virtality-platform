@@ -1,7 +1,12 @@
 // PROTOTYPE: throwaway.
 export type ActivityKind = 'exercise' | 'video' | 'game'
 
-export type Step = { name: string; sets: number; reps: number }
+export type Step = {
+  name: string
+  sets: number
+  reps: number
+  image?: string | null
+}
 
 export type Activity = {
   kind: ActivityKind
@@ -11,6 +16,8 @@ export type Activity = {
   thumbnailUrl: string | null
   /** False for a video no headset has downloaded yet. */
   ready: boolean
+  /** A game that has to know where the floor is before it starts. */
+  needsRoomScan?: boolean
   /** The exercises of a program. Empty for videos and games. */
   steps: Step[]
 }
@@ -33,7 +40,18 @@ export type HistoryRow = {
   note?: string
 }
 
-export type Phase = 'download' | 'waiting' | 'running' | 'paused' | 'done'
+export type Phase =
+  /** The headset is scanning the room, or will once it is on. */
+  | 'scan'
+  /** The scan was closed before it was finished. */
+  | 'scan-lost'
+  /** Scanned; the headset still has to go to the patient. */
+  | 'scanned'
+  | 'download'
+  | 'waiting'
+  | 'running'
+  | 'paused'
+  | 'done'
 
 export type Session = {
   id: string
@@ -47,9 +65,18 @@ export type Session = {
   stepIndex: number
   stepElapsed: number
   download: number
+  /** Seconds the room scan has been open in the headset. */
+  scan: number
 }
 
-export type SessionAction = 'pause' | 'next' | 'previous' | 'end' | 'cancel'
+export type SessionAction =
+  | 'pause'
+  | 'next'
+  | 'previous'
+  | 'end'
+  | 'cancel'
+  | 'scan'
+  | 'play'
 
 export type Headset = {
   id: string

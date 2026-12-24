@@ -17,9 +17,7 @@ export function useCatalog() {
   const deviceVideos = useDeviceVideosForUser()
 
   const byKind = useMemo(() => {
-    const names = new Map(
-      exercises.data?.map((e) => [e.id, e.displayName]) ?? [],
-    )
+    const known = new Map(exercises.data?.map((e) => [e.id, e]) ?? [])
     const downloaded = new Set(
       deviceVideos.data?.devices.flatMap(
         (d) =>
@@ -42,9 +40,10 @@ export function useCatalog() {
           thumbnailUrl: null,
           ready: true,
           steps: p.exercises.map((e, i) => ({
-            name: names.get(e.exerciseId) ?? `Exercise ${i + 1}`,
+            name: known.get(e.exerciseId)?.displayName ?? `Exercise ${i + 1}`,
             sets: e.sets,
             reps: e.reps,
+            image: known.get(e.exerciseId)?.image,
           })),
         })),
       video: (videos.data?.videos ?? [])
@@ -62,7 +61,8 @@ export function useCatalog() {
         kind: 'game',
         id: g.id,
         title: g.title,
-        meta: g.needsRoomScan ? 'Needs a room scan' : 'Ready to play',
+        meta: 'Ready to play',
+        needsRoomScan: g.needsRoomScan,
         thumbnailUrl: g.thumbnailUrl,
         ready: true,
         steps: [],

@@ -1,16 +1,9 @@
 // PROTOTYPE: throwaway.
 
-import { cn } from '@/lib/utils'
 import { clock, counters } from './session-clock'
 import type { Session } from './types'
 
-const LiveCounters = ({
-  session,
-  compact,
-}: {
-  session: Session
-  compact?: boolean
-}) => {
+const LiveCounters = ({ session }: { session: Session }) => {
   const count = counters(session)
   const figures = count
     ? [
@@ -20,16 +13,11 @@ const LiveCounters = ({
     : [{ label: 'Time', value: clock(session.elapsed), of: null }]
 
   return (
-    <dl className={cn('flex', compact ? 'gap-8' : 'gap-16')}>
+    <dl className='flex gap-16'>
       {figures.map(({ label, value, of }) => (
         <div key={label}>
           <dt className='text-muted-foreground text-sm'>{label}</dt>
-          <dd
-            className={cn(
-              'font-semibold tracking-tight tabular-nums',
-              compact ? 'text-5xl' : 'text-8xl',
-            )}
-          >
+          <dd className='text-8xl font-semibold tracking-tight tabular-nums'>
             {value}
             {of ? (
               <span className='text-muted-foreground ml-2 text-xl font-normal tracking-normal'>

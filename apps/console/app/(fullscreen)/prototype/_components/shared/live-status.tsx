@@ -1,9 +1,15 @@
 // PROTOTYPE: throwaway.
 /* eslint-disable i18next/no-literal-string */
-import { Loader2 } from 'lucide-react'
+import { Loader2, RectangleGoggles } from 'lucide-react'
 import type { Session } from './types'
 
-const LiveStatus = ({ session }: { session: Session }) => {
+const LiveStatus = ({
+  session,
+  online,
+}: {
+  session: Session
+  online: boolean
+}) => {
   const { phase, headsetName, activity, stepIndex } = session
   if (phase === 'download' || phase === 'waiting') {
     return (
@@ -12,6 +18,17 @@ const LiveStatus = ({ session }: { session: Session }) => {
         {phase === 'download'
           ? `Downloading to ${headsetName}: ${session.download}%. It starts by itself.`
           : `Turn on ${headsetName} and put it on. It starts by itself.`}
+      </p>
+    )
+  }
+  if (!online && phase !== 'done') {
+    return (
+      <p
+        aria-live='polite'
+        className='flex items-center gap-2 text-base text-amber-800 dark:text-amber-300'
+      >
+        <RectangleGoggles className='size-5 shrink-0' aria-hidden />
+        {headsetName} is off. The session goes on when it’s back.
       </p>
     )
   }

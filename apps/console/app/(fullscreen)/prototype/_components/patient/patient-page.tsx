@@ -60,11 +60,17 @@ const PatientPage = ({ patientId }: { patientId: string }) => {
         )
       }
       backLabel='Back'
+      wide
     >
-      <div className='grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'>
-        <PatientSessions patientId={patientId} />
-        <div className='flex min-w-0 flex-col gap-12'>
+      <div className='grid gap-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_1fr]'>
+        {/* First on a tablet, beside the sessions on a laptop. */}
+        <div className='min-w-0 lg:col-start-2'>
           <PatientNotes patientId={patientId} profile={profile} edit={edit} />
+        </div>
+        <div className='min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1'>
+          <PatientSessions patientId={patientId} />
+        </div>
+        <div className='min-w-0 lg:col-start-2'>
           <PatientDetails profile={profile} edit={edit} />
         </div>
       </div>

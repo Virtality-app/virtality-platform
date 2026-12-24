@@ -57,7 +57,11 @@ const ActivityPicker = ({
                 {activity.title}
               </span>
               <span className='text-muted-foreground block text-xs'>
-                {activity.ready ? activity.meta : 'Downloads first'}
+                {!activity.ready
+                  ? 'Downloads first'
+                  : activity.needsRoomScan && !clinic.roomScanned
+                    ? 'Room scan first'
+                    : activity.meta}
               </span>
             </span>
           </button>
