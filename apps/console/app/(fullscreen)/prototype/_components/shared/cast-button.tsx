@@ -13,6 +13,7 @@ const CastButton = ({
   <Button
     variant='outline'
     className='h-14 px-6 text-base'
+    data-tour='guide-cast'
     aria-pressed={casting}
     onClick={onCast}
   >

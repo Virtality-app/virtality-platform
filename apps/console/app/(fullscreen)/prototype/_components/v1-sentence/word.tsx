@@ -5,16 +5,20 @@ import { cn } from '@/lib/utils'
 const Word = ({
   children,
   open,
+  tour,
   sensitive,
   onClick,
 }: {
   children: React.ReactNode
   open: boolean
+  /** Name for the guide to find it by. */
+  tour?: string
   sensitive?: boolean
   onClick: () => void
 }) => (
   <button
     type='button'
+    data-tour={tour}
     aria-expanded={open}
     onClick={onClick}
     className={cn(

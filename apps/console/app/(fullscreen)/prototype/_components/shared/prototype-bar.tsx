@@ -2,10 +2,20 @@
 /* eslint-disable i18next/no-literal-string */
 // Prototype controls. Never part of the design being judged.
 import { RectangleGoggles, ScanLine } from 'lucide-react'
+import FirstVisitMenu from '../guide/first-visit-menu'
+import type { Audience } from '../guide/types'
 import BarSwitch from './bar-switch'
 import type { Clinic } from './use-clinic'
 
-const PrototypeBar = ({ taps, clinic }: { taps: number; clinic: Clinic }) => {
+const PrototypeBar = ({
+  taps,
+  clinic,
+  onVisit,
+}: {
+  taps: number
+  clinic: Clinic
+  onVisit: (audience: Audience) => void
+}) => {
   const headset = clinic.headsets[0]
   const scanning =
     headset.online && clinic.sessions.some((s) => s.phase === 'scan')
@@ -47,6 +57,7 @@ const PrototypeBar = ({ taps, clinic }: { taps: number; clinic: Clinic }) => {
           Close the scan early
         </BarSwitch>
       ) : null}
+      <FirstVisitMenu onPick={onVisit} />
     </div>
   )
 }

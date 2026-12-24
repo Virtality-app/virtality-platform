@@ -80,6 +80,7 @@ const LiveTransport = ({
           size,
           'text-destructive hover:text-destructive border-red-600/40',
         )}
+        data-tour='guide-end'
         onClick={() => onAct('end')}
       >
         End session

@@ -79,6 +79,9 @@ const AccountMenu = ({ className }: { className?: string }) => {
             <Link href={href}>{label}</Link>
           </DropdownMenuItem>
         ))}
+        <DropdownMenuItem asChild className='h-10 text-base'>
+          <Link href='/prototype?guide=1'>Show me around again</Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className='h-10 text-base'

@@ -11,31 +11,42 @@ import PeoplePicker from '../shared/people-picker'
 import Takeover from '../shared/takeover'
 import type { Clinic } from '../shared/use-clinic'
 import type { Activity, Person } from '../shared/types'
+import type { SentenceEvent, Slot } from '../guide/types'
 import ActivityName from './activity-name'
 import HeadsetPicker from './headset-picker'
 import Word from './word'
 
 const VERB = { exercise: 'does', video: 'watches', game: 'plays' }
-type Slot = 'who' | 'what' | 'where'
 
 const Sentence = ({
   clinic,
   startWith,
   openSession,
+  onEvent,
 }: {
   clinic: Clinic
   /** The patient whose profile was just open. */
   startWith?: string
   /** A running session tapped on another page. */
   openSession?: string
+  /** For the guide to follow along. */
+  onEvent?: (event: SentenceEvent) => void
 }) => {
   const [picked, setPicked] = useState<Person | null>(
     () => clinic.people.find((p) => p.id === startWith) ?? null,
   )
   const [changed, setChanged] = useState<Activity | null>(null)
   const [headsetId, setHeadsetId] = useState<string | null>(null)
-  const [slot, setSlot] = useState<Slot | null>(null)
-  const [openId, setOpenId] = useState(openSession ?? null)
+  const [slot, showSlot] = useState<Slot | null>(null)
+  const setSlot = (next: Slot | null, picked?: Slot) => {
+    showSlot(next)
+    onEvent?.({ slot: next, picked })
+  }
+  const [openId, showSession] = useState(openSession ?? null)
+  const setOpenId = (id: string | null) => {
+    showSession(id)
+    onEvent?.({ watching: id !== null })
+  }
 
   const inSession = clinic.sessions.map((s) => s.patient.id)
   const free = clinic.people.filter((p) => !inSession.includes(p.id))
@@ -48,6 +59,7 @@ const Sentence = ({
   const open = clinic.sessions.find((s) => s.id === openId)
   const word = (name: Slot) => ({
     open: slot === name,
+    tour: `guide-${name}`,
     onClick: () => setSlot(slot === name ? null : name),
   })
 
@@ -72,7 +84,9 @@ const Sentence = ({
   return (
     <div className='flex flex-1 flex-col p-6 md:p-10'>
       <div className='flex min-h-11 items-center justify-between'>
-        <LiveStrip sessions={clinic.sessions} onOpen={setOpenId} />
+        <div data-tour='guide-strip'>
+          <LiveStrip sessions={clinic.sessions} onOpen={setOpenId} />
+        </div>
         <AccountMenu className='ml-auto' />
       </div>
       <div
@@ -100,7 +114,7 @@ const Sentence = ({
             onPick={(next) => {
               setPicked(next)
               setChanged(null)
-              setSlot(null)
+              setSlot(null, 'who')
             }}
           />
         ) : slot === 'what' ? (
@@ -109,7 +123,7 @@ const Sentence = ({
             selected={activity}
             onPick={(next) => {
               setChanged(next)
-              setSlot(null)
+              setSlot(null, 'what')
             }}
           />
         ) : slot === 'where' ? (
@@ -118,7 +132,7 @@ const Sentence = ({
             selectedId={headset?.id}
             onPick={(id) => {
               setHeadsetId(id)
-              setSlot(null)
+              setSlot(null, 'where')
             }}
           />
         ) : null}
@@ -130,6 +144,7 @@ const Sentence = ({
             </p>
           ) : null}
           <Button
+            data-tour='guide-start'
             variant='primary'
             className='h-20 w-full max-w-md text-2xl md:text-2xl'
             disabled={!person || !activity || !headset}

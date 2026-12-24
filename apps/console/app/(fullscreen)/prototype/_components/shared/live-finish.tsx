@@ -29,6 +29,7 @@ const LiveFinish = ({
         className='min-h-20 text-base md:text-base'
       />
       <Button
+        data-tour='guide-done'
         variant='primary'
         className='h-14 self-start px-10 text-base'
         onClick={() => onDone(note.trim())}
