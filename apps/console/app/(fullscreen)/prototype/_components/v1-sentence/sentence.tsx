@@ -6,7 +6,7 @@ import { Button } from '@virtality/ui/components/button'
 import { cn } from '@/lib/utils'
 import ActivityPicker from '../shared/activity-picker'
 import LiveStrip from '../shared/live-strip'
-import MoreMenu from '../shared/more-menu'
+import AccountMenu from '../shared/account-menu'
 import PeoplePicker from '../shared/people-picker'
 import Takeover from '../shared/takeover'
 import type { Clinic } from '../shared/use-clinic'
@@ -17,15 +17,25 @@ import Word from './word'
 const VERB = { exercise: 'does', video: 'watches', game: 'plays' }
 type Slot = 'who' | 'what' | 'where'
 
-const Sentence = ({ clinic }: { clinic: Clinic }) => {
-  const [picked, setPicked] = useState<Person | null>(null)
+const Sentence = ({
+  clinic,
+  startWith,
+}: {
+  clinic: Clinic
+  /** The patient whose profile was just open. */
+  startWith?: string
+}) => {
+  const [picked, setPicked] = useState<Person | null>(
+    () => clinic.people.find((p) => p.id === startWith) ?? null,
+  )
   const [changed, setChanged] = useState<Activity | null>(null)
   const [headsetId, setHeadsetId] = useState<string | null>(null)
   const [slot, setSlot] = useState<Slot | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
 
   const inSession = clinic.sessions.map((s) => s.patient.id)
-  const person = picked ?? clinic.people.find((p) => !inSession.includes(p.id))
+  const free = clinic.people.filter((p) => !inSession.includes(p.id))
+  const person = free.find((p) => p.id === picked?.id) ?? free[0]
   const activity = changed ?? clinic.suggest(person?.id)
   const headset =
     clinic.headsets.find((h) => h.id === headsetId && !h.session) ??
@@ -49,7 +59,7 @@ const Sentence = ({ clinic }: { clinic: Clinic }) => {
     <div className='flex flex-1 flex-col p-6 md:p-10'>
       <div className='flex min-h-11 items-center justify-between'>
         <LiveStrip sessions={clinic.sessions} onOpen={setOpenId} />
-        <MoreMenu className='ml-auto' />
+        <AccountMenu className='ml-auto' />
       </div>
       <div
         className={cn(

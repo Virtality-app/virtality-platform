@@ -4,6 +4,11 @@
 // the branch `steliospnev/prototype-fast-session-start`.
 import PrototypeApp from './_components/prototype-app'
 
-export default function PrototypePage() {
-  return <PrototypeApp />
+export default async function PrototypePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string }>
+}) {
+  const { patient } = await searchParams
+  return <PrototypeApp patientId={patient} />
 }

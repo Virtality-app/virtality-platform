@@ -4,11 +4,11 @@
 import { useState } from 'react'
 import { Skeleton } from '@virtality/ui/components/skeleton'
 import PrototypeBar from './shared/prototype-bar'
-import { useClinic } from './shared/use-clinic'
+import { useClinicContext } from './shared/clinic-context'
 import Sentence from './v1-sentence/sentence'
 
-const PrototypeApp = () => {
-  const clinic = useClinic()
+const PrototypeApp = ({ patientId }: { patientId?: string }) => {
+  const clinic = useClinicContext()
   const [taps, setTaps] = useState({ count: 0, over: false })
 
   // Counts taps up to the start of a session, then again for the next one.
@@ -33,7 +33,7 @@ const PrototypeApp = () => {
         {clinic.isLoading ? (
           <Skeleton className='m-10 h-96 rounded-xl' />
         ) : (
-          <Sentence clinic={clinic} />
+          <Sentence clinic={clinic} startWith={patientId} />
         )}
       </main>
       <PrototypeBar taps={taps.count} clinic={clinic} />

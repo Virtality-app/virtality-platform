@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Input } from '@virtality/ui/components/input'
 import { cn } from '@/lib/utils'
-import Face from './face'
 import { matches } from './find'
+import PersonTile from './person-tile'
 import type { Clinic } from './use-clinic'
 import type { Person } from './types'
 
@@ -29,11 +29,14 @@ const PeoplePicker = ({
   includeLive?: boolean
 }) => {
   const [query, setQuery] = useState('')
-  const found = clinic.people.filter(
-    (p) =>
-      (!query || matches(query, p.name)) &&
-      (includeLive || !clinic.sessions.some((s) => s.patient.id === p.id)),
-  )
+  const found = clinic.people
+    .filter(
+      (p) =>
+        (!query || matches(query, p.name)) &&
+        (includeLive || !clinic.sessions.some((s) => s.patient.id === p.id)),
+    )
+    // The patient in the sentence first, so their profile is always in reach.
+    .sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId))
 
   return (
     <div className='flex w-full flex-col gap-3'>
@@ -45,23 +48,14 @@ const PeoplePicker = ({
         aria-label='Find or add a patient'
         className='h-12 text-base md:text-base'
       />
-      <div className={cn('grid grid-cols-2 gap-2 md:grid-cols-4', className)}>
+      <div className={cn('grid grid-cols-2 gap-2 lg:grid-cols-4', className)}>
         {found.slice(0, limit).map((person) => (
-          <button
+          <PersonTile
             key={person.id}
-            type='button'
-            aria-pressed={person.id === selectedId}
-            onClick={() => onPick(person)}
-            className={cn(
-              'hover:bg-muted focus-visible:ring-ring/50 flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-left outline-none focus-visible:ring-[3px]',
-              person.id === selectedId && 'border-foreground bg-muted',
-            )}
-          >
-            <Face person={person} />
-            <span className='ph-sensitive line-clamp-2 text-sm font-medium'>
-              {person.name}
-            </span>
-          </button>
+            person={person}
+            selected={person.id === selectedId}
+            onPick={() => onPick(person)}
+          />
         ))}
         {query.trim() && !found.some((p) => p.name === query.trim()) ? (
           <button
