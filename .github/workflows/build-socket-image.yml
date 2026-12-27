@@ -1,0 +1,42 @@
+name: Build Socket Image
+
+# Builds the socket server image and pushes it to GHCR. It does not deploy:
+# point the Koyeb service at the commit tag to release it.
+on:
+  push:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'services/socket/**'
+      - 'packages/**'
+      - 'tooling/typescript-config/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.pnpmfile.cjs'
+      - 'turbo.json'
+      - '.dockerignore'
+      - '.github/workflows/build-socket-image.yml'
+      - '.github/workflows/_build-image.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-socket-image-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'Virtality-app/virtality-platform' &&
+      (github.ref_name == 'dev' || github.ref_name == 'main')
+    uses: ./.github/workflows/_build-image.yml
+    with:
+      image: ghcr.io/virtality-app/virtality-socket
+      dockerfile: services/socket/Dockerfile
+      channel: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+      cache-scope: socket

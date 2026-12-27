@@ -52,12 +52,13 @@ Wait for CI before the last push. The `dev` and `main` ruleset (see CI below) ma
 
 ## Deploys
 
-| What                         | How it deploys                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------- |
-| console, adminboard, website | Vercel's git integration: production from `main`, staging from `dev`                  |
-| server                       | `.github/workflows/deploy.yml` to the VPS: staging from `dev`, production from `main` |
-| team bot                     | `.github/workflows/deploy-team-bot.yml` to the VPS, from `main`                       |
-| Prisma migrations            | `.github/workflows/deploy.yml`, before the server                                     |
+| What                         | How it deploys                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| console, adminboard, website | Vercel's git integration: production from `main`, staging from `dev`                                                       |
+| server                       | `.github/workflows/deploy.yml` to the VPS: staging from `dev`, production from `main`                                      |
+| team bot                     | `.github/workflows/deploy-team-bot.yml` to the VPS, from `main`                                                            |
+| socket                       | `.github/workflows/build-socket-image.yml` pushes the image to GHCR from `dev` and `main`; releasing it on Koyeb is manual |
+| Prisma migrations            | `.github/workflows/deploy.yml`, before the server                                                                          |
 
 `deploy.yml` first waits for CI to pass on the pushed commit; if CI fails, nothing deploys. It then applies pending migrations and builds the server image at the same time. It deploys the image by commit SHA only once both succeed, then waits for the container's health check (`GET /healthz`). Pushes to the same branch queue rather than run side by side. Vercel does not wait for migrations, so a migration a PR's app code needs must be backward compatible with the code already deployed.
 
