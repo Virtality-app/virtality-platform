@@ -1,0 +1,171 @@
+name: Deploy Socket
+
+# Deploys the socket server to Koyeb on a push to dev (staging) or main
+# (production): waits for CI, builds the image, then points the Koyeb service
+# at the commit's image and waits until it is healthy. If the new version does
+# not start, Koyeb keeps the old one running and this workflow fails.
+#
+# Every deploy disconnects the consoles and headsets that are connected.
+#
+# Rollback: run this workflow from the Actions tab on dev or main and give it
+# the commit SHA of an earlier socket image. That only redeploys the image.
+on:
+  push:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'services/socket/**'
+      - 'packages/**'
+      - 'tooling/typescript-config/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.pnpmfile.cjs'
+      - 'turbo.json'
+      - '.dockerignore'
+      - '.github/workflows/deploy-socket.yml'
+      - '.github/workflows/_build-image.yml'
+  workflow_dispatch:
+    inputs:
+      image-tag:
+        description: Commit SHA of an existing socket image to redeploy. Leave empty to build and deploy the branch head.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+  # Read CI runs, to wait for them.
+  actions: read
+
+# Queue deploys instead of running them side by side, so an older run can
+# never finish after a newer one.
+concurrency:
+  group: deploy-socket-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # Same gate as deploy.yml: nothing deploys until CI passed on this commit.
+  wait-for-ci:
+    if: >-
+      github.repository == 'Virtality-app/virtality-platform' &&
+      (github.ref_name == 'dev' || github.ref_name == 'main') &&
+      inputs.image-tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          while true; do
+            runs=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" \
+              --json event,status,conclusion,url)
+            if jq -e 'any(.[]; .conclusion == "success")' <<<"$runs" >/dev/null; then
+              echo "CI passed on $GITHUB_SHA."
+              exit 0
+            fi
+            failed=$(jq -r '[.[] | select(.event == "push" and .status == "completed")][0].url // empty' <<<"$runs")
+            if [[ -n $failed ]]; then
+              echo "::error::CI did not pass on $GITHUB_SHA (or a newer push cancelled it), so nothing is deployed: $failed"
+              exit 1
+            fi
+            echo "Waiting for CI on $GITHUB_SHA..."
+            sleep 30
+          done
+
+  build:
+    needs: wait-for-ci
+    uses: ./.github/workflows/_build-image.yml
+    with:
+      image: ghcr.io/virtality-app/virtality-socket
+      dockerfile: services/socket/Dockerfile
+      channel: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+      cache-scope: socket
+
+  deploy:
+    needs: [wait-for-ci, build]
+    # Runs after a build, or on a rollback, where CI and the build are skipped.
+    if: >-
+      !cancelled() &&
+      github.repository == 'Virtality-app/virtality-platform' &&
+      (github.ref_name == 'dev' || github.ref_name == 'main') &&
+      (needs.build.result == 'success' || (inputs.image-tag != '' && needs.build.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KOYEB_TOKEN: ${{ secrets.KOYEB_TOKEN }}
+      KOYEB_SERVICE: ${{ github.ref_name == 'main' && 'frozen-cherrita/socket-prod' || 'thundering-cherrita/socket-dev' }}
+      IMAGE: ghcr.io/virtality-app/virtality-socket
+      TAG: ${{ inputs.image-tag || github.sha }}
+    steps:
+      - name: Check inputs
+        run: |
+          set -euo pipefail
+          if [[ ! $TAG =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::image-tag must be a full 40-character commit SHA, got '$TAG'."
+            exit 1
+          fi
+          if [[ -z $KOYEB_TOKEN ]]; then
+            echo "::error::The KOYEB_TOKEN repository secret is not set."
+            exit 1
+          fi
+
+      - name: Install Koyeb CLI
+        env:
+          VERSION: 5.13.0
+          SHA256: e925665b2a99116f50ad21bbdb1d5a50d1d9967eabc3aa819224271ce7ae3706
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o koyeb.tar.gz \
+            "https://github.com/koyeb/koyeb-cli/releases/download/v$VERSION/koyeb-cli_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  koyeb.tar.gz" | sha256sum --check
+          mkdir -p koyeb-bin
+          tar -xzf koyeb.tar.gz -C koyeb-bin
+          echo "$RUNNER_TEMP/koyeb-bin" >>"$GITHUB_PATH"
+
+      - name: Update the Koyeb service
+        run: |
+          set -euo pipefail
+          koyeb services update "$KOYEB_SERVICE" --token "$KOYEB_TOKEN" \
+            --docker "$IMAGE:$TAG" \
+            --docker-private-registry-secret ghcr \
+            --env PORT=8000
+
+      - name: Wait until the deployment is healthy
+        run: |
+          set -euo pipefail
+          started=$SECONDS
+          while true; do
+            # A failed API call counts as "unknown" and is tried again.
+            id=$(koyeb services get "$KOYEB_SERVICE" --token "$KOYEB_TOKEN" -o json |
+              jq -r '.latest_deployment_id') || id=''
+            deployment=$(koyeb deployments get "$id" --token "$KOYEB_TOKEN" --full -o json |
+              jq -c '{status, messages, image: .definition.docker.image}') || deployment='{}'
+            status=$(jq -r '.status // "unknown"' <<<"$deployment")
+            running=$(jq -r '.image // "unknown"' <<<"$deployment")
+            waited=$((SECONDS - started))
+            echo "${waited}s: deployment=$id status=$status image=$running"
+
+            if [[ $running == "$IMAGE:$TAG" ]]; then
+              case $status in
+                HEALTHY | SLEEPING)
+                  echo "$KOYEB_SERVICE is up on $IMAGE:$TAG"
+                  exit 0
+                  ;;
+                ERROR | ERRORING | CANCELED | STOPPED)
+                  echo "::error::$KOYEB_SERVICE did not come up on $TAG (status=$status): $(jq -r '.messages // [] | join(" ")' <<<"$deployment")"
+                  exit 1
+                  ;;
+              esac
+            fi
+            if ((waited >= 600)); then
+              echo "::error::$KOYEB_SERVICE was not healthy on $TAG after ${waited}s (status=$status image=$running)."
+              exit 1
+            fi
+            sleep 5
+          done

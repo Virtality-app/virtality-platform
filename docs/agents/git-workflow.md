@@ -52,17 +52,19 @@ Wait for CI before the last push. The `dev` and `main` ruleset (see CI below) ma
 
 ## Deploys
 
-| What                         | How it deploys                                                                                                             |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| console, adminboard, website | Vercel's git integration: production from `main`, staging from `dev`                                                       |
-| server                       | `.github/workflows/deploy.yml` to the VPS: staging from `dev`, production from `main`                                      |
-| team bot                     | `.github/workflows/deploy-team-bot.yml` to the VPS, from `main`                                                            |
-| socket                       | `.github/workflows/build-socket-image.yml` pushes the image to GHCR from `dev` and `main`; releasing it on Koyeb is manual |
-| Prisma migrations            | `.github/workflows/deploy.yml`, before the server                                                                          |
+| What                         | How it deploys                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| console, adminboard, website | Vercel's git integration: production from `main`, staging from `dev`                       |
+| server                       | `.github/workflows/deploy.yml` to the VPS: staging from `dev`, production from `main`      |
+| team bot                     | `.github/workflows/deploy-team-bot.yml` to the VPS, from `main`                            |
+| socket                       | `.github/workflows/deploy-socket.yml` to Koyeb: staging from `dev`, production from `main` |
+| Prisma migrations            | `.github/workflows/deploy.yml`, before the server                                          |
 
 `deploy.yml` first waits for CI to pass on the pushed commit; if CI fails, nothing deploys. It then applies pending migrations and builds the server image at the same time. It deploys the image by commit SHA only once both succeed, then waits for the container's health check (`GET /healthz`). Pushes to the same branch queue rather than run side by side. Vercel does not wait for migrations, so a migration a PR's app code needs must be backward compatible with the code already deployed.
 
 To roll the server back, run **Deploy** from the Actions tab on `dev` or `main` with `server-image-tag` set to an earlier commit SHA. It redeploys that image without building or migrating.
+
+`deploy-socket.yml` also waits for CI. It builds the socket image, points the Koyeb service at the commit SHA and waits until it is healthy. Each socket deploy disconnects connected consoles and headsets. To roll back, run **Deploy Socket** on `dev` or `main` with `image-tag` set to an earlier commit SHA. It needs the `KOYEB_TOKEN` repository secret, and a registry secret named `ghcr` in Koyeb.
 
 ## PR previews
 
