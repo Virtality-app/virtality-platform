@@ -22,6 +22,8 @@ interface DeleteConfirmDialogProps {
   asChild?: boolean
   title: string | ReactNode
   description: string | ReactNode
+  /** Block content under the description, such as a list of what goes. */
+  details?: ReactNode
 }
 
 const DeleteConfirmDialog = ({
@@ -32,6 +34,7 @@ const DeleteConfirmDialog = ({
   asChild,
   title,
   description,
+  details,
 }: DeleteConfirmDialogProps) => {
   const { t } = useClientT('common')
   const [_open, _setOpen] = useState(false)
@@ -62,6 +65,7 @@ const DeleteConfirmDialog = ({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {details}
         <DialogFooter>
           <Button variant='outline' onClick={cancelHandler}>
             {t('btn.cancel')}

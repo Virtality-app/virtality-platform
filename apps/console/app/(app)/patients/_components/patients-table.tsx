@@ -18,6 +18,7 @@ import { Button } from '@virtality/ui/components/button'
 import Link from 'next/link'
 import { PlusSquare, Trash2 } from 'lucide-react'
 import { columns } from './patients-columns'
+import SelectedPatientsList from './selected-patients-list'
 import DeleteConfirmDialog from '@/components/dialogs/delete-confirm-dialog'
 import useIsAuthed from '@/hooks/use-is-authed'
 import {
@@ -59,6 +60,9 @@ const PatientsTable = () => {
     data: filteredPatients,
     columns,
     ...tableDefaults.models,
+    // Without this, ticks belong to row positions and move to another patient
+    // when a search or refetch changes the rows.
+    getRowId: (patient) => patient.id,
     state: {
       sorting,
       globalFilter,
@@ -110,6 +114,7 @@ const PatientsTable = () => {
           <DeleteConfirmDialog
             title={t('list.deleteSelectedTitle')}
             description={t('list.deleteSelectedDescription')}
+            details={<SelectedPatientsList patients={selectedRows} />}
             onConfirm={deleteSelectedHandler}
             asChild
           >
