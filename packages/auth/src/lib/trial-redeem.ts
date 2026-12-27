@@ -9,7 +9,7 @@ import {
   redeemTrialCodeAfterSignUp,
   routeSignUpCode,
   TRIAL_REDEEM_SIGNUP_WAITLIST_MESSAGE,
-  type ConsoleAccessCodeAccessGateIssuer,
+  type ConsoleAccessCodeGateReader,
   type TrialRedeemAccessGateIssuer,
   type TrialRedeemConsumeStore,
 } from '@virtality/shared/utils'
@@ -18,7 +18,7 @@ import {
   logAccessCodeRedeemResult,
 } from './access-code-log.ts'
 import { createPrismaAccessGrantStore } from './access-grant-access.ts'
-import { createAccessCodeVariantGateway } from './access-code-variant-adapter.ts'
+import { prepareAccessCodeVariant } from './access-code-variant-adapter.ts'
 import { consumeAccessCodeAndAssignDevices } from './provisioned-device-ownership.ts'
 
 type AccessGrantStore = ReturnType<typeof createPrismaAccessGrantStore>
@@ -32,11 +32,10 @@ export function createAccessGateIssuerFromAccessGrantStore(
   }
 }
 
-export function createProfileAccessGateIssuerFromAccessGrantStore(
+export function createAccessGateReaderFromAccessGrantStore(
   store: AccessGrantStore,
-): ConsoleAccessCodeAccessGateIssuer {
+): ConsoleAccessCodeGateReader {
   return {
-    ...createAccessGateIssuerFromAccessGrantStore(store),
     hasOpenGrantedAccessGate: async (userId) =>
       (await store.findOpenGrantedAccessGateByUserId(userId)) != null,
     hasOpenTimedAccessGate: async (userId) =>
@@ -48,19 +47,6 @@ export function createPrismaTrialRedeemConsumeStore(
   client: PrismaClient = prisma,
   stripeClient: Stripe | null = null,
 ): TrialRedeemConsumeStore {
-  // Every outcome that marks the code used also hands its Provisioned
-  // Devices to the redeemer (ADR 0011).
-  const consumeUnusedAs =
-    (status: 'redeemed' | 'already_entitled') =>
-    (id: number, usedBy: string, usedAt: Date) =>
-      consumeAccessCodeAndAssignDevices(client, {
-        id,
-        status,
-        usedBy,
-        usedAt,
-      })
-
-  const variantGateway = createAccessCodeVariantGateway(client, stripeClient)
   const accessGrantStore = createPrismaAccessGrantStore(client)
 
   return {
@@ -68,24 +54,26 @@ export function createPrismaTrialRedeemConsumeStore(
       client.trialRedeemCode.findUnique({
         where: { code },
       }),
-    consumeAsRedeemed: consumeUnusedAs('redeemed'),
-    consumeAsAlreadyEntitled: consumeUnusedAs('already_entitled'),
-    applyVariant: variantGateway.applyVariant,
+    // Every outcome that marks the code used also hands its Provisioned
+    // Devices to the redeemer (ADR 0011).
+    claim: async ({ variant, ...claim }, grant) => {
+      const applyVariant = variant
+        ? await prepareAccessCodeVariant(stripeClient, variant)
+        : null
+      return consumeAccessCodeAndAssignDevices(client, claim, (tx) =>
+        grant({
+          ...createAccessGateIssuerFromAccessGrantStore(
+            createPrismaAccessGrantStore(tx),
+          ),
+          applyVariant: async () =>
+            applyVariant ? applyVariant(tx, claim.usedBy) : 'applied',
+        }),
+      )
+    },
     userHasLiveDefaultSubscription: (userId) =>
       accessGrantStore.userHasLiveDefaultSubscription(userId),
   }
 }
-
-export function createTrialRedeemAccessGateIssuer(
-  client: PrismaClient = prisma,
-): TrialRedeemAccessGateIssuer {
-  return createAccessGateIssuerFromAccessGrantStore(
-    createPrismaAccessGrantStore(client),
-  )
-}
-
-/** @deprecated Use `createTrialRedeemAccessGateIssuer`. */
-export const createAccessGrantIssuer = createTrialRedeemAccessGateIssuer
 
 /** Reads the shared sign-up code field from email body or OAuth additionalData. */
 export function readSignUpCodeFromUnknown(source: unknown): string | undefined {
@@ -128,7 +116,6 @@ export async function redeemTrialCodeAtSignUp(input: {
   try {
     const result = await redeemTrialCodeAfterSignUp(
       createPrismaTrialRedeemConsumeStore(prisma, input.stripeClient ?? null),
-      createTrialRedeemAccessGateIssuer(),
       {
         code: routed.code,
         userId: input.userId,

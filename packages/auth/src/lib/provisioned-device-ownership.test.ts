@@ -2,7 +2,7 @@ import type { PrismaClient } from '@virtality/db'
 import {
   redeemAccessCodeOnProfile,
   redeemTrialCodeAfterSignUp,
-  type ConsoleAccessCodeAccessGateIssuer,
+  type ConsoleAccessCodeGateReader,
 } from '@virtality/shared/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -49,6 +49,14 @@ function fakeClient({
       ),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    accessGrant: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn(async ({ data }: { data: object }) => ({
+        ...data,
+        id: 'gate-1',
+      })),
+    },
+    subscription: { findFirst: vi.fn().mockResolvedValue(null) },
   }
   const client = {
     $transaction: vi.fn(async (operation: (t: typeof tx) => unknown) =>
@@ -78,12 +86,19 @@ function storeFor(client: PrismaClient, alreadyEntitled = false) {
   }
 }
 
-const accessGate: ConsoleAccessCodeAccessGateIssuer = {
-  issueFreeGrant: async () => ({ accessGateId: 'gate-1' }),
-  grantActiveTrial: async () => ({ accessGateId: 'gate-1' }),
+const claimFor = (
+  client: PrismaClient,
+  status: 'redeemed' | 'already_entitled',
+) =>
+  createPrismaTrialRedeemConsumeStore(client).claim(
+    { id: 7, status, usedBy: 'user-1', usedAt: NOW, variant: null },
+    async () => 'granted',
+  )
+
+const accessGate: ConsoleAccessCodeGateReader = {
   hasOpenGrantedAccessGate: async () => false,
   hasOpenTimedAccessGate: async () => false,
-} as unknown as ConsoleAccessCodeAccessGateIssuer
+}
 
 afterEach(() => onProvisionedDevicesOwned(null))
 
@@ -93,13 +108,9 @@ describe('Provisioned Device ownership at redemption', () => {
     const owned = vi.fn()
     onProvisionedDevicesOwned(owned)
 
-    await expect(
-      createPrismaTrialRedeemConsumeStore(client).consumeAsRedeemed(
-        7,
-        'user-1',
-        NOW,
-      ),
-    ).resolves.toBe(true)
+    await expect(claimFor(client, 'redeemed')).resolves.toEqual({
+      value: 'granted',
+    })
 
     expect(client.$transaction).toHaveBeenCalledTimes(1)
     expect(tx.trialRedeemCode.updateMany).toHaveBeenCalledWith({
@@ -129,11 +140,7 @@ describe('Provisioned Device ownership at redemption', () => {
     const owned = vi.fn()
     onProvisionedDevicesOwned(owned)
 
-    await createPrismaTrialRedeemConsumeStore(client).consumeAsRedeemed(
-      7,
-      'user-1',
-      NOW,
-    )
+    await claimFor(client, 'redeemed')
 
     // Both get the owner; the unpaired one reports when its owner pairs it.
     expect(tx.device.updateMany).toHaveBeenCalledTimes(2)
@@ -149,11 +156,7 @@ describe('Provisioned Device ownership at redemption', () => {
       ownedNames: ['Headset-01', 'Front desk'],
     })
 
-    await createPrismaTrialRedeemConsumeStore(client).consumeAsRedeemed(
-      7,
-      'user-1',
-      NOW,
-    )
+    await claimFor(client, 'redeemed')
 
     expect(tx.device.findMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', deletedAt: null },
@@ -173,18 +176,32 @@ describe('Provisioned Device ownership at redemption', () => {
     )
   })
 
+  it('issues access inside the claim, and hands nothing over when that fails', async () => {
+    const { client, tx } = fakeClient({ linkedDeviceIds: ['dev-1'] })
+    const owned = vi.fn()
+    onProvisionedDevicesOwned(owned)
+    tx.accessGrant.create.mockRejectedValue(new Error('db down'))
+
+    await expect(
+      redeemTrialCodeAfterSignUp(
+        storeFor(client),
+        { code: 'GO-CLINIC0007', userId: 'new-user' },
+        { now: () => NOW },
+      ),
+    ).resolves.toMatchObject({ status: 'failed', step: 'access_gate' })
+    // The error left the transaction callback, so Prisma rolls it back.
+    await expect(
+      vi.mocked(client.$transaction).mock.results[0]!.value,
+    ).rejects.toThrow('db down')
+    expect(owned).not.toHaveBeenCalled()
+  })
+
   it('leaves Devices alone when the code is no longer unused', async () => {
     const { client, tx } = fakeClient({ codeUpdated: 0 })
     const owned = vi.fn()
     onProvisionedDevicesOwned(owned)
 
-    await expect(
-      createPrismaTrialRedeemConsumeStore(client).consumeAsAlreadyEntitled(
-        7,
-        'user-1',
-        NOW,
-      ),
-    ).resolves.toBe(false)
+    await expect(claimFor(client, 'already_entitled')).resolves.toBeNull()
 
     expect(tx.device.findMany).not.toHaveBeenCalled()
     expect(tx.device.updateMany).not.toHaveBeenCalled()
@@ -196,11 +213,7 @@ describe('Provisioned Device ownership at redemption', () => {
     const owned = vi.fn()
     onProvisionedDevicesOwned(owned)
 
-    await createPrismaTrialRedeemConsumeStore(client).consumeAsRedeemed(
-      7,
-      'user-1',
-      NOW,
-    )
+    await claimFor(client, 'redeemed')
 
     expect(owned).not.toHaveBeenCalled()
   })
@@ -211,7 +224,6 @@ describe('Provisioned Device ownership at redemption', () => {
     await expect(
       redeemTrialCodeAfterSignUp(
         storeFor(client),
-        accessGate,
         { code: 'GO-CLINIC0007', userId: 'new-user' },
         { now: () => NOW },
       ),
@@ -230,7 +242,6 @@ describe('Provisioned Device ownership at redemption', () => {
     await expect(
       redeemTrialCodeAfterSignUp(
         storeFor(client, true),
-        accessGate,
         { code: 'GO-CLINIC0007', userId: 'new-user' },
         { now: () => NOW },
       ),

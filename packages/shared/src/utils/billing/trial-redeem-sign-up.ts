@@ -97,33 +97,35 @@ export async function evaluateTrialRedeemAtSignUp(
   }
 }
 
+export type AccessCodeClaim = {
+  id: number
+  status: 'redeemed' | 'already_entitled'
+  usedBy: string
+  usedAt: Date
+  /** The code's baked-in Plan Variant, when it has one. */
+  variant: string | null
+}
+
+/** What a claimed code may write, inside the claim's transaction. */
+export type AccessCodeGrantTransaction = TrialRedeemAccessGateIssuer & {
+  /** Applies the claim's Plan Variant. Only called when the code has one. */
+  applyVariant: () => Promise<AccessCodeVariantOutcome>
+}
+
 export type TrialRedeemConsumeStore = Pick<
   TrialRedeemCodeStore,
   'findByCode'
 > & {
   /**
-   * Atomically unused → redeemed with consume audit fields.
-   * Returns false when the row is missing or no longer unused.
+   * In one transaction: marks the code used, then runs `grant`. Resolves to
+   * null without running it when the code is no longer unused, so two people
+   * redeeming at once can't both get access. When `grant` throws, everything
+   * rolls back and the code stays unused.
    */
-  consumeAsRedeemed: (
-    id: number,
-    usedBy: string,
-    usedAt: Date,
-  ) => Promise<boolean>
-  /**
-   * Atomically unused → already_entitled with consume audit fields.
-   * Returns false when the row is missing or no longer unused.
-   */
-  consumeAsAlreadyEntitled: (
-    id: number,
-    usedBy: string,
-    usedAt: Date,
-  ) => Promise<boolean>
-  /** Applies a code's baked-in Plan Variant. No-op only called when set. */
-  applyVariant: (
-    userId: string,
-    variantName: string,
-  ) => Promise<AccessCodeVariantOutcome>
+  claim: <T>(
+    input: AccessCodeClaim,
+    grant: (tx: AccessCodeGrantTransaction) => Promise<T>,
+  ) => Promise<{ value: T } | null>
   userHasLiveDefaultSubscription: (userId: string) => Promise<boolean>
 }
 
@@ -184,6 +186,60 @@ export type RedeemTrialCodeResult =
       step: 'variant' | 'access_gate' | 'consume'
       error?: unknown
     }
+
+/** Thrown inside a claim to roll it back: the code's plan can't be applied. */
+export class AccessCodeVariantRejectedError extends Error {
+  readonly outcome: Exclude<AccessCodeVariantOutcome, 'applied'>
+  constructor(outcome: Exclude<AccessCodeVariantOutcome, 'applied'>) {
+    super(`Access Code Plan Variant ${outcome}`)
+    this.name = 'AccessCodeVariantRejectedError'
+    this.outcome = outcome
+  }
+}
+
+/**
+ * Claims a code for one user and gives them what it carries, all or nothing.
+ * Shared by sign-up and Profile → Billing. Null means someone else used the
+ * code first. `accessGateId` is null when the user was already entitled.
+ */
+export async function claimAccessCode(
+  store: Pick<TrialRedeemConsumeStore, 'claim'>,
+  input: {
+    record: TrialRedeemCodeRecord
+    userId: string
+    now: Date
+    alreadyEntitled: boolean
+  },
+): Promise<{ accessGateId: string | null } | null> {
+  const { record, userId, now, alreadyEntitled } = input
+  const variant = record.variant || null
+  const claimed = await store.claim(
+    {
+      id: record.id,
+      status: alreadyEntitled ? 'already_entitled' : 'redeemed',
+      usedBy: userId,
+      usedAt: now,
+      variant,
+    },
+    async (tx) => {
+      if (variant) {
+        const outcome = await tx.applyVariant()
+        if (outcome !== 'applied') {
+          throw new AccessCodeVariantRejectedError(outcome)
+        }
+      }
+      if (alreadyEntitled) return null
+      const issued = await issueAccessGateForCodeMode(tx, {
+        userId,
+        mode: record.mode,
+        trialDays: record.trialDays,
+      })
+      return issued.accessGateId
+    },
+  )
+  return claimed && { accessGateId: claimed.value }
+}
+
 /**
  * Access-Gate-native redeem: live paid Default subscription consumes as
  * already_entitled; otherwise issue a new Permanent or Timed Access Gate row.
@@ -191,7 +247,6 @@ export type RedeemTrialCodeResult =
  */
 export async function redeemTrialCodeAfterSignUp(
   store: TrialRedeemConsumeStore,
-  accessGate: TrialRedeemAccessGateIssuer,
   input: RedeemTrialCodeInput,
   runtime: { now?: () => Date } = {},
 ): Promise<RedeemTrialCodeResult> {
@@ -199,46 +254,28 @@ export async function redeemTrialCodeAfterSignUp(
   const gate = await evaluateTrialRedeemAtSignUp(store, input.code, now)
   if (gate.action !== 'proceed') return { status: 'ignored' }
 
-  const { id: codeId, trialDays, mode, variant } = gate.record
-
-  if (variant) {
-    const variantOutcome = await store.applyVariant(input.userId, variant)
-    if (variantOutcome !== 'applied') {
-      return { status: 'failed', codeId, step: 'variant' }
-    }
-  }
-
+  const codeId = gate.record.id
   const alreadyEntitled = await store.userHasLiveDefaultSubscription(
     input.userId,
   )
-  if (alreadyEntitled) {
-    const consumed = await store.consumeAsAlreadyEntitled(
-      codeId,
-      input.userId,
-      now,
-    )
-    if (!consumed) return { status: 'failed', codeId, step: 'consume' }
-    return { status: 'already_entitled', codeId }
-  }
 
-  let accessGateId: string
   try {
-    const issued = await issueAccessGateForCodeMode(accessGate, {
+    const claimed = await claimAccessCode(store, {
+      record: gate.record,
       userId: input.userId,
-      mode,
-      trialDays,
+      now,
+      alreadyEntitled,
     })
-    accessGateId = issued.accessGateId
+    if (!claimed) return { status: 'failed', codeId, step: 'consume' }
+    if (claimed.accessGateId === null) {
+      return { status: 'already_entitled', codeId }
+    }
+    return { status: 'redeemed', codeId, accessGateId: claimed.accessGateId }
   } catch (error) {
-    return { status: 'failed', codeId, step: 'access_gate', error }
-  }
-
-  const consumed = await store.consumeAsRedeemed(codeId, input.userId, now)
-  if (!consumed) return { status: 'failed', codeId, step: 'consume' }
-
-  return {
-    status: 'redeemed',
-    codeId,
-    accessGateId,
+    const step =
+      error instanceof AccessCodeVariantRejectedError
+        ? 'variant'
+        : 'access_gate'
+    return { status: 'failed', codeId, step, error }
   }
 }

@@ -1,5 +1,4 @@
-import { prisma } from '@virtality/db'
-import type { PrismaClient } from '@virtality/db'
+import type { Prisma } from '@virtality/db'
 import {
   applyAccessCodeVariant,
   resolvePlanVariantPair,
@@ -37,21 +36,21 @@ export async function resolveAccessCodeVariantName(
 /**
  * Redemption-side variant applier: fresh Stripe-backed catalog + the same
  * Prisma store manual assignment uses, minus the audit/reason requirement.
+ * Reads Stripe up front, so the returned write is safe inside a transaction.
  */
-export function createAccessCodeVariantGateway(
-  client: PrismaClient = prisma,
-  stripeClient: Stripe | null = null,
-): {
-  applyVariant: (
+export async function prepareAccessCodeVariant(
+  stripeClient: Stripe | null,
+  variantName: string,
+): Promise<
+  (
+    tx: Prisma.TransactionClient,
     userId: string,
-    variantName: string,
   ) => Promise<AccessCodeVariantOutcome>
-} {
-  const store = createPrismaAssignPlanVariantStore(client)
-  return {
-    applyVariant: async (userId, variantName) => {
-      const catalog = await readPlanVariantCatalogFresh(stripeClient)
-      return applyAccessCodeVariant(store, catalog, { userId, variantName })
-    },
-  }
+> {
+  const catalog = await readPlanVariantCatalogFresh(stripeClient)
+  return (tx, userId) =>
+    applyAccessCodeVariant(createPrismaAssignPlanVariantStore(tx), catalog, {
+      userId,
+      variantName,
+    })
 }

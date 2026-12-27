@@ -1,5 +1,5 @@
 import { prisma } from '@virtality/db'
-import type { PrismaClient } from '@virtality/db'
+import type { Prisma, PrismaClient } from '@virtality/db'
 import {
   ACCESS_GATE_OPEN_STATUSES,
   convertActiveAccessGrantOnPaidSubscription,
@@ -19,7 +19,7 @@ const accessGrantRecordSelect = {
 } as const
 
 async function findLatestAccessGateByUserId(
-  client: PrismaClient,
+  client: Prisma.TransactionClient,
   userId: string,
   status: 'trialing' | 'granted',
 ) {
@@ -31,7 +31,7 @@ async function findLatestAccessGateByUserId(
 }
 
 export function createPrismaAccessGrantStore(
-  client: PrismaClient = prisma,
+  client: Prisma.TransactionClient = prisma,
 ): AccessGrantStore {
   return {
     findOpenAccessGrantByUserId: async (userId) => {

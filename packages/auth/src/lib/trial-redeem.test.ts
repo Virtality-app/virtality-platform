@@ -17,7 +17,7 @@ vi.mock('./access-grant-access.ts', () => ({
   createPrismaAccessGrantStore: () => ({}),
 }))
 vi.mock('./access-code-variant-adapter.ts', () => ({
-  createAccessCodeVariantGateway: () => ({ applyVariant: vi.fn() }),
+  prepareAccessCodeVariant: vi.fn(),
 }))
 vi.mock('./provisioned-device-ownership.ts', () => ({
   consumeAccessCodeAndAssignDevices: vi.fn(),

@@ -3,7 +3,7 @@
  */
 
 import { prisma } from '@virtality/db'
-import type { PrismaClient } from '@virtality/db'
+import type { Prisma, PrismaClient } from '@virtality/db'
 import {
   assignPlanVariantForCustomer,
   DEFAULT_PLAN_PRODUCT_NAME_FALLBACK,
@@ -17,7 +17,7 @@ import {
 } from './plan-variant-catalog-adapter.ts'
 
 export function createPrismaAssignPlanVariantStore(
-  client: PrismaClient = prisma,
+  client: Prisma.TransactionClient = prisma,
 ): AssignPlanVariantStore {
   const billingStore = createPrismaAdminCustomerBillingStore(client)
   return {

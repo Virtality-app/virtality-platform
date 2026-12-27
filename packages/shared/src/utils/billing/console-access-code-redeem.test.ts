@@ -7,6 +7,8 @@ import {
 import {
   TRIAL_REDEEM_SIGNUP_ALREADY_USED_MESSAGE,
   TRIAL_REDEEM_SIGNUP_EXPIRED_MESSAGE,
+  type AccessCodeGrantTransaction,
+  type TrialRedeemAccessGateIssuer,
   type TrialRedeemConsumeStore,
 } from './trial-redeem-sign-up.ts'
 import {
@@ -16,7 +18,7 @@ import {
   isProfileBillingAccessCode,
   redeemAccessCodeOnProfile,
   routeProfileBillingCode,
-  type ConsoleAccessCodeAccessGateIssuer,
+  type ConsoleAccessCodeGateReader,
   type ConsoleAccessCodeStore,
 } from './console-access-code-redeem.ts'
 
@@ -40,42 +42,50 @@ function record(
   }
 }
 
+type AccessGate = TrialRedeemAccessGateIssuer & ConsoleAccessCodeGateReader
+type Issuer = { current: TrialRedeemAccessGateIssuer }
+
 function createMemoryStore(
   initial: TrialRedeemCodeRecord[] = [],
   options: {
     hasLivePaidSub?: boolean
-    applyVariant?: TrialRedeemConsumeStore['applyVariant']
+    applyVariant?: AccessCodeGrantTransaction['applyVariant']
   } = {},
-): ConsoleAccessCodeStore & { rows: TrialRedeemCodeRecord[] } {
+): ConsoleAccessCodeStore & { rows: TrialRedeemCodeRecord[]; issuer: Issuer } {
   const rows = [...initial]
-  const consumeUnusedAs =
-    (status: 'redeemed' | 'already_entitled') =>
-    async (id: number, usedBy: string, usedAt: Date) => {
-      const row = rows.find((r) => r.id === id)
-      if (!row || row.status !== 'unused') return false
-      row.status = status
-      row.usedAt = usedAt
-      row.usedBy = usedBy
-      return true
+  const issuer = { current: accessGateIssuer() as TrialRedeemAccessGateIssuer }
+  const claim: TrialRedeemConsumeStore['claim'] = async (input, grant) => {
+    const row = rows.find((r) => r.id === input.id)
+    if (!row || row.status !== 'unused') return null
+    const before = { ...row }
+    const { status, usedAt, usedBy } = input
+    Object.assign(row, { status, usedAt, usedBy })
+    try {
+      const value = await grant({
+        ...issuer.current,
+        applyVariant: options.applyVariant ?? (async () => 'applied'),
+      })
+      return { value }
+    } catch (error) {
+      Object.assign(row, before)
+      throw error
     }
+  }
 
   const consume: TrialRedeemConsumeStore = {
     findByCode: async (code) => rows.find((row) => row.code === code) ?? null,
-    consumeAsRedeemed: consumeUnusedAs('redeemed'),
-    consumeAsAlreadyEntitled: consumeUnusedAs('already_entitled'),
-    applyVariant: options.applyVariant ?? (async () => 'applied'),
+    claim,
     userHasLiveDefaultSubscription: async () => options.hasLivePaidSub ?? false,
   }
 
   return {
     rows,
+    issuer,
     ...consume,
   }
 }
 
-function accessGateIssuer(
-  overrides: Partial<ConsoleAccessCodeAccessGateIssuer> = {},
-): ConsoleAccessCodeAccessGateIssuer {
+function accessGateIssuer(overrides: Partial<AccessGate> = {}): AccessGate {
   return {
     hasOpenGrantedAccessGate: async () => false,
     hasOpenTimedAccessGate: async () => false,
@@ -83,6 +93,17 @@ function accessGateIssuer(
     grantActiveTrial: async () => ({ accessGateId: 'gate_trial' }),
     ...overrides,
   }
+}
+
+/** Redeems with `accessGate` as what the claim's transaction issues from. */
+function redeem(
+  store: ReturnType<typeof createMemoryStore>,
+  accessGate: AccessGate,
+  input: { userId: string; code: string },
+  runtime?: { now: () => Date },
+) {
+  store.issuer.current = accessGate
+  return redeemAccessCodeOnProfile(store, accessGate, input, runtime)
 }
 
 describe('routeProfileBillingCode', () => {
@@ -144,7 +165,7 @@ describe('redeemAccessCodeOnProfile', () => {
     const issueFreeGrant = vi.fn(async () => ({ accessGateId: 'gate_perm' }))
     const grantActiveTrial = vi.fn()
 
-    const result = await redeemAccessCodeOnProfile(
+    const result = await redeem(
       store,
       accessGateIssuer({ issueFreeGrant, grantActiveTrial }),
       { userId: 'user_1', code: 'GO-PERMFREE01' },
@@ -169,7 +190,7 @@ describe('redeemAccessCodeOnProfile', () => {
       return { accessGateId: 'gate_trial_11' }
     })
 
-    const result = await redeemAccessCodeOnProfile(
+    const result = await redeem(
       store,
       accessGateIssuer({ issueFreeGrant, grantActiveTrial }),
       { userId: 'user_2', code: 'GO-ABCDEFGHIJ' },
@@ -195,7 +216,7 @@ describe('redeemAccessCodeOnProfile', () => {
       return { accessGateId: 'gate_layered' }
     })
 
-    const result = await redeemAccessCodeOnProfile(
+    const result = await redeem(
       store,
       accessGateIssuer({
         hasOpenGrantedAccessGate: async () => true,
@@ -216,7 +237,7 @@ describe('redeemAccessCodeOnProfile', () => {
   it('burns already_entitled for open granted plus free_grant mode', async () => {
     const store = createMemoryStore([record({ id: 13, mode: 'free_grant' })])
 
-    const result = await redeemAccessCodeOnProfile(
+    const result = await redeem(
       store,
       accessGateIssuer({ hasOpenGrantedAccessGate: async () => true }),
       { userId: 'user_4', code: 'GO-ABCDEFGHIJ' },
@@ -229,7 +250,7 @@ describe('redeemAccessCodeOnProfile', () => {
 
   it('burns already_entitled for an open timed gate', async () => {
     const store = createMemoryStore([record({ id: 14 })])
-    const result = await redeemAccessCodeOnProfile(
+    const result = await redeem(
       store,
       accessGateIssuer({ hasOpenTimedAccessGate: async () => true }),
       { userId: 'user_5', code: 'GO-ABCDEFGHIJ' },
@@ -242,7 +263,7 @@ describe('redeemAccessCodeOnProfile', () => {
     const store = createMemoryStore([record({ id: 15 })], {
       hasLivePaidSub: true,
     })
-    const result = await redeemAccessCodeOnProfile(
+    const result = await redeem(
       store,
       accessGateIssuer(),
       { userId: 'user_6', code: 'GO-ABCDEFGHIJ' },
@@ -255,7 +276,7 @@ describe('redeemAccessCodeOnProfile', () => {
     const store = createMemoryStore([record({ id: 16, mode: 'free_grant' })])
     const issueFreeGrant = vi.fn(async () => ({ accessGateId: 'gate_fresh' }))
 
-    const result = await redeemAccessCodeOnProfile(
+    const result = await redeem(
       store,
       accessGateIssuer({
         hasOpenGrantedAccessGate: async () => false,
@@ -276,7 +297,7 @@ describe('redeemAccessCodeOnProfile', () => {
   it('throws for unknown Access Codes', async () => {
     const store = createMemoryStore()
     await expect(
-      redeemAccessCodeOnProfile(store, accessGateIssuer(), {
+      redeem(store, accessGateIssuer(), {
         userId: 'user_8',
         code: 'GO-NOSUCHCODE',
       }),
@@ -290,7 +311,7 @@ describe('redeemAccessCodeOnProfile', () => {
       }),
     ])
     await expect(
-      redeemAccessCodeOnProfile(expiredStore, accessGateIssuer(), {
+      redeem(expiredStore, accessGateIssuer(), {
         userId: 'user_9',
         code: 'GO-ABCDEFGHIJ',
       }),
@@ -298,7 +319,7 @@ describe('redeemAccessCodeOnProfile', () => {
 
     const usedStore = createMemoryStore([record({ status: 'redeemed' })])
     await expect(
-      redeemAccessCodeOnProfile(usedStore, accessGateIssuer(), {
+      redeem(usedStore, accessGateIssuer(), {
         userId: 'user_10',
         code: 'GO-ABCDEFGHIJ',
       }),
@@ -314,14 +335,14 @@ describe('redeemAccessCodeOnProfile variant', () => {
       { applyVariant },
     )
 
-    await redeemAccessCodeOnProfile(
+    await redeem(
       store,
       accessGateIssuer(),
       { userId: 'user_20', code: 'GO-ABCDEFGHIJ' },
       { now: () => NOW },
     )
 
-    expect(applyVariant).toHaveBeenCalledWith('user_20', 'early-bird')
+    expect(applyVariant).toHaveBeenCalledOnce()
     expect(store.rows[0]?.status).toBe('redeemed')
   })
 
@@ -332,7 +353,7 @@ describe('redeemAccessCodeOnProfile variant', () => {
     )
 
     await expect(
-      redeemAccessCodeOnProfile(
+      redeem(
         store,
         accessGateIssuer(),
         { userId: 'user_21', code: 'GO-ABCDEFGHIJ' },
@@ -349,7 +370,7 @@ describe('redeemAccessCodeOnProfile variant', () => {
     )
 
     await expect(
-      redeemAccessCodeOnProfile(
+      redeem(
         store,
         accessGateIssuer(),
         { userId: 'user_22', code: 'GO-ABCDEFGHIJ' },
@@ -365,7 +386,7 @@ describe('redeemAccessCodeOnProfile variant', () => {
       applyVariant,
     })
 
-    await redeemAccessCodeOnProfile(
+    await redeem(
       store,
       accessGateIssuer(),
       { userId: 'user_23', code: 'GO-ABCDEFGHIJ' },
@@ -385,4 +406,41 @@ describe('formatAccessCodeAppliedMessage', () => {
       formatAccessCodeAppliedMessage({ effect: 'trial_grant_created' }),
     ).toContain('trial access')
   })
+})
+
+describe('two people redeeming one code at once', () => {
+  it.each(['trial_grant', 'free_grant'] as const)(
+    'gives %s access and the plan to only one of them',
+    async (mode) => {
+      const applyVariant = vi.fn(async () => 'applied' as const)
+      const store = createMemoryStore(
+        [record({ mode, variant: 'early-bird' })],
+        { applyVariant },
+      )
+      const issue = vi.fn(async () => ({ accessGateId: 'gate' }))
+      const accessGate = accessGateIssuer({
+        issueFreeGrant: issue,
+        grantActiveTrial: issue,
+      })
+
+      const results = await Promise.allSettled(
+        ['user_a', 'user_b'].map((userId) =>
+          redeem(
+            store,
+            accessGate,
+            { code: 'GO-ABCDEFGHIJ', userId },
+            { now: () => NOW },
+          ),
+        ),
+      )
+
+      expect(issue).toHaveBeenCalledOnce()
+      expect(applyVariant).toHaveBeenCalledOnce()
+      expect(store.rows[0]?.usedBy).toBe('user_a')
+      expect(results[1]).toMatchObject({
+        status: 'rejected',
+        reason: { name: 'ConsoleAccessCodeAlreadyUsedError' },
+      })
+    },
+  )
 })

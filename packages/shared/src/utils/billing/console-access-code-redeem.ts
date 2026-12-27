@@ -15,11 +15,10 @@ import {
 import {
   TRIAL_REDEEM_SIGNUP_ALREADY_USED_MESSAGE,
   TRIAL_REDEEM_SIGNUP_EXPIRED_MESSAGE,
-  issueAccessGateForCodeMode,
-  type TrialRedeemAccessGateIssuer,
+  AccessCodeVariantRejectedError,
+  claimAccessCode,
   type TrialRedeemConsumeStore,
 } from './trial-redeem-sign-up.ts'
-import { type AccessCodeVariantOutcome } from './access-code-variant.ts'
 
 export const CONSOLE_ACCESS_CODE_INVALID_MESSAGE =
   "That Access Code isn't valid." as const
@@ -46,7 +45,8 @@ export function isProfileBillingAccessCode(raw: string): boolean {
 
 export type ConsoleAccessCodeStore = TrialRedeemConsumeStore
 
-export type ConsoleAccessCodeAccessGateIssuer = TrialRedeemAccessGateIssuer & {
+/** Reads the Access Gates the user already has. */
+export type ConsoleAccessCodeGateReader = {
   hasOpenGrantedAccessGate: (userId: string) => Promise<boolean>
   hasOpenTimedAccessGate: (userId: string) => Promise<boolean>
 }
@@ -173,7 +173,7 @@ function profileMatrixAlreadyEntitled(input: {
  */
 export async function redeemAccessCodeOnProfile(
   store: ConsoleAccessCodeStore,
-  accessGate: ConsoleAccessCodeAccessGateIssuer,
+  accessGate: ConsoleAccessCodeGateReader,
   input: RedeemAccessCodeOnProfileInput,
   runtime: { now?: () => Date } = {},
 ): Promise<RedeemAccessCodeOnProfileResult> {
@@ -189,17 +189,7 @@ export async function redeemAccessCodeOnProfile(
     throw new ConsoleAccessCodeAlreadyUsedError()
   }
 
-  const { id: codeId, trialDays, mode, variant } = gate.record
-
-  if (variant) {
-    const variantOutcome = await store.applyVariant(input.userId, variant)
-    if (variantOutcome === 'blocked') {
-      throw new ConsoleAccessCodeVariantBlockedError()
-    }
-    if (variantOutcome === 'unavailable') {
-      throw new ConsoleAccessCodeVariantUnavailableError()
-    }
-  }
+  const { id: codeId, mode } = gate.record
 
   const [hasLivePaidSub, hasOpenGrantedGate, hasOpenTimedGate] =
     await Promise.all([
@@ -208,45 +198,40 @@ export async function redeemAccessCodeOnProfile(
       accessGate.hasOpenTimedAccessGate(input.userId),
     ])
 
-  if (
-    profileMatrixAlreadyEntitled({
-      hasLivePaidSub,
-      hasOpenGrantedGate,
-      hasOpenTimedGate,
-      mode,
-    })
-  ) {
-    const consumed = await store.consumeAsAlreadyEntitled(
-      codeId,
-      input.userId,
-      now,
-    )
-    if (!consumed) throw new ConsoleAccessCodeFailedError()
-    return { codeId, effect: 'already_entitled' }
-  }
+  const alreadyEntitled = profileMatrixAlreadyEntitled({
+    hasLivePaidSub,
+    hasOpenGrantedGate,
+    hasOpenTimedGate,
+    mode,
+  })
 
-  let accessGateId: string
-  let effect: RedeemAccessCodeEffect
+  let claimed: Awaited<ReturnType<typeof claimAccessCode>>
   try {
-    const issued = await issueAccessGateForCodeMode(accessGate, {
+    claimed = await claimAccessCode(store, {
+      record: gate.record,
       userId: input.userId,
-      mode,
-      trialDays,
+      now,
+      alreadyEntitled,
     })
-    accessGateId = issued.accessGateId
-    effect =
-      mode === 'free_grant' ? 'free_grant_created' : 'trial_grant_created'
   } catch (error) {
+    if (error instanceof AccessCodeVariantRejectedError) {
+      throw error.outcome === 'blocked'
+        ? new ConsoleAccessCodeVariantBlockedError()
+        : new ConsoleAccessCodeVariantUnavailableError()
+    }
     throw new ConsoleAccessCodeFailedError({ cause: error })
   }
 
-  const consumed = await store.consumeAsRedeemed(codeId, input.userId, now)
-  if (!consumed) throw new ConsoleAccessCodeFailedError()
-
+  // Unused a moment ago, so someone else redeemed it in between.
+  if (!claimed) throw new ConsoleAccessCodeAlreadyUsedError()
+  if (claimed.accessGateId === null) {
+    return { codeId, effect: 'already_entitled' }
+  }
   return {
     codeId,
-    effect,
-    accessGateId,
+    effect:
+      mode === 'free_grant' ? 'free_grant_created' : 'trial_grant_created',
+    accessGateId: claimed.accessGateId,
   }
 }
 

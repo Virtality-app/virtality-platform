@@ -1,5 +1,5 @@
 import { prisma } from '@virtality/db'
-import type { PrismaClient } from '@virtality/db'
+import type { Prisma, PrismaClient } from '@virtality/db'
 import {
   AdminCustomerBillingValidationError,
   annualFlagForDefaultPlanPriceId,
@@ -51,7 +51,7 @@ function buildAdminCheckoutReturnUrls(
 }
 
 export function createPrismaAdminCustomerBillingStore(
-  client: PrismaClient = prisma,
+  client: Prisma.TransactionClient = prisma,
 ): AdminCustomerBillingStore {
   return {
     findTargetUser: async (userId) => {

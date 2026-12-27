@@ -5,7 +5,7 @@ import type Stripe from 'stripe'
 import { billingLogger } from './loggers.ts'
 import {
   createPrismaTrialRedeemConsumeStore,
-  createProfileAccessGateIssuerFromAccessGrantStore,
+  createAccessGateReaderFromAccessGrantStore,
 } from './trial-redeem.ts'
 import { createPrismaAccessGrantStore } from './access-grant-access.ts'
 
@@ -22,7 +22,7 @@ export async function redeemAccessCodeForUser(
   const accessGrantStore = createPrismaAccessGrantStore(client)
   const store = createPrismaTrialRedeemConsumeStore(client, deps.stripeClient)
   const accessGate =
-    createProfileAccessGateIssuerFromAccessGrantStore(accessGrantStore)
+    createAccessGateReaderFromAccessGrantStore(accessGrantStore)
 
   const result = await redeemAccessCodeOnProfile(store, accessGate, {
     userId: input.userId,
