@@ -1,9 +1,8 @@
 import { UserSchema } from '@virtality/db/definitions'
 import { authed } from '../../middleware/auth.ts'
 import { z } from 'zod/v4'
-import { generateImageFile } from '@virtality/shared/utils'
-import { CDN_URL } from '@virtality/shared/types'
 import { auth } from '@virtality/auth'
+import { saveWithPhoto } from '../../stored-image.ts'
 
 const ExtendedUserSchema = UserSchema.extend({
   image: z.instanceof(File).or(z.string()).nullable().optional(),
@@ -13,56 +12,31 @@ const ExtendedUserSchema = UserSchema.extend({
   image: true,
 })
 
-const stripCdnPrefix = (imageUrl: string) => {
-  const cdnPrefix = `${CDN_URL}/`
-  return imageUrl.startsWith(cdnPrefix)
-    ? imageUrl.slice(cdnPrefix.length)
-    : imageUrl
-}
-
 export const updateUserInfo = authed
   .route({ path: '/user/update', method: 'POST' })
   .input(ExtendedUserSchema)
   .handler(async ({ context, input }) => {
     const { user, s3, prisma } = context
 
-    const newImage = input?.image
-    const prevImage = user?.image
-
-    const file = await generateImageFile({
-      image: newImage,
+    const image = await saveWithPhoto({
+      s3,
       resource: 'user',
-    })
-
-    if (prevImage && !newImage) {
-      await s3.deleteFile({ Key: stripCdnPrefix(prevImage) })
-    } else if (file) {
-      await s3.uploadFile({
-        Body: file.buffer,
-        ContentType: file.ContentType,
-        Key: file.Key,
-      })
-      if (prevImage) {
-        await s3.deleteFile({ Key: stripCdnPrefix(prevImage) })
-      }
-    }
-
-    const image =
-      file !== null
-        ? `${CDN_URL}/${file.Key}`
-        : prevImage && !newImage
-          ? null
-          : undefined
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        name: input.name,
-        phoneNumber: input.phoneNumber ?? null,
-        ...(image !== undefined && { image }),
+      input: input.image,
+      previousUrl: user.image,
+      save: async (image) => {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            name: input.name,
+            phoneNumber: input.phoneNumber ?? null,
+            ...(image !== undefined && { image }),
+          },
+        })
+        return image
       },
     })
 
+    // Same values again, so the session cookie picks them up.
     await auth.api.updateUser({
       headers: context.headers,
       body: {

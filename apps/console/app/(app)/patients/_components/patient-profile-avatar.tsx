@@ -3,11 +3,13 @@ import { ChangeEvent, useState } from 'react'
 import Image from 'next/image'
 import { Camera, Trash2, User } from 'lucide-react'
 import type { UseFormReturn } from 'react-hook-form'
+import { IMAGE_UPLOAD_ACCEPT } from '@virtality/shared/types'
 import { shouldBypassVercelImageOptimization } from '@virtality/shared/utils'
 import { FormField } from '@/components/ui/form'
 import { PatientFormInput } from '@/lib/definitions'
 import { patientInitials } from '@/app/(app)/_components/patient-initials-avatar'
 import { useClientT } from '@/i18n/use-client-t'
+import { acceptImageFile } from '@/lib/image-upload'
 
 type PatientProfileAvatarProps = {
   form: UseFormReturn<PatientFormInput>
@@ -48,6 +50,10 @@ const PatientProfileAvatar = ({
         const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0]
           if (!file) return
+          if (!acceptImageFile(file)) {
+            event.target.value = ''
+            return
+          }
           field.onChange(file)
           const reader = new FileReader()
           reader.onload = (e) => {
@@ -89,7 +95,7 @@ const PatientProfileAvatar = ({
               id={field.id}
               name={field.name}
               type='file'
-              accept='image/*'
+              accept={IMAGE_UPLOAD_ACCEPT}
               onChange={onFileChange}
               className='sr-only'
             />

@@ -1,6 +1,5 @@
 export * from './bucket.ts'
 export * from './bucket-references.ts'
-export * from './generate-img-file.ts'
 export * from './partner-logo.ts'
 export * from './highlight-card.ts'
 export * from './blog.ts'

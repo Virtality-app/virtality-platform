@@ -3,8 +3,7 @@ import { z } from 'zod/v4'
 import type { Prisma } from '@virtality/db'
 import { PatientSchema, MedicalHistorySchema } from '@virtality/db/definitions'
 import { authed } from '../middleware/auth.ts'
-import { generateImageFile } from '@virtality/shared/utils'
-import { CDN_URL } from '@virtality/shared/types'
+import { deleteStoredPhoto, saveWithPhoto } from '../stored-image.ts'
 
 // Only what the console sends. A Prisma filter from the caller could reach
 // other clinicians' rows through relations, one yes/no answer at a time.
@@ -98,37 +97,16 @@ const createPatient = authed
     // TODO#1
     // After the refactor handle potential error cases.
 
-    if (!data.patient.image || typeof data.patient.image === 'string') {
-      const patient = await prisma.patient.create({
-        data: {
-          ...data.patient,
-          userId: user.id,
-          image: data.patient.image ?? null,
-        },
-      })
-      await prisma.medicalHistory.create({ data: newMedicalHistory })
-
-      return patient
-    }
-
-    const file = await generateImageFile({
-      image: data.patient.image,
+    const patient = await saveWithPhoto({
+      s3,
       resource: 'patient',
+      input: data.patient.image,
+      previousUrl: null,
+      save: (image) =>
+        prisma.patient.create({
+          data: { ...data.patient, userId: user.id, image: image ?? null },
+        }),
     })
-
-    const res = await s3.uploadFile({
-      Body: file?.buffer,
-      ContentType: file?.ContentType,
-      Key: file?.Key,
-    })
-
-    const newPatient = {
-      ...data.patient,
-      userId: user.id,
-      image: `${CDN_URL}/${file?.Key}`,
-    }
-
-    const patient = await prisma.patient.create({ data: newPatient })
     await prisma.medicalHistory.create({ data: newMedicalHistory })
 
     return patient
@@ -145,16 +123,8 @@ const deletePatient = authed
     })
     if (!patient) throw patientNotFound()
 
-    if (patient.image) {
-      let Key = patient.image
-      const cdnUrlWithSlash = `${CDN_URL}/`
-      if (Key.startsWith(cdnUrlWithSlash)) {
-        Key = Key.slice(cdnUrlWithSlash.length)
-      }
-      await s3.deleteFile({ Key })
-    }
-
     await prisma.patient.delete({ where: { id, userId: user.id } })
+    await deleteStoredPhoto(s3, 'patient', patient.image)
     return patient
   })
 
@@ -185,59 +155,18 @@ const updatePatient = authed
       }
     }
 
-    // Handle the change in image
+    const { image: imageInput, ...patientFields } = data.patient
 
-    const newImage = data.patient.image
-    const prevImage = prevPatient?.image
-
-    const file = await generateImageFile({
-      image: newImage,
+    await saveWithPhoto({
+      s3,
       resource: 'patient',
-    })
-
-    if (prevImage && !newImage) {
-      let Key = prevImage
-
-      const CDNURLWithSlash = `${CDN_URL}/`
-
-      if (Key.startsWith(CDNURLWithSlash)) {
-        Key = Key.slice(CDNURLWithSlash.length)
-      }
-      await s3.deleteFile({ Key })
-    } else if (file) {
-      await s3.uploadFile({
-        Body: file.buffer,
-        ContentType: file.ContentType,
-        Key: file.Key,
-      })
-      if (prevImage) {
-        let Key = prevImage
-        const cdnUrlWithSlash = `${CDN_URL}/`
-        if (Key.startsWith(cdnUrlWithSlash)) {
-          Key = Key.slice(cdnUrlWithSlash.length)
-        }
-        await s3.deleteFile({ Key })
-      }
-    }
-
-    const image: string | null = file
-      ? `${CDN_URL}/${file.Key}`
-      : prevImage && !newImage
-        ? null
-        : typeof data.patient.image === 'string'
-          ? data.patient.image
-          : null
-
-    const { image: _patientImage, ...patientFields } = data.patient
-
-    const updateData = {
-      ...patientFields,
-      image,
-    }
-
-    await prisma.patient.update({
-      where: { id: prevPatient.id, userId: user.id },
-      data: updateData,
+      input: imageInput,
+      previousUrl: prevPatient.image,
+      save: (image) =>
+        prisma.patient.update({
+          where: { id: prevPatient.id, userId: user.id },
+          data: { ...patientFields, image },
+        }),
     })
 
     if (data.medicalHistory) {

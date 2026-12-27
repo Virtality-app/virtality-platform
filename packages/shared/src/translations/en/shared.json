@@ -13,7 +13,8 @@
     "image": "Image",
     "chooseFiles": "Choose Files",
     "noFiles": "No files chosen",
-    "filesChosen": "{{count}} File(s) chosen"
+    "filesChosen": "{{count}} File(s) chosen",
+    "tooManyImages": "You can attach up to {{max}} images."
   },
   "navigationGuard": {
     "leave": "Leave",

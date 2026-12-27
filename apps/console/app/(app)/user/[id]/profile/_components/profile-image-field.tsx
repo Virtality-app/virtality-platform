@@ -4,11 +4,13 @@ import placeholder from '@/public/placeholder.svg'
 import { Input } from '@virtality/ui/components/input'
 import { ChangeEvent, useState } from 'react'
 import { Button } from '@virtality/ui/components/button'
+import { IMAGE_UPLOAD_ACCEPT } from '@virtality/shared/types'
 import { shouldBypassVercelImageOptimization } from '@virtality/shared/utils'
 import { ControllerRenderProps } from 'react-hook-form'
 import { Trash2, UserIcon } from 'lucide-react'
 import { FieldLabel } from '@/components/ui/field'
 import { useClientT } from '@/i18n/use-client-t'
+import { acceptImageFile } from '@/lib/image-upload'
 import { type SessionUser, type UserForm } from './profile-info-form'
 
 type AvatarState = {
@@ -51,6 +53,10 @@ export const ImageField = ({ field, user }: ImageFieldProps) => {
     field: ControllerRenderProps<UserForm, 'image'>,
   ) => {
     const file = event.target.files?.[0]
+    if (file && !acceptImageFile(file)) {
+      event.target.value = ''
+      return
+    }
     if (file) {
       field.onChange(file)
       const reader = new FileReader()
@@ -109,7 +115,7 @@ export const ImageField = ({ field, user }: ImageFieldProps) => {
 
       <Input
         type='file'
-        accept='image/*'
+        accept={IMAGE_UPLOAD_ACCEPT}
         name={field.name}
         id={field.name}
         hidden

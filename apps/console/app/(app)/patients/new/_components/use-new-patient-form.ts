@@ -88,7 +88,10 @@ export function useNewPatientForm() {
       bodyBack: bodyAreas.back ? JSON.stringify(bodyAreas.back) : null,
     }
 
-    createPatient({ data: { patient, medicalHistory } })
+    createPatient(
+      { data: { patient, medicalHistory } },
+      { onError: () => notify.error({ key: 'toast.error' }) },
+    )
   }
 
   const onInvalid = () =>

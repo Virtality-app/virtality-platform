@@ -59,6 +59,7 @@
   },
   "toast": {
     "saved": "Αποθηκεύτηκε.",
-    "error": "Κάτι πήγε στραβά."
+    "error": "Κάτι πήγε στραβά.",
+    "imageNotAccepted": "Επιλέξτε εικόνα JPEG, PNG ή WebP έως {{maxMb}} MB."
   }
 }

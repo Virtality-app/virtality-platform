@@ -13,7 +13,8 @@
     "image": "Εικόνα",
     "chooseFiles": "Επιλογή αρχείων",
     "noFiles": "Δεν επιλέχθηκαν αρχεία",
-    "filesChosen": "Επιλέχθηκαν {{count}} αρχεία"
+    "filesChosen": "Επιλέχθηκαν {{count}} αρχεία",
+    "tooManyImages": "Μπορείτε να επισυνάψετε έως {{max}} εικόνες."
   },
   "navigationGuard": {
     "leave": "Αποχώρηση",

@@ -2,7 +2,9 @@ import { z } from 'zod/v4'
 import { BugReportSchema } from '@virtality/db/definitions'
 import type { Platform } from '@virtality/db'
 import { authed } from '../middleware/auth.ts'
-import { generateImageFile, generateUUID } from '@virtality/shared/utils'
+import { generateUUID } from '@virtality/shared/utils'
+import { BUG_REPORT_MAX_IMAGES } from '@virtality/shared/types'
+import { prepareImage, saveWithImages } from '../stored-image.ts'
 import { createAppLogger } from '@virtality/shared/observability'
 
 const bugReportLogger = createAppLogger({
@@ -17,7 +19,11 @@ const CreateBugReportInput = BugReportSchema.pick({
   platform: true,
   description: true,
 }).extend({
-  images: z.array(z.instanceof(File)).optional().default([]),
+  images: z
+    .array(z.instanceof(File))
+    .max(BUG_REPORT_MAX_IMAGES)
+    .optional()
+    .default([]),
 })
 
 type NewBugReport = {
@@ -82,6 +88,10 @@ const createBugReport = authed
     const { prisma, s3 } = context
     const { title, description, platform, images } = input
 
+    const files = await Promise.all(
+      images.map((image) => prepareImage(image, 'BugReport')),
+    )
+
     const newBugReport: NewBugReport = {
       id: generateUUID(),
       title,
@@ -90,32 +100,21 @@ const createBugReport = authed
       createdAt: new Date(),
     }
 
-    await prisma.bugReport.create({
-      data: { ...newBugReport, updatedAt: newBugReport.createdAt },
-    })
+    await saveWithImages(s3, files, () =>
+      prisma.bugReport.create({
+        data: {
+          ...newBugReport,
+          updatedAt: newBugReport.createdAt,
+          bugReportImage: {
+            create: files.map((file) => ({
+              id: generateUUID(),
+              image: file.key,
+            })),
+          },
+        },
+      }),
+    )
     await notifyDiscord(newBugReport)
-
-    const bugReportImages = []
-    for (const image of images) {
-      const file = await generateImageFile({ image, resource: 'BugReport' })
-      if (!file) continue
-
-      await s3.uploadFile({
-        Body: file.buffer,
-        ContentType: file.ContentType,
-        Key: file.Key,
-      })
-
-      bugReportImages.push({
-        id: generateUUID(),
-        bugReportId: newBugReport.id,
-        image: file.Key,
-      })
-    }
-
-    if (bugReportImages.length > 0) {
-      await prisma.bugReportImage.createMany({ data: bugReportImages })
-    }
 
     return { id: newBugReport.id }
   })

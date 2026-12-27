@@ -24,9 +24,15 @@ import {
 import Image from 'next/image'
 import { CheckCircle, Loader2, Trash2 } from 'lucide-react'
 import { useCreateBugReport } from '@virtality/react-query'
+import {
+  BUG_REPORT_MAX_IMAGES,
+  IMAGE_UPLOAD_ACCEPT,
+} from '@virtality/shared/types'
 import { type BugReportForm as BugReportFormType } from '@/lib/definitions'
 import { BugReportFormSchema } from '@/lib/definitions'
 import { useClientT } from '@/i18n/use-client-t'
+import { acceptImageFile } from '@/lib/image-upload'
+import { notify } from '@/lib/notify'
 import capitalize from 'lodash.capitalize'
 import { P } from '@/components/typography'
 
@@ -67,7 +73,17 @@ export const BugReportForm = ({ children }: BugReportFormProps) => {
     const files = Array.from(event.target.files || [])
 
     if (files.length > 0) {
-      files.forEach((file) => {
+      const accepted = files.filter(acceptImageFile)
+      const room = BUG_REPORT_MAX_IMAGES - imageFiles.length
+      if (accepted.length > room) {
+        notify.error({
+          key: 'bugReport.tooManyImages',
+          ns: 'shared',
+          options: { max: BUG_REPORT_MAX_IMAGES },
+        })
+      }
+
+      accepted.slice(0, room).forEach((file) => {
         const reader = new FileReader()
 
         reader.onload = () => {
@@ -103,12 +119,15 @@ export const BugReportForm = ({ children }: BugReportFormProps) => {
   }
 
   function onSubmit(values: BugReportFormType) {
-    createReport({
-      title: values.title,
-      platform: values.platform,
-      description: values.description,
-      images: imageFiles.map((_file) => _file.file),
-    })
+    createReport(
+      {
+        title: values.title,
+        platform: values.platform,
+        description: values.description,
+        images: imageFiles.map((_file) => _file.file),
+      },
+      { onError: () => notify.error({ key: 'toast.error' }) },
+    )
   }
 
   return (
@@ -197,7 +216,7 @@ export const BugReportForm = ({ children }: BugReportFormProps) => {
                       id={field.id}
                       name={field.name}
                       type='file'
-                      accept='image/*'
+                      accept={IMAGE_UPLOAD_ACCEPT}
                       onChange={(event) => handlePhotoUpload(event, field)}
                       multiple
                       className='hidden'
