@@ -48,6 +48,8 @@ Wait for CI before the last push. The `dev` and `main` ruleset (see CI below) ma
 | `Server image`    | Builds `services/server/Dockerfile` without pushing it                           | Yes      |
 | `Lint (advisory)` | `turbo run lint`. ESLint errors already on `dev` keep it from being required yet | No       |
 
+`Checks` keeps Turbo's results in Vercel Remote Cache, so `dev` replays what the PR already ran. It signs in through the `turbo-cache` OIDC policy on the Vercel team, so there is no token to store. The log says `Remote caching enabled` when it works.
+
 `.github/rulesets/protect-dev-and-main.json` holds the ruleset that requires the first two and blocks force-pushes and deletion on `dev` and `main`. It is applied to the repo (ruleset 28341686). After changing the file, update it with `gh api --method PUT repos/Virtality-app/virtality-platform/rulesets/28341686 --input .github/rulesets/protect-dev-and-main.json`.
 
 ## Deploys

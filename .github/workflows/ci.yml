@@ -22,6 +22,10 @@ concurrency:
 env:
   NODE_VERSION: 24
   TURBO_TELEMETRY_DISABLED: 1
+  # Part of every Turbo cache key (globalEnv in turbo.json). Vercel's builds
+  # share the remote cache but don't set this, so they can never pick up a
+  # build made with the placeholders below.
+  BUILD_CACHE_SCOPE: ci
   # Builds read these at build time. They are placeholders: nothing in CI
   # connects to a database or calls these URLs.
   DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
@@ -36,6 +40,10 @@ jobs:
     name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Lets the remote cache step ask GitHub for a sign-in token.
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -58,14 +66,15 @@ jobs:
       - name: Check shared dependency versions
         run: pnpm deps:check
 
-      # Turbo's local cache carries over between runs, so tasks whose inputs
-      # did not change replay instead of running. PRs read the cache dev saved.
-      - name: Restore Turbo cache
-        uses: actions/cache@v4
+      # Tasks whose inputs did not change replay from Vercel Remote Cache, which
+      # PRs, dev and main share. PRs from forks can't sign in and run without
+      # it. If the sign-in fails, CI is slower but still runs every task.
+      - name: Connect to Turbo remote cache
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
         with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
+          team: virtality
 
       - name: Type-check, test and build
         run: pnpm turbo run type-check test build --output-logs=errors-only
