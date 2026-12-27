@@ -1,10 +1,11 @@
 'use client'
 import { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import Quill, { Delta, EmitterSource, Range } from 'quill'
+import Quill, { type Delta, EmitterSource, Range } from 'quill'
 import 'quill/dist/quill.snow.css' // Import Quill styles
 import { Button } from '@virtality/ui/components/button'
 import { ChevronDown } from 'lucide-react'
 import { cn } from './lib/utils'
+import { clinicalNoteText, initialClinicalNote } from './lib/clinical-note'
 
 interface EditorProps {
   readOnly: boolean
@@ -66,16 +67,11 @@ const Editor = ({
 
     ref.current = quill
 
-    if (defaultValueRef.current) {
-      quill.setContents(new Delta().insert(defaultValueRef.current))
-    }
-
-    if (deltasRef) {
-      quill.setContents(new Delta(deltasRef))
-    }
+    const initial = initialClinicalNote(defaultValueRef.current, deltasRef)
+    if (initial) quill.setContents(initial)
 
     quill.on(Quill.events.TEXT_CHANGE, (...args) => {
-      onChange(quill.getText().replace(/\r?\n/g, ''))
+      onChange(clinicalNoteText(quill.getText()))
       onTextChangeRef.current?.(...args)
     })
 
