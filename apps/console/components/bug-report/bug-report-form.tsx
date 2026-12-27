@@ -119,15 +119,12 @@ export const BugReportForm = ({ children }: BugReportFormProps) => {
   }
 
   function onSubmit(values: BugReportFormType) {
-    createReport(
-      {
-        title: values.title,
-        platform: values.platform,
-        description: values.description,
-        images: imageFiles.map((_file) => _file.file),
-      },
-      { onError: () => notify.error({ key: 'toast.error' }) },
-    )
+    createReport({
+      title: values.title,
+      platform: values.platform,
+      description: values.description,
+      images: imageFiles.map((_file) => _file.file),
+    })
   }
 
   return (

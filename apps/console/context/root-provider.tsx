@@ -5,6 +5,7 @@ import TourProvider from '@/context/tour-context'
 import SocketWarmUp from '@/components/auth/socket-warm-up'
 import SessionSync from '@/components/analytics/session-sync'
 import UncaughtErrorLogger from '@/components/analytics/uncaught-error-logger'
+import FailedSaveToaster from '@/components/feedback/failed-save-toaster'
 import CookieBanner from '@/components/layout/cookie-banner'
 import { ToastContainer } from 'react-toastify'
 import { ORPC_PREFIX, getServerUrl } from '@virtality/shared/types'
@@ -26,6 +27,7 @@ async function RootProvider({ children }: { children: React.ReactNode }) {
                 <SocketWarmUp />
                 <SessionSync />
                 <UncaughtErrorLogger />
+                <FailedSaveToaster />
                 {children}
                 <ToastContainer
                   position='bottom-right'

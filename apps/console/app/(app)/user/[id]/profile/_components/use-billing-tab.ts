@@ -265,6 +265,9 @@ export function useBillingTab() {
     setPlanCardCheckoutPending(interval)
     try {
       await startCheckoutForInterval(interval)
+    } catch (error) {
+      // Only saving the typed promotion code can throw here.
+      setRedeemError(errorMessage(error, t('billing.promo.applyFailed')))
     } finally {
       setPlanCardCheckoutPending(null)
     }

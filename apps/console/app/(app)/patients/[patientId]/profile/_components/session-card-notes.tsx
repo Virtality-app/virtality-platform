@@ -23,11 +23,14 @@ const SessionCardNotes = ({
   const { t } = useClientT(['patients', 'common'])
   const queryClient = getQueryClient()
   const orpc = useORPC()
-  const [notes, setNotes] = useState(session?.notes ?? '')
+  const [savedNotes, setSavedNotes] = useState(session?.notes ?? '')
+  const [notes, setNotes] = useState(savedNotes)
   const [isEditing, setIsEditing] = useState(false)
 
   const { mutate: updatePatientSession, isPending } = useUpdatePatientSession({
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      setSavedNotes(variables.notes ?? '')
+      setIsEditing(false)
       notify.success({ key: 'toast.notesUpdated', ns: 'patients' })
 
       trackAnalyticsEvent('session_notes_saved', {
@@ -50,12 +53,13 @@ const SessionCardNotes = ({
     },
   })
 
+  // The editor closes on success, so a failed save keeps the text at hand.
   const handleSaveNotes = () => {
     updatePatientSession({ id: session.id, notes })
-    setIsEditing(false)
   }
 
   const handleCancelEdit = () => {
+    setNotes(savedNotes)
     setIsEditing(false)
   }
 
@@ -73,7 +77,12 @@ const SessionCardNotes = ({
           </Button>
         ) : (
           <div className='flex gap-2'>
-            <Button variant='outline' size='sm' onClick={handleCancelEdit}>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={handleCancelEdit}
+              disabled={isPending}
+            >
               {t('btn.cancel', { ns: 'common' })}
             </Button>
             <Button size='sm' onClick={handleSaveNotes} disabled={isPending}>
@@ -87,14 +96,15 @@ const SessionCardNotes = ({
         <Textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
+          disabled={isPending}
           placeholder={t('session.notes.placeholder')}
           className='min-h-30 resize-none'
         />
       ) : (
         <div className='bg-muted/30 min-h-30 rounded-lg p-4'>
-          {notes ? (
+          {savedNotes ? (
             <p className='ph-sensitive text-sm leading-relaxed whitespace-pre-wrap'>
-              {notes}
+              {savedNotes}
             </p>
           ) : (
             <p className='text-muted-foreground text-sm italic'>

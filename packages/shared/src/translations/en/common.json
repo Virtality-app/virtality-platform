@@ -60,6 +60,7 @@
   "toast": {
     "saved": "Saved.",
     "error": "Something went wrong.",
-    "imageNotAccepted": "Choose a JPEG, PNG or WebP image up to {{maxMb}} MB."
+    "imageNotAccepted": "Choose a JPEG, PNG or WebP image up to {{maxMb}} MB.",
+    "saveFailed": "Something wasn't saved. Check your connection and try again."
   }
 }

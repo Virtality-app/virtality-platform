@@ -147,7 +147,6 @@ export function usePatientProfileForm(patientId: string) {
           const dashboardHref = cancelHref('')
           if (dashboardHref) router.push(dashboardHref)
         },
-        onError: () => notify.error({ key: 'toast.error' }),
       },
     )
   }

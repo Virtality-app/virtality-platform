@@ -244,7 +244,7 @@ const QuickStartDialog = () => {
     try {
       await persistProgram(values)
     } catch {
-      // Keep the prompt open; mutation error handling surfaces the failure.
+      // Keep the prompt open; the failed-save toast reports it.
     }
   })
 
