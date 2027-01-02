@@ -71,4 +71,13 @@ describe('SessionRunningTransport', () => {
     }) as HTMLButtonElement
     expect(next.disabled).toBe(true)
   })
+
+  it('offers only End while the headset reconnects', () => {
+    renderTransport({ phase: 'reconnecting' })
+    const isDisabled = (name: string | RegExp) =>
+      (screen.getByRole('button', { name }) as HTMLButtonElement).disabled
+    expect(isDisabled(/Reconnecting…/)).toBe(true)
+    expect(isDisabled('Skip to next exercise')).toBe(true)
+    expect(isDisabled('End session')).toBe(false)
+  })
 })

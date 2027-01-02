@@ -19,6 +19,10 @@ export type PatientDashboardValue = {
     reps: number
     sets: number
   }) => void
+  /** The headset dropped mid-session and the session is waiting for it. */
+  headsetAway: boolean
+  /** Ends the session, with or without an answer from the headset. */
+  requestSessionEnd: () => void
   store?: Store
   currExercise: RefObject<number>
   patientLocalData: PatientLocalData
@@ -52,6 +56,8 @@ export const PatientDashboardProvider = ({
     requestForwardBackSkip,
     requestDirectExerciseSelection,
     applyCurrentExerciseSettings,
+    headsetAway,
+    requestSessionEnd,
   } = usePatientDashboardSocketSetup({
     state,
     handler,
@@ -74,6 +80,8 @@ export const PatientDashboardProvider = ({
         requestForwardBackSkip,
         requestDirectExerciseSelection,
         applyCurrentExerciseSettings,
+        headsetAway,
+        requestSessionEnd,
         store,
         currExercise,
         patientLocalData,

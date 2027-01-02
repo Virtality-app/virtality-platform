@@ -30,6 +30,7 @@
     "skipPrevious": "Skip to previous exercise",
     "start": "Start session",
     "starting": "Starting…",
+    "reconnecting": "Reconnecting…",
     "pause": "Pause",
     "resume": "Resume",
     "end": "End session",
@@ -286,6 +287,7 @@
     "live": "In session",
     "paused": "Paused",
     "launching": "Starting on the headset…",
+    "reconnecting": "Reconnecting to the headset…",
     "exerciseOf": "Exercise {{current}} of {{total}}",
     "set": "Set",
     "rep": "Rep",
@@ -294,6 +296,7 @@
   "endConfirm": {
     "title": "End this session?",
     "description": "The headset stops the program. Next, you finish the session and can add details.",
+    "descriptionAway": "The headset is disconnected, so it stops the program when it reconnects. Next, you finish the session and can add details.",
     "confirm": "End session",
     "cancel": "Keep going"
   },

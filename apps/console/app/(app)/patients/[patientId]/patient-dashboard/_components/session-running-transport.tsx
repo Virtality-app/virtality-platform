@@ -37,6 +37,8 @@ const SessionRunningTransport = ({
   const { t } = useClientT('patient-dashboard')
   const [confirmEnd, setConfirmEnd] = useState(false)
   const isLaunching = phase === 'launching'
+  const isReconnecting = phase === 'reconnecting'
+  const isBusy = isLaunching || isReconnecting
   const isPaused = phase === 'paused'
   const skipBlocked = phase !== 'started'
 
@@ -53,10 +55,10 @@ const SessionRunningTransport = ({
           variant='primary'
           size='lg'
           className='h-14 min-w-40 flex-1 text-base'
-          disabled={isLaunching}
+          disabled={isBusy}
           onClick={onPauseToggle}
         >
-          {isLaunching ? (
+          {isBusy ? (
             <Spinner className='size-5' />
           ) : isPaused ? (
             <Play className='size-5' />
@@ -65,9 +67,11 @@ const SessionRunningTransport = ({
           )}
           {isLaunching
             ? t('controls.starting')
-            : isPaused
-              ? t('controls.resume')
-              : t('controls.pause')}
+            : isReconnecting
+              ? t('controls.reconnecting')
+              : isPaused
+                ? t('controls.resume')
+                : t('controls.pause')}
         </Button>
         <SessionRunningSkipButton
           direction='forward'
@@ -91,7 +95,11 @@ const SessionRunningTransport = ({
         open={confirmEnd}
         onOpenChange={setConfirmEnd}
         title={t('endConfirm.title')}
-        description={t('endConfirm.description')}
+        description={t(
+          isReconnecting
+            ? 'endConfirm.descriptionAway'
+            : 'endConfirm.description',
+        )}
         confirmLabel={t('endConfirm.confirm')}
         cancelLabel={t('endConfirm.cancel')}
         onConfirm={onEnd}

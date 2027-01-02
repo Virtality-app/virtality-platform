@@ -25,7 +25,7 @@ const ExerciseListSettingsPopover = ({
   onApplyToAll,
 }: ExerciseListSettingsPopoverProps) => {
   const { t } = useClientT('patient-dashboard')
-  const { state, handler } = usePatientDashboard()
+  const { state, handler, headsetAway } = usePatientDashboard()
   const { exercises } = state
   const exercise = exercises[index]
   if (!exercise) return null
@@ -55,12 +55,17 @@ const ExerciseListSettingsPopover = ({
             <Button
               variant='outline'
               className='flex-1'
+              disabled={headsetAway}
               onClick={() => onApplyToAll(index)}
             >
               {t('exerciseList.applyToAll')}
             </Button>
           )}
-          <Button className='flex-1' onClick={() => onApply(index)}>
+          <Button
+            className='flex-1'
+            disabled={headsetAway}
+            onClick={() => onApply(index)}
+          >
             {t('exerciseList.applyChanges')}
           </Button>
         </div>

@@ -18,6 +18,7 @@ import useExerciseSkipRequest from './use-exercise-skip-request'
 import useSessionStartAck from './use-session-start-ack'
 import useExerciseProgressHandlers from './use-exercise-progress-handlers'
 import useSessionEndHandlers from './use-session-end-handlers'
+import useHeadsetReattach from './use-headset-reattach'
 import type { DashboardHandler, DashboardState } from './types'
 
 interface usePatientDashboardSocketSetupProps {
@@ -100,24 +101,36 @@ const usePatientDashboardSocketSetup = ({
     store,
   })
 
-  const { handleEnd, handleEndAck, handleUnexpectedSessionEnd } =
-    useSessionEndHandlers({
-      flow,
-      resetSessionState,
-      persistence,
-      socket,
-      activeExerciseData,
-      setProgramState,
-      updatePatientDashboardState,
-    })
+  const {
+    handleEnd,
+    handleEndAck,
+    finishWithoutHeadset,
+    handleUnexpectedSessionEnd,
+  } = useSessionEndHandlers({
+    flow,
+    resetSessionState,
+    persistence,
+    socket,
+    programState,
+    activeExerciseData,
+    setProgramState,
+    updatePatientDashboardState,
+  })
 
-  const handlePauseAck = () => {
-    if (programState === 'started') {
-      setProgramState(ProgramStatus.PAUSE)
-    } else {
-      setProgramState(ProgramStatus.START)
-    }
-  }
+  const {
+    headsetAway,
+    handleMemberLeft,
+    handleRoomComplete,
+    handlePauseAck,
+    requestSessionEnd,
+  } = useHeadsetReattach({
+    flow,
+    selectedDevice,
+    programState,
+    setProgramState,
+    interruptSession: handleUnexpectedSessionEnd,
+    finishSession: finishWithoutHeadset,
+  })
 
   const handleWarmupStartAck = () => {
     setProgramState(ProgramStatus.START)
@@ -172,10 +185,6 @@ const usePatientDashboardSocketSetup = ({
     }
   }
 
-  const memberLeft = async () => {
-    await handleUnexpectedSessionEnd()
-  }
-
   useSessionWorkingCopySync({ flow, programState, exercises })
 
   useEffect(() => {
@@ -201,7 +210,8 @@ const usePatientDashboardSocketSetup = ({
         SettingsChangeAck: handleSettingsChangeAck,
 
         // ROOM_EVENT
-        MemberLeft: memberLeft,
+        MemberLeft: handleMemberLeft,
+        RoomComplete: handleRoomComplete,
 
         // SYSTEM_EVENT
         NotifyDoctor: handleNotifyDoctor,
@@ -216,6 +226,8 @@ const usePatientDashboardSocketSetup = ({
     requestForwardBackSkip,
     requestDirectExerciseSelection,
     applyCurrentExerciseSettings,
+    headsetAway,
+    requestSessionEnd,
   }
 }
 

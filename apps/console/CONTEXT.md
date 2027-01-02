@@ -37,7 +37,7 @@ A patient session that begins only after the VR confirms the treatment start.
 _Avoid_: Button press, launch attempt
 
 **Interrupted Session**:
-A **Started Session** that ended unexpectedly before normal completion. It is not treated as completed clinical history.
+A **Started Session** that ended unexpectedly before normal completion. It is not treated as completed clinical history. A headset that drops for a moment doesn't cause one: the console holds the session open for up to a minute, and when the headset rejoins the program is paused and the clinician resumes it. The clinician can also end the session normally during that wait.
 _Avoid_: Completed session, failed launch
 
 **Session Progress Record**:
