@@ -30,7 +30,7 @@ import { useExerciseListActions } from './use-exercise-list-actions'
 type PendingJump = { index: number; exerciseId: string; name: string }
 
 const ExerciseList = ({ className }: { className?: string }) => {
-  const { state, currExercise } = usePatientDashboard()
+  const { state, currExercise, headsetAway } = usePatientDashboard()
   const {
     programState,
     selectedMode,
@@ -115,7 +115,7 @@ const ExerciseList = ({ className }: { className?: string }) => {
                       isFirst={index === 0}
                       isLast={index === exercises.length - 1}
                       reorderLocked={isProgramActive || isProgramPaused}
-                      selectionBlocked={isDirectSelectionBlocked}
+                      selectionBlocked={isDirectSelectionBlocked || headsetAway}
                       onSelect={() => handleSelect(index, ex.exerciseId, name)}
                       onMove={actions.moveExercise}
                       onApply={actions.applySettings}

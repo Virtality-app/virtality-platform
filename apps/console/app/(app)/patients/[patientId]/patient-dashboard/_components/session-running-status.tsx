@@ -1,18 +1,24 @@
 import { useClientT } from '@/i18n/use-client-t'
 import { cn } from '@/lib/utils'
 
-export type SessionRunningPhase = 'launching' | 'started' | 'paused'
+export type SessionRunningPhase =
+  | 'launching'
+  | 'started'
+  | 'paused'
+  | 'reconnecting'
 
 const PHASE_LABEL_KEY: Record<SessionRunningPhase, string> = {
   launching: 'running.launching',
   started: 'running.live',
   paused: 'running.paused',
+  reconnecting: 'running.reconnecting',
 }
 
 const PHASE_DOT_CLASS: Record<SessionRunningPhase, string> = {
   launching: 'bg-amber-400 motion-safe:animate-pulse',
   started: 'bg-emerald-400 motion-safe:animate-pulse',
   paused: 'bg-zinc-400',
+  reconnecting: 'bg-amber-400 motion-safe:animate-pulse',
 }
 
 interface SessionRunningStatusProps {

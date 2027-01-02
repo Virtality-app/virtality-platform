@@ -1,6 +1,7 @@
 import {
   GAME_EVENT,
   PROGRAM_EVENT,
+  ROOM_EVENT,
   SPACE_EVENT,
   VIDEO_DEVICE_STATUS,
   VIDEO_DOWNLOAD_FAILURE_REASON,
@@ -25,6 +26,8 @@ export type Emit = { event: string; payload?: unknown }
 export type SimulatedHeadset = {
   handle(event: string, payload?: unknown): Emit[]
   tick(now: number): Emit[]
+  /** The headset lost its own connection: like the build, it pauses a running program. */
+  disconnected(): void
 }
 
 export type SimulatedHeadsetOptions = {
@@ -219,6 +222,8 @@ export function createSimulatedHeadset(
   let game: GameState | null = null
 
   let program = idleProgram()
+  /** The drop paused the program, which the console hears about on rejoin. */
+  let pausedByDisconnect = false
   /** Ids the headset holds as `ready`. Starts empty; nothing is seeded. */
   const library = new Set<string>()
   const downloads = new Map<string, Download>()
@@ -686,7 +691,19 @@ export function createSimulatedHeadset(
 
   // ── Public API ───────────────────────────────────────────────────────────
 
+  function disconnected() {
+    if (program.status !== 'running') return
+    program.status = 'paused'
+    program.nextRepAt = null
+    pausedByDisconnect = true
+  }
+
   function handle(event: string, rawPayload?: unknown): Emit[] {
+    if (event === ROOM_EVENT.RoomComplete) {
+      const reportPause = pausedByDisconnect && program.status === 'paused'
+      pausedByDisconnect = false
+      return reportPause ? [{ event: PROGRAM_EVENT.PauseAck }] : []
+    }
     const payload = parsePayload(rawPayload)
     handleProgram(event, payload)
     const ack = PROGRAM_ACK[event]
@@ -708,5 +725,5 @@ export function createSimulatedHeadset(
     ]
   }
 
-  return { handle, tick }
+  return { handle, tick, disconnected }
 }

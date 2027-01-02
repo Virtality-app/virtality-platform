@@ -47,6 +47,7 @@ const ControlPanel = ({
     autoLaunchArmed,
     programStart,
     programEnd,
+    headsetAway,
     handleWarmupStart,
     skipExercise,
     forwardSkipControl,
@@ -80,7 +81,11 @@ const ControlPanel = ({
   // Set only while no game is loaded and Load is held back.
   const gameLoadHint = isGame ? gameLoadBlockedReason : null
   const sessionPhase: SessionRunningPhase | null =
-    isMain && programState !== 'ready' ? programState : null
+    !isMain || programState === 'ready'
+      ? null
+      : headsetAway
+        ? 'reconnecting'
+        : programState
 
   useSessionWakeLock(!isProgramInactive || gameActive)
 

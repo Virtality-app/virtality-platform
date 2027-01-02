@@ -27,6 +27,8 @@ const {
   SIM_GAME_RUN_LIMIT,
   SIM_GAME_IDLE_UNLOAD_SEC,
   SIM_LIBRARY_REPORT,
+  SIM_DROP_AFTER_SEC,
+  SIM_DROP_FOR_SEC,
 } = process.env
 
 const ignoreVideoStop = SIM_IGNORE_VIDEO_STOP === '1'
@@ -71,6 +73,13 @@ const headsetOptions: SimulatedHeadsetOptions = {
   libraryReportAfterDownload: SIM_LIBRARY_REPORT === 'afterDownload',
 }
 
+const dropAfterSec = positiveNumber('SIM_DROP_AFTER_SEC', SIM_DROP_AFTER_SEC)
+const dropForSec = positiveNumber('SIM_DROP_FOR_SEC', SIM_DROP_FOR_SEC) ?? 10
+const drop =
+  dropAfterSec === undefined
+    ? undefined
+    : { afterMs: dropAfterSec * 1000, forMs: dropForSec * 1000 }
+
 const headsets: { close(): void }[] = []
 let pairingPoller: NodeJS.Timeout | undefined
 
@@ -80,6 +89,7 @@ function connect(roomCode: string) {
       socketUrl: SOCKET_URL,
       roomCode,
       headset: headsetOptions,
+      drop,
     }),
   )
 }

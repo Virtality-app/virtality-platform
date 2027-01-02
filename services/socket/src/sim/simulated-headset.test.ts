@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GAME_EVENT,
   PROGRAM_EVENT,
+  ROOM_EVENT,
   SPACE_EVENT,
   VIDEO_EVENT,
 } from '@virtality/shared/types'
@@ -661,5 +662,30 @@ describe('room scan', () => {
         language: 'English',
       }),
     ).toEqual([jsonEmitted(GAME_EVENT.LoadFailed, { reason: 'busy' })])
+  })
+})
+
+describe('losing the connection mid-program', () => {
+  const repIntervalMs = 100
+
+  it('pauses a running program and reports the pause once back in the room', () => {
+    const headset = createSimulatedHeadset({ repIntervalMs })
+    headset.handle(PROGRAM_EVENT.Start, programStart)
+    headset.disconnected()
+
+    expect(collect(headset, 0, 1000, 100)).toEqual([])
+    expect(headset.handle(ROOM_EVENT.RoomComplete)).toEqual([
+      { event: PROGRAM_EVENT.PauseAck },
+    ])
+    expect(headset.handle(ROOM_EVENT.RoomComplete)).toEqual([])
+  })
+
+  it('reports nothing for a program the clinician had already paused', () => {
+    const headset = createSimulatedHeadset({ repIntervalMs })
+    headset.handle(PROGRAM_EVENT.Start, programStart)
+    headset.handle(PROGRAM_EVENT.Pause)
+    headset.disconnected()
+
+    expect(headset.handle(ROOM_EVENT.RoomComplete)).toEqual([])
   })
 })

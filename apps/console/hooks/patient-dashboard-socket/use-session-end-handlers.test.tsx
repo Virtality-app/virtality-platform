@@ -47,6 +47,7 @@ function setup({
         interruptPatientSession: vi.fn(),
       } as never,
       socket: socket as never,
+      programState: 'started',
       activeExerciseData: {} as never,
       setProgramState,
       updatePatientDashboardState,

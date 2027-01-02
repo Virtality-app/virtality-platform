@@ -63,6 +63,9 @@ SIM_VIDEO_DURATION_SEC=90 pnpm --filter @virtality/socket dev_sim
 
 # Answer videoLibraryStateRequest only once running downloads end, like the VR app
 SIM_LIBRARY_REPORT=afterDownload pnpm --filter @virtality/socket dev_sim
+
+# Lose the connection 8 s after each program starts, and rejoin 10 s later
+SIM_DROP_AFTER_SEC=8 SIM_DROP_FOR_SEC=10 pnpm --filter @virtality/socket dev_sim
 ```
 
 The library starts empty. Any `videoId` downloads in about 10 s with progress

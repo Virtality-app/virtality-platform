@@ -65,8 +65,15 @@ const LAUNCH_BLOCK_REASON: Record<TreatmentLaunchBlock, LaunchBlockedReason> = {
 
 const useControlPanel = () => {
   const { devices } = useDeviceContext()
-  const { state, handler, patientId, currExercise, requestForwardBackSkip } =
-    usePatientDashboard()
+  const {
+    state,
+    handler,
+    patientId,
+    currExercise,
+    requestForwardBackSkip,
+    headsetAway,
+    requestSessionEnd,
+  } = usePatientDashboard()
   const { data: patientSessions } = usePatientSessions({
     input: { patientId },
   })
@@ -233,10 +240,6 @@ const useControlPanel = () => {
   }
 
   const programStart = () => startProgram('manual')
-
-  const programEnd = () => {
-    selectedDevice?.events.program.End()
-  }
 
   const gameSession = useGameSessionContext()
   const {
@@ -453,7 +456,8 @@ const useControlPanel = () => {
     treatmentLaunchReady,
     autoLaunchArmed,
     programStart,
-    programEnd,
+    programEnd: requestSessionEnd,
+    headsetAway,
     handleWarmupStart,
     skipExercise,
     forwardSkipControl,

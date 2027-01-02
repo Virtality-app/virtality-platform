@@ -10,11 +10,15 @@ import type { SessionFlowRefs } from './use-session-flow-refs'
 import type { SessionPersistence } from './use-session-persistence'
 import type { DashboardHandler, DashboardState } from './types'
 
+/** `noHeadset`: the clinician ended it and the headset was away or silent. */
+type SessionEndTrigger = 'end' | 'endAck' | 'noHeadset'
+
 interface useSessionEndHandlersProps {
   flow: SessionFlowRefs
   resetSessionState: () => void
   persistence: SessionPersistence
   socket: NonNullable<DashboardState['selectedDevice']>['socket'] | undefined
+  programState: DashboardState['programState']
   activeExerciseData: DashboardState['activeExerciseData']
   setProgramState: DashboardHandler['setProgramState']
   updatePatientDashboardState: DashboardHandler['updatePatientDashboardState']
@@ -25,6 +29,7 @@ const useSessionEndHandlers = ({
   resetSessionState,
   persistence,
   socket,
+  programState,
   activeExerciseData,
   setProgramState,
   updatePatientDashboardState,
@@ -39,7 +44,7 @@ const useSessionEndHandlers = ({
     totalSets: 0,
   }
 
-  const openCompletionDialog = async (trigger: 'end' | 'endAck') => {
+  const openCompletionDialog = async (trigger: SessionEndTrigger) => {
     const sessionIdForCompletion = flow.patientSessionIdRef.current
 
     if (!sessionIdForCompletion) {
@@ -94,8 +99,17 @@ const useSessionEndHandlers = ({
   }
 
   const handleEndAck = async () => {
+    // A late answer about the previous program must not cancel a new launch.
+    if (
+      programState === ProgramStatus.LAUNCHING &&
+      !flow.patientSessionIdRef.current
+    ) {
+      return
+    }
     await openCompletionDialog('endAck')
   }
+
+  const finishWithoutHeadset = () => openCompletionDialog('noHeadset')
 
   const handleUnexpectedSessionEnd = async () => {
     const sessionId = flow.patientSessionIdRef.current
@@ -135,7 +149,12 @@ const useSessionEndHandlers = ({
     }
   }
 
-  return { handleEnd, handleEndAck, handleUnexpectedSessionEnd }
+  return {
+    handleEnd,
+    handleEndAck,
+    finishWithoutHeadset,
+    handleUnexpectedSessionEnd,
+  }
 }
 
 export default useSessionEndHandlers
